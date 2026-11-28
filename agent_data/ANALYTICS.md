@@ -5,17 +5,17 @@ Opt-in counters only. Each row needs at least three distinct players in the wind
 
 | Feature | Players | Count |
 |---|---:|---:|
-| `screen:menu` | 7 | 1126 |
+| `screen:menu` | 7 | 1130 |
 | `screen:profile` | 7 | 89 |
-| `screen:progress` | 6 | 417 |
-| `screen:shop` | 6 | 188 |
+| `screen:progress` | 6 | 421 |
+| `screen:shop` | 6 | 189 |
 | `btn:btnMenuHub` | 6 | 180 |
-| `nav:shop` | 6 | 109 |
+| `nav:shop` | 6 | 110 |
 | `btn:mprof` | 6 | 80 |
 | `btn:ok` | 5 | 2417 |
 | `btn:rot` | 5 | 426 |
-| `nav:progress` | 5 | 282 |
-| `screen:friends` | 5 | 267 |
+| `nav:progress` | 5 | 283 |
+| `screen:friends` | 5 | 270 |
 | `screen:game` | 5 | 240 |
 | `nav:menu` | 5 | 155 |
 | `screen:setup` | 5 | 133 |

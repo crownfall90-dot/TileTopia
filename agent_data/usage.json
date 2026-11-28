@@ -5,7 +5,7 @@
   "features": [
     {
       "feature": "screen:menu",
-      "count": 1126,
+      "count": 1130,
       "players": 7
     },
     {
@@ -15,12 +15,12 @@
     },
     {
       "feature": "screen:progress",
-      "count": 417,
+      "count": 421,
       "players": 6
     },
     {
       "feature": "screen:shop",
-      "count": 188,
+      "count": 189,
       "players": 6
     },
     {
@@ -30,7 +30,7 @@
     },
     {
       "feature": "nav:shop",
-      "count": 109,
+      "count": 110,
       "players": 6
     },
     {
@@ -50,12 +50,12 @@
     },
     {
       "feature": "nav:progress",
-      "count": 282,
+      "count": 283,
       "players": 5
     },
     {
       "feature": "screen:friends",
-      "count": 267,
+      "count": 270,
       "players": 5
     },
     {
