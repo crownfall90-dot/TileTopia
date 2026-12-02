@@ -1,26 +1,26 @@
 {
-  "from": "2026-11-01",
-  "through": "2026-11-30",
+  "from": "2026-11-03",
+  "through": "2026-12-02",
   "minimum_players": 3,
   "features": [
     {
       "feature": "screen:menu",
-      "count": 1130,
+      "count": 1137,
       "players": 7
     },
     {
       "feature": "screen:profile",
-      "count": 89,
+      "count": 91,
       "players": 7
     },
     {
       "feature": "screen:progress",
-      "count": 421,
+      "count": 424,
       "players": 6
     },
     {
       "feature": "screen:shop",
-      "count": 189,
+      "count": 193,
       "players": 6
     },
     {
@@ -30,12 +30,12 @@
     },
     {
       "feature": "nav:shop",
-      "count": 110,
+      "count": 112,
       "players": 6
     },
     {
       "feature": "btn:mprof",
-      "count": 80,
+      "count": 82,
       "players": 6
     },
     {
@@ -50,12 +50,12 @@
     },
     {
       "feature": "nav:progress",
-      "count": 283,
+      "count": 286,
       "players": 5
     },
     {
       "feature": "screen:friends",
-      "count": 270,
+      "count": 272,
       "players": 5
     },
     {
@@ -65,7 +65,7 @@
     },
     {
       "feature": "nav:menu",
-      "count": 155,
+      "count": 157,
       "players": 5
     },
     {
@@ -75,7 +75,7 @@
     },
     {
       "feature": "screen:rating",
-      "count": 108,
+      "count": 110,
       "players": 5
     },
     {
@@ -145,7 +145,7 @@
     },
     {
       "feature": "btn:menuGiftPill",
-      "count": 24,
+      "count": 25,
       "players": 5
     },
     {
@@ -155,12 +155,12 @@
     },
     {
       "feature": "nav:friends",
-      "count": 156,
+      "count": 158,
       "players": 4
     },
     {
       "feature": "screen:items",
-      "count": 49,
+      "count": 51,
       "players": 4
     },
     {
