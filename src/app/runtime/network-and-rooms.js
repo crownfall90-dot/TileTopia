@@ -39,6 +39,7 @@ const FIRE = {
     const start = async () => {
       let tok; try { tok = await fbToken(); } catch (_) { return on.error(); }
       if (closed) return;
+      if (es) es.close();
       es = new EventSource(`${FB.dbUrl}/rooms/${code}/msgs.json?auth=${tok}`);
       es.onopen = () => { pause = 2000; on.open(); };
       // the browser retries a dropped stream by itself; one it gave up on (closed) is reopened here, waiting longer each time
@@ -248,10 +249,18 @@ function netAuth(d, m) {
     if (m.t === 'start' && m.sec === 1) net.secure = true;
     return true;
   }
-  if (m.g !== net.gameId || typeof m.p !== 'number' && m.t !== 'ver' && m.t !== 'upd' && m.t !== 'upresume') return true;
   const seat = typeof m.p === 'number' ? players[m.p] : null;
   const room = new Set(players.filter(x => x.owner).map(x => ids.get(x.owner)).filter(Boolean));
   if (hostUid) room.add(hostUid);
+  if (m.t === 'rematch') {
+    if (!net.gameId || (m.g != null && m.g !== net.gameId)) return false;
+    const voterOwner = (seat && seat.owner) || m.id;
+    const ownerUid = voterOwner ? ids.get(voterOwner) : '';
+    return ownerUid ? ownerUid === u : !net.secure;
+  }
+  if (!net.gameId || m.g !== net.gameId) return false;
+  if (m.t === 'ver' || m.t === 'upd' || m.t === 'upresume') return room.has(u) || !net.secure;
+  if (typeof m.p !== 'number') return false;
   if (!seat) return room.has(u) || !net.secure; // ver / upd / upresume: anyone in the room
   if (!seat.owner || (m.t === 'move' && m.auto)) return room.has(u) || !net.secure; // a bot seat is run by the room's creator
   const owner = ids.get(seat.owner);
@@ -288,7 +297,11 @@ function onNet(d) {
     if (net.lobby?.seq > 0 && (!Number.isSafeInteger(m.seq) || m.seq < net.lobby.seq)) return;
     net.lobby = m;
     if (!net.host) {
-      Object.assign(setup.rules, m.rules);
+      if (m.rules && typeof m.rules === 'object') {
+        for (const rk of ['mode', 'deck', 'rivers', 'meeples', 'timer', 'hints', 'tie', 'cups', 'v2']) {
+          if (Object.prototype.hasOwnProperty.call(m.rules, rk)) setup.rules[rk] = m.rules[rk];
+        }
+      }
       if (m.max) net.max = m.max;
       net.openMatch = !!m.openMatch;
     }
@@ -331,15 +344,23 @@ function onNet(d) {
     return;
   }
   if (m.g !== net.gameId || !players[m.p] || phase === 'end') return;
-  if (m.t === 'resign') return onResign(m.p);
+  if (m.t === 'resign' || m.t === 'draw' || m.t === 'drawReply') {
+    const senderUid = d.u || roomContactUid(players[m.p]);
+    if (queue.length > 0 || phase === 'busy') {
+      net.deferredEnd = net.deferredEnd || [];
+      net.deferredEnd.push({t: m.t, m, u: senderUid});
+      return;
+    }
+    if (m.t === 'resign') return onResign(m.p);
+    if (m.t === 'draw') return onDrawOffer(m, senderUid);
+    return onDrawReply(m);
+  }
   if (m.t === 'here') { players[m.p].missed = 0; return renderPlayers(); }
   if (m.t === 'peek') return live && showPeek(m);
   if (m.t === 'say') {
     const uid = d.u || roomContactUid(players[m.p]);
     return live && !isPlayerBlocked(uid) && showSay(m.p, m.i, uid);
   }
-  if (m.t === 'draw') return onDrawOffer(m, d.u || roomContactUid(players[m.p]));
-  if (m.t === 'drawReply') return onDrawReply(m);
 }
 /* Others see where you are about to put the card, before you confirm it: while the card is held, its place and
    turn are sent (at most ~3 times a second, only when they change) and shown to the rest as a tinted, unconfirmed card. */
@@ -379,8 +400,17 @@ function cancelTurn() {
 }
 function waitRemote() {
   phase = 'remote'; okBtn.disabled = rotBtn.disabled = true;
-  setStatus(net ? `Ходит <b>${players[turn].name}</b>…` : 'Восстанавливаем партию…');
-  pumpRemote(); startWatch(); watchClock();
+  const escHtml = (PG.ui && PG.ui.escape && PG.ui.escape.escapeHtml) || (s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
+  setStatus(net ? `Ходит <b>${escHtml(players[turn].name)}</b>…` : 'Восстанавливаем партию…');
+  pumpRemote();
+  if (phase === 'remote' && net && net.deferredEnd && net.deferredEnd.length && !queue.some(q => q.n === applied)) {
+    const ev = net.deferredEnd.shift();
+    if (ev.t === 'resign') { onResign(ev.m.p); return; }
+    if (ev.t === 'draw') onDrawOffer(ev.m, ev.u);
+    else if (ev.t === 'drawReply') onDrawReply(ev.m);
+    if (phase === 'end') return;
+  }
+  startWatch(); watchClock();
 }
 // Everyone at the table sees the clock of the player whose turn it is (this phone only shows it here;
 // the player's own phone plays the card when it runs out, or another phone does after a while).

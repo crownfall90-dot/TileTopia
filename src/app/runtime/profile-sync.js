@@ -127,7 +127,11 @@ async function profileListen() {
   if (profEs && profEsUid === fbAuth.uid) return;
   if (profEs) { profEs.close(); profEs = null; }
   try {
-    await fbToken(); const uid = profEsUid = fbAuth.uid, es = profEs = new EventSource(await fbUrl('profiles/' + uid + '/t'));
+    await fbToken();
+    if (!linkedNow()) return;
+    if (profEs && profEsUid === fbAuth.uid) return;
+    if (profEs) { profEs.close(); profEs = null; }
+    const uid = profEsUid = fbAuth.uid, es = profEs = new EventSource(await fbUrl('profiles/' + uid + '/t'));
     let first = true;
     const again = () => { es.close(); if (profEs === es) profEs = null; setTimeout(profileListen, 20000); };
     es.addEventListener('put', () => { if (first) { first = false; return; } cloudPeek(); }); // the first event is the current value

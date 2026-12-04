@@ -67,12 +67,20 @@ export function netAuth(d, m, net, players = []) {
     if (m.t === 'start' && m.sec === 1) net.secure = true;
     return true;
   }
-  if (m.g !== net.gameId || (typeof m.p !== 'number' && m.t !== 'ver' && m.t !== 'upd' && m.t !== 'upresume')) {
-    return true;
-  }
   const seat = typeof m.p === 'number' ? players[m.p] : null;
   const room = new Set(players.filter(x => x.owner).map(x => ids.get(x.owner)).filter(Boolean));
   if (hostUid) room.add(hostUid);
+  if (m.t === 'rematch') {
+    if (!net.gameId || (m.g != null && m.g !== net.gameId)) return false;
+    const voterOwner = (seat && seat.owner) || m.id;
+    const ownerUid = voterOwner ? ids.get(voterOwner) : '';
+    return ownerUid ? ownerUid === u : !net.secure;
+  }
+  if (!net.gameId || m.g !== net.gameId) return false;
+  if (m.t === 'ver' || m.t === 'upd' || m.t === 'upresume') {
+    return room.has(u) || !net.secure;
+  }
+  if (typeof m.p !== 'number') return false;
   if (!seat) return room.has(u) || !net.secure;
   if (!seat.owner || (m.t === 'move' && m.auto)) return room.has(u) || !net.secure;
   const owner = ids.get(seat.owner);

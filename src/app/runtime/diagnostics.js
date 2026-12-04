@@ -154,7 +154,7 @@ function openFeedback() {
     const attachDiag = box.querySelector('#fbAttachDiag').checked;
     const btn = box.querySelector('#fbSend'); btn.disabled = true; btn.textContent = 'Отправляем…';
     try {
-      const tok = fbAuth ? await fbToken() : null;
+      const tok = (typeof FB !== 'undefined' && FB) ? await fbToken() : null;
       const uid = (fbAuth && fbAuth.uid) || 'anon';
       const ver = window.AndroidApp ? (AndroidApp.versionName ? AndroidApp.versionName() : '') : 'web';
       const url = `${FB.dbUrl}/feedback/${uid}/${Date.now()}.json` + (tok ? `?auth=${tok}` : '');
@@ -409,7 +409,7 @@ function showNameProposalDialog(force) {
     sendBtn.disabled = true;
     sendBtn.textContent = 'Отправляем…';
     try {
-      const tok = fbAuth ? await fbToken() : null;
+      const tok = (typeof FB !== 'undefined' && FB) ? await fbToken() : null;
       const uid = (fbAuth && fbAuth.uid) || (FBC && FBC.session() && FBC.session().uid) || 'u_' + Math.random().toString(36).slice(2, 10);
       const author = typeof profileName === 'function' ? profileName() : (wallet.name || 'Игрок');
       const ver = appVersion();
