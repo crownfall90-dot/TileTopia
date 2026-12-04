@@ -341,7 +341,7 @@ async function inboxListen() {
     const es = inboxEs = new EventSource(url);
     const again = () => { es.close(); if (inboxEs === es) inboxEs = null; setTimeout(inboxListen, 15000); };
     es.addEventListener('put', inboxPoll); es.addEventListener('patch', inboxPoll);
-    es.addEventListener('auth_revoked', () => { fbAuth.exp = 0; again(); }); es.onerror = again;
+    es.addEventListener('auth_revoked', () => { if (fbAuth) fbAuth.exp = 0; again(); }); es.onerror = again;
   } catch (_) { setTimeout(inboxListen, 30000); }
 }
 const friendsOnline = () => friends.filter(f => f.on).length;

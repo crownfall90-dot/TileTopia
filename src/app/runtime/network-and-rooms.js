@@ -51,7 +51,7 @@ const FIRE = {
       };
       es.addEventListener('put', put); es.addEventListener('patch', put);
       // Tokens live an hour: reconnect with a fresh one; already seen messages are skipped.
-      es.addEventListener('auth_revoked', () => { es.close(); fbAuth.exp = 0; start(); });
+      es.addEventListener('auth_revoked', () => { es.close(); if (fbAuth) fbAuth.exp = 0; start(); });
     };
     start();
     return () => { closed = true; if (es) es.close(); };
@@ -151,6 +151,7 @@ function leaveRoom() {
     FIRE.send(MATCH_ROOM, {t: 'close', code: net.code}).catch(() => {});
   }
   clearInterval(openMatchTimer);
+  openMatchTimer = 0;
   if (net && net.close) net.close();
   if (net) netUp(net);
   net = null;
@@ -315,7 +316,7 @@ function onNet(d) {
     if (m.t === 'upresume') { if (live && net.upd && m.c >= net.upd.c) updEnd('Партия продолжается'); return; }
   }
   if (m.t === 'rematch') {
-    if (net) {
+    if (net && (m.g == null || m.g === net.gameId)) {
       net.rematchVotes = net.rematchVotes || new Set();
       const voterId = m.id || (typeof m.p === 'number' && players[m.p] && players[m.p].owner) || ('p' + m.p);
       if (!net.rematchVotes.has(voterId)) {

@@ -3,7 +3,8 @@
 > **Статус проекта: АКТИВЕН И ПОЛНОСТЬЮ СИНХРОНИЗИРОВАН.**
 > **Текущая боевая версия (Production):** [`v300`](https://github.com/crownfall90-dot/TileTopia/releases/tag/v300) (`1.0.300`, APK `app.crownfall.tiletopia`).
 > **Тестовая среда (Staging):** отдельный пакет `app.crownfall.tiletopia.test`, авто-публикация в `staging-latest`.
-> **Тесты:** набор v300 включает проверки запуска Android, браузерные сценарии и 24 эталонные партии. Для браузерных проверок установи Playwright Chromium.
+> **Тесты:** набор v300 включает проверки запуска Android, браузерные сценарии и 24 эталонные партии. Для браузерных проверок установи Playwright Chromium и предварительно выполни `npm run build` (создаёт `build/bundle/pg.js`).
+> **Ветка аудита (`fix/audit-security-bugs`):** включает аудит безопасности и исправления багов (экранирование HTML, исправление экономики/сети/staging-гейта, защита обновлений Android/SW/Telegram, ужесточение CI и правил Firebase + тесты `tests/security-audit-2026-12.test.cjs`).
 > **Свежая передача контекста:** [журнал выпуска](docs/coordination/HANDOFF.md), [план развития архитектуры](docs/ENGINEERING-ROADMAP.md) и [пакет Google Play](docs/product/PLAY-RELEASE.md).
 
 ---

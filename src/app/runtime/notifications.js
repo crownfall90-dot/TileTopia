@@ -141,7 +141,7 @@ document.addEventListener('click', e => {
     }
 
     if (nid === 'notif_name_proposal_reward') {
-      if (typeof COINS !== 'undefined' && COINS.give) COINS.give(wallet, 'tile', 300);
+      if (typeof COINS !== 'undefined' && COINS.give) COINS.give(wallet, 300, 'tile');
       else wallet.gold = (wallet.gold || 0) + 300;
       saveWallet();
       renderMenuProfile();

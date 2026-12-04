@@ -1,6 +1,7 @@
 // Player card modal & report dialog UI components
 // Clean, readable primary info, actions (friend, room invite, report with reasons)
 // No standard emojis - custom styled vector SVGs throughout.
+import {escapeHtml} from './escape.js';
 
 /** Formats online presence string and badge status. */
 export function formatPresenceDetails(pres, lead, stateTextMap = {}) {
@@ -69,10 +70,16 @@ export function renderPlayerCardHtml({
     ? `<span class="pl-v2-status-pill"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#ffd875" stroke-width="2.5" stroke-linecap="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> <em class="fst">${String(statusText).replace(/[<>&"']/g, '')}</em></span>`
     : '';
 
+  const safeSeen = escapeHtml(seenText);
+  const safeRoom = escapeHtml(roomCode);
+  const safeCups = +cups || 0;
+  const safeWins = +wins || 0;
+  const safeGames = +games || 0;
+
   // Online indicator pill
   const onlinePill = isOnline
-    ? `<span class="pl-v2-badge on"><i class="pl-v2-dot"></i> <span>В сети</span>${seenText && seenText !== 'В сети' ? `<small> · ${seenText}</small>` : ''}</span>`
-    : `<span class="pl-v2-badge off"><i class="pl-v2-dot"></i> <span>${seenText.startsWith('Был') || seenText === 'Офлайн' ? seenText : 'Был(а) ' + seenText}</span></span>`;
+    ? `<span class="pl-v2-badge on"><i class="pl-v2-dot"></i> <span>В сети</span>${safeSeen && seenText !== 'В сети' ? `<small> · ${safeSeen}</small>` : ''}</span>`
+    : `<span class="pl-v2-badge off"><i class="pl-v2-dot"></i> <span>${String(seenText).startsWith('Был') || seenText === 'Офлайн' ? safeSeen : 'Был(а) ' + safeSeen}</span></span>`;
 
   // Action buttons
   let actionsHtml = '';
@@ -86,7 +93,7 @@ export function renderPlayerCardHtml({
     `;
   } else {
     // 1. Invite to room button (creates customizable room or invites directly)
-    const roomSub = hasActiveRoom && roomCode ? `в комнату ${roomCode}` : 'в новую комнату';
+    const roomSub = hasActiveRoom && safeRoom ? `в комнату ${safeRoom}` : 'в новую комнату';
     const inviteBtn = `
       <button class="cta wide pl-v2-act-btn invite-btn" id="plInviteRoom" title="Создать настраиваемую комнату и пригласить игрока">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
@@ -175,7 +182,7 @@ export function renderPlayerCardHtml({
               <path d="M6 9H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h2"/><path d="M18 9h2a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-2"/><path d="M6 3h12v7a6 6 0 0 1-12 0V3z"/><path d="M12 16v4"/><path d="M8 20h8"/>
             </svg>
           </div>
-          <b class="pl-v2-stat-val" id="plCupsVal">${cups}</b>
+          <b class="pl-v2-stat-val" id="plCupsVal">${safeCups}</b>
           <small class="pl-v2-stat-lbl">Кубки</small>
         </div>
 
@@ -185,7 +192,7 @@ export function renderPlayerCardHtml({
               <circle cx="12" cy="8" r="6"/><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/>
             </svg>
           </div>
-          <b class="pl-v2-stat-val" id="plWinsVal">${wins}</b>
+          <b class="pl-v2-stat-val" id="plWinsVal">${safeWins}</b>
           <small class="pl-v2-stat-lbl">${winrate != null ? `Победы (${winrate}%)` : 'Победы'}</small>
         </div>
 
@@ -195,7 +202,7 @@ export function renderPlayerCardHtml({
               <rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>
             </svg>
           </div>
-          <b class="pl-v2-stat-val" id="plGamesVal">${games}</b>
+          <b class="pl-v2-stat-val" id="plGamesVal">${safeGames}</b>
           <small class="pl-v2-stat-lbl">Партий</small>
         </div>
         <div class="pl-v2-stat" title="Достижения">

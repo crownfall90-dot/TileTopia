@@ -275,7 +275,9 @@ function payout(reason) {
     wallet.paid = [key, ...wallet.paid].slice(0, 30);
   } else if (localHumans() > 1 || players.every(p => p.human)) return null;
   if (reason === 'draw') { saveWallet(); const rw = gameDone(-1, players[meIdx].score); return {delta: 0, text: 'Ничья — тайлы не меняются', rw}; }
-  const place = ranked().findIndex(p => p.i === meIdx), tied = ranked().findIndex(p => !p.resigned && p.score === players[meIdx].score);
+  const place = ranked().findIndex(p => p.i === meIdx);
+  if (players[meIdx].resigned) { saveWallet(); const rw = gameDone(Math.max(0, place), players[meIdx].score); return {delta: 0, text: 'Вы сдались — награды за место нет', rw}; }
+  const tied = ranked().findIndex(p => !p.resigned && p.score === players[meIdx].score);
   let delta = PLACE_GOLD[Math.max(0, reason === 'resign' ? place : tied)];
   let doubled = false;
   if (delta > 0 && wallet.boosts.double > 0) { wallet.boosts.double--; delta *= 2; doubled = true; }

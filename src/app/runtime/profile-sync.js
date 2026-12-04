@@ -17,7 +17,10 @@ function mergeVal(k, l, c, b) {
   if (l === undefined || same(l, b)) return c;
   if (k === 'name') return c; // the nickname belongs to the account: if both sides changed it, the saved one wins
   if (k === 'streak') return (c.last || '') > (l.last || '') ? c : l; // a day claimed on both: one claim
-  if (typeof l === 'number' && typeof c === 'number') return typeof b === 'number' ? c + (l - b) : Math.max(l, c);
+  if (typeof l === 'number' && typeof c === 'number') {
+    const v = typeof b === 'number' ? c + (l - b) : Math.max(l, c);
+    return (k === 'gold' || k === 'stars') ? Math.max(0, v) : v;
+  }
   if (Array.isArray(l) && Array.isArray(c)) return l.concat(c).every(x => typeof x !== 'object') ? [...new Set([...c, ...l])] : l;
   if (l && c && typeof l === 'object' && typeof c === 'object') {
     const o = {};
@@ -128,7 +131,7 @@ async function profileListen() {
     let first = true;
     const again = () => { es.close(); if (profEs === es) profEs = null; setTimeout(profileListen, 20000); };
     es.addEventListener('put', () => { if (first) { first = false; return; } cloudPeek(); }); // the first event is the current value
-    es.addEventListener('auth_revoked', () => { fbAuth.exp = 0; again(); }); es.onerror = again;
+    es.addEventListener('auth_revoked', () => { if (fbAuth) fbAuth.exp = 0; again(); }); es.onerror = again;
   } catch (_) { profEs = null; setTimeout(profileListen, 30000); }
 }
 // Leaving the app: save at once instead of waiting for the delay; back online: catch up.

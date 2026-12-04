@@ -9,6 +9,9 @@ on:
         type: string
         default: lancaster kaka
 
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest

@@ -1,5 +1,6 @@
 // Update pause during online matches and release notes handling.
 import {showReleaseNotes, showReleaseDialog, showReinstallDialog} from './update-dialogs.js';
+import {escapeHtml, safeColor} from '../ui/escape.js';
 
 export const UPD_WAIT = 10 * 60 * 1000;
 
@@ -31,7 +32,7 @@ export function renderUpdPlayerRowsHtml(players = [], readySet = new Set()) {
     .filter(p => p.owner && p.human && !p.resigned)
     .map(p => {
       const isReady = readySet && readySet.has && readySet.has(p.owner);
-      return `<li class="${isReady ? 'ok' : ''}"><i style="background:${p.col || '#5b6684'}"></i><b>${p.name}</b><span>${isReady ? '✓ обновился' : 'обновляется…'}</span></li>`;
+      return `<li class="${isReady ? 'ok' : ''}"><i style="background:${safeColor(p.col)}"></i><b>${escapeHtml(p.name)}</b><span>${isReady ? '✓ обновился' : 'обновляется…'}</span></li>`;
     })
     .join('');
 }

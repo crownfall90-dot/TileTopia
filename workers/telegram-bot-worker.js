@@ -58,15 +58,30 @@ function getKeyboard(webUrl = DEFAULT_WEB_URL) {
   };
 }
 
+function timingSafeEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
 export default {
   async fetch(request, env) {
     if (request.method !== 'POST') {
       return new Response('Tiletopia Telegram Bot Webhook endpoint', { status: 200 });
     }
 
+    const secret = env.TELEGRAM_WEBHOOK_SECRET;
+    if (secret) {
+      const got = request.headers.get('X-Telegram-Bot-Api-Secret-Token') || '';
+      if (!timingSafeEqual(got, secret)) {
+        return new Response('Unauthorized', { status: 401 });
+      }
+    }
+
     const token = env.TELEGRAM_BOT_TOKEN;
     if (!token) {
-      return new Response('TELEGRAM_BOT_TOKEN not configured', { status: 500 });
+      return new Response('Server error', { status: 500 });
     }
 
     try {
@@ -112,8 +127,8 @@ export default {
       }
 
       return new Response('OK');
-    } catch (e) {
-      return new Response('Error: ' + e.message, { status: 200 });
+    } catch (_) {
+      return new Response('OK', { status: 200 });
     }
   }
 };

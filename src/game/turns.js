@@ -1,5 +1,6 @@
 // src/game/turns.js
 // Turn transitions, bot level resolution, move payload assembly, and card drawing.
+import {escapeHtml} from '../ui/escape.js';
 
 export function nextTurnIndex(currentTurn, totalPlayers) {
   if (!totalPlayers || totalPlayers <= 0) return 0;
@@ -85,10 +86,11 @@ export function formatTurnStatusText({
   if (isAway) {
     return 'За вас ходит бот <button class="chip" id="imHere">Вернуться</button>';
   }
+  const safeName = escapeHtml(turnPlayerName);
   if (!isLocal) {
-    return `Ходит <b>${turnPlayerName}</b>…`;
+    return `Ходит <b>${safeName}</b>…`;
   }
-  const turn = localHumansCount > 1 ? `Ход: <b>${turnPlayerName}</b>.` : '<b>Ваш ход.</b>';
+  const turn = localHumansCount > 1 ? `Ход: <b>${safeName}</b>.` : '<b>Ваш ход.</b>';
   const next = showHints ? 'Выберите клетку с «+»' : 'Выберите клетку рядом с плитками';
   return `${turn} ${next}`;
 }
