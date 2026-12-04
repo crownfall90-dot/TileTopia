@@ -541,15 +541,17 @@ async function renderTop(customEl) {
 
   const mine = rows.findIndex(x => x.uid === me);
 
+  const escHtml = (PG.ui && PG.ui.escape && PG.ui.escape.escapeHtml) || (s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
+  const safeHex = (PG.ui && PG.ui.escape && PG.ui.escape.safeColor) || (c => /^#[0-9a-f]{3,8}$/i.test(String(c ?? '').trim()) ? String(c).trim() : '#5b6684');
   const av = (x, i) => {
     const ring = (x.fr && FRAMES[x.fr]) ? FRAMES[x.fr].ring : (i === 0 ? FRAMES.gold.ring : (i === 1 ? FRAMES.royal.ring : (i === 2 ? FRAMES.emerald.ring : '')));
     const col = validCol(x.c) ? x.c : PALETTE[i % PALETTE.length].col;
-    const initial = (clean(x.n) || '?')[0].toUpperCase();
-    return `<span class="av${ring ? ' fr' : ''}" style="--c:${col};${ring ? `--fr:${ring}` : ''}">${initial}</span>`;
+    const initial = escHtml((clean(x.n) || '?')[0].toUpperCase());
+    return `<span class="av${ring ? ' fr' : ''}" style="--c:${safeHex(col)};${ring ? `--fr:${ring}` : ''}">${initial}</span>`;
   };
   const stBadge = st => {
     const v = PG.state.status.shownStatus(st);
-    return v ? `<span class="st-rank-badge">${v}</span>` : '';
+    return v ? `<span class="st-rank-badge">${escHtml(v)}</span>` : '';
   };
 
   // Top 3 Podium (2nd, 1st, 3rd)
@@ -559,13 +561,17 @@ async function renderTop(customEl) {
     const place = i + 1;
     const crown = place === 1 ? '👑' : (place === 2 ? '🥈' : '🥉');
     const isMe = p.uid === me;
+    const safeFr = (p.fr && FRAMES[p.fr]) ? p.fr : '';
+    const safeC = validCol(p.c) ? p.c : '';
+    const safeR = +p.r || 0;
+    const safeName = escHtml(clean(p.n));
     return `
-      <div class="pod p${place}${isMe ? ' me' : ''}" data-pl="${p.uid}" data-n="${clean(p.n)}" data-st="${p.st || ''}" data-cups="${p.r}" data-fr="${p.fr || ''}" data-c="${p.c || ''}">
+      <div class="pod p${place}${isMe ? ' me' : ''}" data-pl="${escHtml(p.uid)}" data-n="${safeName}" data-st="${escHtml(p.st || '')}" data-cups="${safeR}" data-fr="${escHtml(safeFr)}" data-c="${escHtml(safeC)}">
         <span class="pod-crown">${crown}</span>
         ${av(p, i)}
-        <b class="pod-name">${clean(p.n)}${isMe ? ' (вы)' : ''}</b>
+        <b class="pod-name">${safeName}${isMe ? ' (вы)' : ''}</b>
         ${stBadge(p.st)}
-        <div class="pod-cups">🏆 ${p.r}</div>
+        <div class="pod-cups">🏆 ${safeR}</div>
         <div class="ped"><i>${place}</i></div>
       </div>
     `;
@@ -575,26 +581,36 @@ async function renderTop(customEl) {
   const list = rows.slice(3, 20).map((x, k) => {
     const rank = k + 4;
     const isMe = x.uid === me;
+    const safeFr = (x.fr && FRAMES[x.fr]) ? x.fr : '';
+    const safeC = validCol(x.c) ? x.c : '';
+    const safeR = +x.r || 0;
+    const safeName = escHtml(clean(x.n));
     return `
-      <div class="lead tile-lead-card${isMe ? ' me' : ''}" data-pl="${x.uid}" data-n="${clean(x.n)}" data-st="${x.st || ''}" data-cups="${x.r}" data-fr="${x.fr || ''}" data-c="${x.c || ''}">
+      <div class="lead tile-lead-card${isMe ? ' me' : ''}" data-pl="${escHtml(x.uid)}" data-n="${safeName}" data-st="${escHtml(x.st || '')}" data-cups="${safeR}" data-fr="${escHtml(safeFr)}" data-c="${escHtml(safeC)}">
         <i class="rank-num">${rank}</i>
         ${av(x, k + 3)}
         <div class="lead-player-info">
           <div class="lead-name-row">
-            <b>${clean(x.n)}${isMe ? ' (вы)' : ''}</b>
+            <b>${safeName}${isMe ? ' (вы)' : ''}</b>
           </div>
           ${stBadge(x.st)}
         </div>
         <div class="lead-cups-badge">
           <span class="cup-ic">🏆</span>
-          <b>${x.r}</b>
+          <b>${safeR}</b>
         </div>
       </div>
     `;
   }).join('');
 
   const myRow = (mine >= 20)
-    ? `<div class="lead tile-lead-card me myrank" data-pl="${rows[mine].uid}" data-n="${clean(rows[mine].n)}" data-st="${rows[mine].st || ''}" data-cups="${rows[mine].r}" data-fr="${rows[mine].fr || ''}" data-c="${rows[mine].c || ''}"><i class="rank-num">${mine + 1}</i>${av(rows[mine], mine)}<div class="lead-player-info"><div class="lead-name-row"><b>Вы</b></div>${stBadge(rows[mine].st)}</div><div class="lead-cups-badge"><span class="cup-ic">🏆</span><b>${rows[mine].r}</b></div></div>`
+    ? (() => {
+        const mr = rows[mine];
+        const safeFr = (mr.fr && FRAMES[mr.fr]) ? mr.fr : '';
+        const safeC = validCol(mr.c) ? mr.c : '';
+        const safeR = +mr.r || 0;
+        return `<div class="lead tile-lead-card me myrank" data-pl="${escHtml(mr.uid)}" data-n="${escHtml(clean(mr.n))}" data-st="${escHtml(mr.st || '')}" data-cups="${safeR}" data-fr="${escHtml(safeFr)}" data-c="${escHtml(safeC)}"><i class="rank-num">${mine + 1}</i>${av(mr, mine)}<div class="lead-player-info"><div class="lead-name-row"><b>Вы</b></div>${stBadge(mr.st)}</div><div class="lead-cups-badge"><span class="cup-ic">🏆</span><b>${safeR}</b></div></div>`;
+      })()
     : '';
 
   const boardTabs = `<div class="scope-tabs board-tabs"><button class="chip${hexBoard ? '' : ' pri'}" id="topBoardClassic">Классика</button><button class="chip${hexBoard ? ' pri' : ''}" id="topBoardHex">Классика 2.0</button></div>`;

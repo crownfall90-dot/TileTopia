@@ -314,7 +314,8 @@ const botPick = (type, p) => BOTS.levelPick(tiles, meeples, type, p, players.len
 const helperPick = (type, p) => BOTS.helperPick(tiles, meeples, type, p, players.length, Math.random);
 async function aiTurn() {
   const p = turn, my = token, tt = turnTok;
-  setStatus(`Ходит <b>${players[p].name}</b>…`);
+  const escHtml = (PG.ui && PG.ui.escape && PG.ui.escape.escapeHtml) || (s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
+  setStatus(`Ходит <b>${escHtml(players[p].name)}</b>…`);
   const k = wallet.speed === 'fast' ? .35 : 1;
   await wait(900 * k); if (my !== token || tt !== turnTok) return;
   let best = botPick(current.type, p);
@@ -362,12 +363,14 @@ async function endGame(reason) {
   const meIdx = players.findIndex(isMe);
   beep(reason === 'draw' || meIdx < 0 || order[0].i === meIdx || order[0].score === players[meIdx].score ? 'win' : 'lose');
   const over = $('#over');
-  const title = reason === 'draw' ? 'Ничья' : winTitle(top, true);
-  const sub = reason === 'draw' ? 'Все игроки согласились на ничью' : reason === 'resign' ? 'Соперники сдались' : `${top.score} очков · стопка закончилась`;
+  const escHtml = (PG.ui && PG.ui.escape && PG.ui.escape.escapeHtml) || (s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
+  const safeHex = (PG.ui && PG.ui.escape && PG.ui.escape.safeColor) || (c => /^#[0-9a-f]{3,8}$/i.test(String(c ?? '').trim()) ? String(c).trim() : '#5b6684');
+  const title = reason === 'draw' ? 'Ничья' : escHtml(winTitle(top, true));
+  const sub = reason === 'draw' ? 'Все игроки согласились на ничью' : reason === 'resign' ? 'Соперники сдались' : `${+top.score || 0} очков · стопка закончилась`;
   lastGold = gold;
   const myPlace = meIdx >= 0 ? order.findIndex(x => x.i === meIdx) : -1, won = reason !== 'draw' && myPlace === 0;
   const medal = reason === 'draw' ? '🤝' : myPlace < 0 ? '🏁' : ['🥇', '🥈', '🥉', '4️⃣', '5️⃣'][myPlace];
-  const rows = order.slice(0, 5).map((p, k) => `<li class="${p.i === meIdx ? 'me' : ''}" style="--c:${p.col};--d:${k * 90}ms"><span class="n">${k + 1}</span><i></i><b>${p.name}</b><span class="v">${p.score}</span></li>`).join('');
+  const rows = order.slice(0, 5).map((p, k) => `<li class="${p.i === meIdx ? 'me' : ''}" style="--c:${safeHex(p.col)};--d:${k * 90}ms"><span class="n">${k + 1}</span><i></i><b>${escHtml(p.name)}</b><span class="v">${+p.score || 0}</span></li>`).join('');
   const myCol = (players[meIdx] && players[meIdx].col) || wallet.color || '#f2b84b';
   const confetti = won ? `<div class="confetti">${Array.from({length: 22}, (_, k) => `<span style="left:${(k * 4.6 + (k % 3) * 3) % 100}%;--dl:${(k % 7) * 120}ms;--cc:${[myCol, '#f2b84b', '#ffffff', myCol, '#ffd75e'][k % 5]}"></span>`).join('')}</div>` : '';
   // Offer guests to secure their progress with an account

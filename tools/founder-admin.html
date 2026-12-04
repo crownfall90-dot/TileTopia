@@ -537,11 +537,10 @@ let auth = null; // {idToken, refreshToken, uid, email, exp}
 try { auth = JSON.parse(sessionStorage.getItem('pgAdminAuth') || localStorage.getItem('pgAdminAuth')); } catch (_) {}
 try {
   const hash = new URLSearchParams(location.hash.slice(1));
-  const query = new URLSearchParams(location.search);
-  const idTok = hash.get('idToken') || query.get('idToken');
-  const refTok = hash.get('refreshToken') || query.get('refreshToken');
-  const uid = hash.get('uid') || query.get('uid');
-  const email = hash.get('email') || query.get('email');
+  const idTok = hash.get('idToken');
+  const refTok = hash.get('refreshToken');
+  const uid = hash.get('uid');
+  const email = hash.get('email');
   if (idTok && uid) {
     auth = {idToken: idTok, refreshToken: refTok || '', uid, email: email || '', exp: Date.now() + 3500000};
     sessionStorage.setItem('pgAdminAuth', JSON.stringify(auth));
@@ -984,7 +983,7 @@ async function loadVersions() {
 const FB_CAT = {bug: '🐛 Баг', lag: '⚡ Лаги', idea: '💡 Идея', other: '💬 Другое'};
 let fbItems = [], fbCat = 'all', fbSt = '', fbQ = '';
 const fbStat = () => { try { return JSON.parse(localStorage.getItem('fb_statuses') || '{}'); } catch (_) { return {}; } };
-const esc = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c])).replace(/'/g, '&#39;');
 async function loadFeedback() {
   try {
     const data = await db('feedback') || {};
@@ -1008,7 +1007,8 @@ function renderFeedback() {
   $('fbCount').textContent = `${list.length} из ${fbItems.length}`;
   $('fbList').innerHTML = list.length ? list.map(f => {
     const s = st[f.uid + '/' + f.key] || 'new';
-    const starsHtml = f.stars ? `<span style="color:#f2b84b;font-weight:700">${'★'.repeat(f.stars)}${'☆'.repeat(5 - f.stars)} (${f.stars}/5)</span>` : '';
+    const starsN = Math.max(0, Math.min(5, Math.floor(Number(f.stars) || 0)));
+    const starsHtml = starsN ? `<span style="color:#f2b84b;font-weight:700">${'★'.repeat(starsN)}${'☆'.repeat(5 - starsN)} (${starsN}/5)</span>` : '';
     const devHtml = f.device ? `<div style="font-size:11px;color:var(--muted);margin-top:4px;background:rgba(255,255,255,.03);padding:4px 8px;border-radius:6px">📱 ${esc(f.device.os || '')} · ${esc(f.device.screen || '')} · Сеть: ${esc(f.device.net || '')}${f.device.fps ? ' · FPS: ' + esc(f.device.fps) : ''}${f.device.lags ? ' · Лагов: ' + esc(f.device.lags) : ''}</div>` : '';
     return `<div class="fb-card${s === 'done' ? ' done' : ''}"><div class="fb-msg">${esc(f.m)}</div>${devHtml}<div class="fb-row"><span>${FB_CAT[f.k] || FB_CAT.other}</span>${starsHtml}<span>${f.t ? new Date(f.t).toLocaleString('ru-RU') : ''}</span>${f.v ? '<span>v' + esc(f.v) + '</span>' : ''}<span style="opacity:.6">${esc(f.uid.slice(0, 8))}…</span>` +
       ['new', 'seen', 'done'].map(x => `<button class="pill${s === x ? ' on' : ''}" data-uid="${esc(f.uid)}" data-key="${esc(f.key)}" data-s="${x}">${{new: 'Новое', seen: 'Посмотрено', done: 'Готово'}[x]}</button>`).join('') + '</div></div>';
@@ -1270,17 +1270,17 @@ function formatLogDetail(kind, rawDetail) {
   const MODE_NAMES = {online: '🌐 Онлайн', bots: '🤖 С ботами', friends: '🤝 С друзьями', local: '📱 Локально'};
 
   if (kind === 'game_start' && obj) {
-    const m = MODE_NAMES[obj.mode] || obj.mode || 'Обычная';
+    const m = MODE_NAMES[obj.mode] || esc(obj.mode || 'Обычная');
     const lvl = obj.lvl ? ` · сложность: <b>${esc(obj.lvl)}</b>` : '';
     const seats = obj.seats ? ` · игроков: <b>${esc(obj.seats)}</b>` : '';
     return `Режим: <b>${m}</b>${lvl}${seats}`;
   }
 
   if (kind === 'game_end' && obj) {
-    const m = MODE_NAMES[obj.mode] || obj.mode || '';
+    const m = MODE_NAMES[obj.mode] || esc(obj.mode || '');
     let res = '';
     if (obj.place === 1) res = '🏆 <b>1-е место (Победа!)</b>';
-    else if (obj.place > 1) res = `<b>${obj.place}-е место</b>`;
+    else if (Number.isInteger(obj.place) && obj.place > 1) res = `<b>${obj.place}-е место</b>`;
     else if (obj.draw) res = '🤝 <b>Ничья</b>';
     const sc = obj.score != null ? ` · Счёт: <b>${esc(obj.score)}</b>` : '';
     const g = obj.gold ? ` · Награда: <b>+${esc(obj.gold)} 💰</b>` : '';
@@ -1311,7 +1311,8 @@ function formatLogDetail(kind, rawDetail) {
 
   if (kind === 'feedback_sent' && obj) {
     const cat = obj.k ? `Тема: <b>${esc(FB_CAT[obj.k] || obj.k)}</b>` : '';
-    const st = obj.stars ? `Оценка: <b>${'★'.repeat(obj.stars)}</b>` : '';
+    const stN = Math.max(0, Math.min(5, Math.floor(Number(obj.stars) || 0)));
+    const st = stN ? `Оценка: <b>${'★'.repeat(stN)}</b>` : '';
     return [cat, st].filter(Boolean).join(' · ') || esc(rawDetail);
   }
 

@@ -33,9 +33,13 @@ function renderUpdPause() {
   const u = net.upd; let box = $('#updpause');
   if (!box) { box = document.createElement('div'); box.id = 'updpause'; box.className = 'over'; box.style.position = 'fixed'; document.body.append(box); }
   const left = Math.max(0, Math.ceil((u.since + UPD_WAIT - Date.now()) / 1000));
+  const escHtml = (typeof PG !== 'undefined' && PG.ui && PG.ui.escape && PG.ui.escape.escapeHtml)
+    || (s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
+  const safeHex = (typeof PG !== 'undefined' && PG.ui && PG.ui.escape && PG.ui.escape.safeColor)
+    || (c => /^#[0-9a-f]{3,8}$/i.test(String(c ?? '').trim()) ? String(c).trim() : '#5b6684');
   const rows = (typeof PG !== 'undefined' && PG.app && PG.app.update && PG.app.update.renderUpdPlayerRowsHtml)
     ? PG.app.update.renderUpdPlayerRowsHtml(players, u.ready)
-    : players.filter(p => p.owner && p.human && !p.resigned).map(p => `<li class="${u.ready.has(p.owner) ? 'ok' : ''}"><i style="background:${p.col}"></i><b>${p.name}</b><span>${u.ready.has(p.owner) ? '✓ обновился' : 'обновляется…'}</span></li>`).join('');
+    : players.filter(p => p.owner && p.human && !p.resigned).map(p => `<li class="${u.ready.has(p.owner) ? 'ok' : ''}"><i style="background:${safeHex(p.col)}"></i><b>${escHtml(p.name)}</b><span>${u.ready.has(p.owner) ? '✓ обновился' : 'обновляется…'}</span></li>`).join('');
   const mine = appCode() < u.c;
   const key = rows + mine + (left < 1);
   if (box.dataset.k !== key) {
