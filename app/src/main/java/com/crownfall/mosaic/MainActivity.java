@@ -275,7 +275,12 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri u = request.getUrl();
-                if ("file".equals(u.getScheme())) return false;
+                String scheme = u.getScheme() != null ? u.getScheme().toLowerCase(java.util.Locale.ROOT) : "";
+                if ("file".equals(scheme)) return false;
+                if (!("https".equals(scheme) || "http".equals(scheme) || "mailto".equals(scheme)
+                        || "tg".equals(scheme) || "market".equals(scheme) || "intent".equals(scheme))) {
+                    return true;
+                }
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, u));
                 } catch (Exception e) {

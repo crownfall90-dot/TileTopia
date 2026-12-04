@@ -155,6 +155,10 @@ class Updater {
     }
 
     void download(String url) {
+        if (url == null || !url.startsWith("https://github.com/" + BuildConfig.UPDATE_REPO + "/releases/")) {
+            activity.js("window.onUpdateError && window.onUpdateError('Недопустимый источник обновления')");
+            return;
+        }
         new Thread(() -> {
             try {
                 File dir = new File(activity.getCacheDir(), "updates");

@@ -83,6 +83,15 @@ def setup_bot(token: str, web_url: str = DEFAULT_WEB_URL) -> bool:
     except Exception:
         pass
 
+    webhook_url = os.environ.get('TELEGRAM_WEBHOOK_URL', '').strip()
+    webhook_secret = os.environ.get('TELEGRAM_WEBHOOK_SECRET', '').strip()
+    if webhook_url:
+        wh = {'url': webhook_url}
+        if webhook_secret:
+            wh['secret_token'] = webhook_secret
+        r_wh = api_call(token, 'setWebhook', wh)
+        print(f"Set webhook: {'OK' if r_wh.get('ok') else 'Failed'}")
+
     print(f"Telegram Mini App successfully linked: {web_url}")
     return True
 
@@ -100,7 +109,7 @@ def main() -> int:
         ok = setup_bot(token, web_url)
         return 0 if ok else 1
     except Exception as e:
-        print('Telegram setup failed:', type(e).__name__, str(e))
+        print('Telegram setup failed:', type(e).__name__)
         return 1
 
 if __name__ == '__main__':
