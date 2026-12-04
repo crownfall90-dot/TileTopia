@@ -22,6 +22,8 @@ jobs:
       - name: Configure Telegram Bot Mini App
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
+          WEB_URL: ${{ inputs.web_url }}
         run: |
           test -n "$TELEGRAM_BOT_TOKEN" || { echo "TELEGRAM_BOT_TOKEN is not set"; exit 1; }
-          python3 scripts/telegram-setup-bot.py "${{ inputs.web_url }}"
+          python3 scripts/telegram-setup-bot.py "$WEB_URL"
