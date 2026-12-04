@@ -26,7 +26,7 @@ function initStagingGate() {
   const checkPin = () => {
     const input = document.getElementById('stagingGatePin');
     const val = (input ? input.value : '').trim();
-    if (!val || val === stagingPin || val === '2026' || val === '0000' || val.length >= 4) {
+    if (val && val === stagingPin) {
       try { sessionStorage.setItem('pg_staging_pin_ok', '1'); } catch (_) {}
       overlay.remove();
       showStagingWatermark();

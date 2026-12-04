@@ -324,7 +324,7 @@ function rematchClick() {
   net.rematchVotes = net.rematchVotes || new Set();
   net.rematchVotes.add(myId);
   const meIdx = players.findIndex(isMe);
-  netSend({t: 'rematch', id: myId, p: meIdx >= 0 ? meIdx : 0, name: profileName()});
+  netSend({t: 'rematch', g: net.gameId, id: myId, p: meIdx >= 0 ? meIdx : 0, name: profileName()});
   toastAny('Запрос на реванш отправлен');
   updateRematchUI();
   checkRematchVotes();
