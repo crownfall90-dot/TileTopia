@@ -75,7 +75,7 @@
       btn('bootRetry', 'Попробовать снова', !canUpdate && !canCheck) +
       (a ? '<p style="font-size:13px;margin:8px 0 0"><a style="color:#8db4ff" href="https://play.google.com/store/apps/details?id=com.google.android.webview">Обновить Android System WebView</a></p>' : '') + '</div>';
     var b = document.getElementById('bootUpd'), c = document.getElementById('bootChk');
-    if (b) b.onclick = function () { b.disabled = true; b.textContent = 'Загружаем обновление…'; try { a.startUpdate(updUrl); } catch (e) {} };
+    if (b) b.onclick = function () { if (!safeUpdateUrl(u.url)) return; b.disabled = true; b.textContent = 'Загружаем обновление…'; try { a.startUpdate(u.url); } catch (e) {} };
     if (c) c.onclick = function () { c.textContent = 'Проверяем…'; try { a.checkUpdates(); } catch (e) {} setTimeout(function () { if (!window.__upd) c.textContent = 'Обновлений нет · проверить снова'; }, 6000); };
     document.getElementById('bootRetry').onclick = function () { location.reload(); };
     window.__finishNativeLaunch();
