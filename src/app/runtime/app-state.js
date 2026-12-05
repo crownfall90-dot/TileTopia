@@ -16,7 +16,7 @@ const setup = {n: 4, onN: 2, seats: PL0.map(p => ({name: p.name, human: p.human,
 try { const saved = JSON.parse(localStorage.getItem('setup')); if (saved && saved.seats && saved.seats.length === 5) Object.assign(setup, saved); } catch (_) {}
 setup.seats.forEach((x, i) => { if (!validCol(x.col) || setup.seats.slice(0, i).some(y => y.col === x.col)) x.col = PALETTE.find(c => !setup.seats.slice(0, i).some(y => y.col === c.col)).col; });
 // Game modes are presets of the rules below; any rule can still be changed after picking one.
-setup.rules = Object.assign({mode: 'classic', deck: 50, rivers: true, meeples: 6, timer: 0, hints: true, tie: 'all', cups: false}, setup.rules);
+setup.rules = Object.assign({mode: 'classic', deck: 50, rivers: true, meeples: 6, timer: 0, hints: true, tie: 'all', cups: false, world: false, loc: 'village'}, setup.rules);
 setup.rules.tie = 'all'; // a disputed feature (equal figures) always gives every leader the full points: the usual rule, no option any more
 if (!MODES[setup.rules.mode]) setup.rules.mode = 'classic';
 if (![30, 50, 100].includes(setup.rules.deck)) setup.rules.deck = MODES[setup.rules.mode].set.deck; // the old sizes (40, 60, whole deck) became 30 / 50 / 100

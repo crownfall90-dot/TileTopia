@@ -5,7 +5,7 @@ const {cv, SPR, sprite, TILE_URL, DRAWN, injectArt, injectHexArt, injectSceneryA
 const G = (PG.game && PG.game.createGameState) ? PG.game.createGameState() : {
   tiles: new Map(), deck: [], meeples: [], players: [], turn: 0, phase: 'idle', current: null, sel: null
 };
-let tiles = G.tiles, deck = G.deck, meeples = G.meeples, players = G.players, turn = G.turn, phase = G.phase, current = G.current, sel = G.sel;
+let tiles = G.tiles, deck = G.deck, meeples = G.meeples, players = G.players, turn = G.turn, phase = G.phase, current = G.current, sel = G.sel, worldMap = null;
 let ghost = G.ghost, ghostDeg = G.ghostDeg, trayDeg = G.trayDeg, slotEls = G.slotEls, token = G.token, gameVisible = G.gameVisible, pendingStart = G.pendingStart;
 // Board rules live in src/engine/board.js; these wrappers pass it the current game state.
 // Classic 2.0 (rules.mode 'hex') plays on six-sided tiles: src/engine/hex.js has the same API as board.js and
@@ -29,8 +29,8 @@ const at = (x, y) => tiles.get(key(x, y));
 const fits = (type, r, x, y) => B.fits(tiles, type, r, x, y);
 const emptyCells = () => B.emptyCells(tiles);
 const legalRots = (type, x, y) => B.legalRots(tiles, type, x, y);
-const allMoves = type => B.allMoves(tiles, type);
-const hasPlacement = type => B.hasPlacement(tiles, type);
+const allMoves = type => B.allMoves(tiles, type, HEX ? undefined : worldMap);
+const hasPlacement = type => B.hasPlacement(tiles, type, HEX ? undefined : worldMap);
 const fortComp = t => B.fortComp(tiles, meeples, t);
 const component = (t, g) => B.component(tiles, meeples, t, g);
 function groupPos(t, g) {

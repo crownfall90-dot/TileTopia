@@ -175,12 +175,17 @@ function renderRules() {
       const ICON = {fast: '⚡', classic: '⚖️', epic: '🏰'};
       return `<div class="modecards">${Object.entries(MODES).map(([k, m]) => `<button class="mcard" data-setmode="${k}" aria-pressed="${setup.rules.mode === k}"${locked ? ' disabled' : ''}><i>${ICON[k]}</i><b>${m.label}</b><small>${m.desc.split(' · ').slice(0, 2).join(' · ')}</small></button>`).join('')}</div>`;
     })();
-  const rows = (on, room) => (typeof PG !== 'undefined' && PG.ui && PG.ui.setup)
-    ? PG.ui.setup.renderRuleRowsHtml(RULES, setup.rules, {isOnline: on, isRoom: room})
+  const sharedLocsFor = (lobby) => (lobby && net && net.lobby && net.lobby.seats && PG.state?.catalog?.sharedLocIds)
+    ? PG.state.catalog.sharedLocIds(net.lobby.seats)
+    : (PG.state?.catalog?.unlockedLocIds ? PG.state.catalog.unlockedLocIds(wallet) : ['village']);
+  const rows = (on, room, lobby) => (typeof PG !== 'undefined' && PG.ui && PG.ui.setup)
+    ? PG.ui.setup.renderRuleRowsHtml(RULES, setup.rules, {isOnline: on, isRoom: room, sharedLocs: sharedLocsFor(lobby), locs: typeof LOCS !== 'undefined' ? LOCS : []})
     : RULES.filter(r => r.k !== 'mode' && (!r.room || room)).map(r => `<div class="opt"><span>${r.label}</span><span class="mseg" data-k="${r.k}">${r.opts.map(([v, l], i) => on && r.k === 'timer' && !v ? '' : `<button data-i="${i}" aria-pressed="${setup.rules[r.k] === v || on && r.k === 'timer' && v === 60 && !setup.rules.timer}">${l}</button>`).join('')}</span></div>`).join('');
   document.querySelectorAll('[data-rules]').forEach(el => {
     const lobby = el.id === 'lbRules', rated = !lobby && setupMode === 'online', canEdit = lobby ? !!(net && net.host) : true;
-    el.innerHTML = cards(!canEdit) + (rated || !canEdit ? '' : `<button class="morebtn" data-more aria-expanded="${rulesOpen}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/></svg>Свои правила <span>${rulesOpen ? '▴' : '▾'}</span></button><div class="opts"${rulesOpen ? '' : ' hidden'}>${rows(lobby || onlineMode(), lobby || setupMode === 'friends')}</div>`);
+    const allowedLocs = sharedLocsFor(lobby);
+    if (setup.rules.loc && !allowedLocs.includes(setup.rules.loc)) setup.rules.loc = 'village';
+    el.innerHTML = cards(!canEdit) + (rated || !canEdit ? '' : `<button class="morebtn" data-more aria-expanded="${rulesOpen}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/></svg>Свои правила <span>${rulesOpen ? '▴' : '▾'}</span></button><div class="opts"${rulesOpen ? '' : ' hidden'}>${rows(lobby || onlineMode(), lobby || setupMode === 'friends', lobby)}</div>`);
   });
 }
 document.addEventListener('click', e => {
@@ -193,7 +198,23 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('click', e => {
   const b = e.target.closest('.mseg button'); if (!b || !b.parentNode.dataset.k) return;
-  const r = RULES.find(x => x.k === b.parentNode.dataset.k);
+  const k = b.parentNode.dataset.k;
+  if (k === 'loc') {
+    const locId = b.dataset.loc || 'village';
+    const inLobby = !!b.closest('#lbRules');
+    const allowed = (inLobby && net && net.lobby && net.lobby.seats && PG.state?.catalog?.sharedLocIds)
+      ? PG.state.catalog.sharedLocIds(net.lobby.seats)
+      : (PG.state?.catalog?.unlockedLocIds ? PG.state.catalog.unlockedLocIds(wallet) : ['village']);
+    if (b.disabled || !allowed.includes(locId)) {
+      return toastAny('Локация недоступна: она должна быть открыта у всех игроков');
+    }
+    setup.rules.loc = locId;
+    saveSetup(); renderRules();
+    if (net && net.host && net.lobby && !net.gameId) publishLobby(net.lobby.seats);
+    return;
+  }
+  const r = RULES.find(x => x.k === k);
+  if (!r) return;
   setup.rules[r.k] = r.opts[+b.dataset.i][0];
   if (r.k === 'mode') Object.assign(setup.rules, MODES[setup.rules.mode].set);
   saveSetup(); renderRules();

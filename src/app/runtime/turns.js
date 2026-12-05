@@ -16,6 +16,14 @@ async function afterPlace(t, p, forced) {
   const my = token;
   // Score completed groups FIRST — so we can detect if this player's meeple returned.
   t.by = p;
+  if (worldMap && PG.engine && PG.engine.world) {
+    const tBonus = PG.engine.world.terrainScoreBonus(worldMap, t.x, t.y, t.type);
+    if (tBonus > 0) {
+      players[p].score += tBonus;
+      if (!fast()) floatText(t, [0, .14], '+' + tBonus + ' местность', players[p].col);
+      renderPlayers([p]);
+    }
+  }
   const meeplesBefore = players[p].meeples;
   const mine = players[p].meeples > 0 ? doneMine(t, p) : [];
   const touching = (players[p].meeples > 0 && typeof SC.touchingMine === 'function') ? SC.touchingMine(tiles, meeples, t, p) : [];

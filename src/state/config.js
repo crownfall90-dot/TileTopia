@@ -29,6 +29,7 @@ export const RULES = [
   {k: 'meeples', label: 'Миплов у игрока', opts: [[4, '4'], [5, '5'], [6, '6'], [8, '8']]},
   {k: 'timer', label: 'Время на ход', opts: [[0, 'Без'], [20, '20 с'], [30, '30 с'], [60, '60 с']]},
   {k: 'hints', label: 'Подсветка мест', opts: [[true, 'Вкл'], [false, 'Выкл']]},
+  {k: 'world', label: 'Карта мира', opts: [[false, 'Выкл'], [true, 'Живой мир']]},
   {k: 'cups', label: 'Игра на кубки', opts: [[false, 'Нет'], [true, 'Да']], room: true},
 ];
 

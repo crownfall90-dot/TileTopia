@@ -352,6 +352,20 @@ html.flat .tile.last-move:not(.glow) .face{box-shadow:0 0 0 2.5px rgba(242,184,7
 
 .ocard.fin{max-width:340px;position:relative;max-height:88dvh;overflow-y:auto;-webkit-overflow-scrolling:touch}
 html.lowgfx *,html.lowgfx *::before,html.lowgfx *::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.wcell{position:absolute;width:100px;height:100px;pointer-events:none;border-radius:8px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);transform:translateZ(0)}
+.wcell[data-biome="meadow"],.wcell[data-biome="clearing"]{background:linear-gradient(145deg,#5a9b47,#447f35)}
+.wcell[data-biome="forest"],.wcell[data-biome="rainforest"],.wcell[data-biome="taiga"]{background:radial-gradient(circle at 30% 35%,#2f6838 0 24%,transparent 25%),radial-gradient(circle at 70% 62%,#26562e 0 26%,transparent 27%),linear-gradient(145deg,#3f7f45,#2d6134)}
+.wcell[data-biome="river"],.wcell[data-biome="canal"],.wcell[data-biome="jungle_river"]{background:linear-gradient(135deg,#2a78b8,#1f5c94);box-shadow:inset 0 0 14px rgba(10,30,60,.45)}
+.wcell[data-biome="lake"],.wcell[data-biome="plaza"],.wcell[data-biome="swamp"],.wcell[data-biome="ice_hole"],.wcell[data-biome="quicksand"]{background:radial-gradient(circle at 50% 50%,#3692d4 0 52%,#1c5b8f 100%);box-shadow:inset 0 0 18px rgba(8,24,48,.55)}
+.wcell[data-biome="mountain"],.wcell[data-biome="peak"],.wcell[data-biome="ruin_rock"],.wcell[data-biome="dune"],.wcell[data-biome="skyblock"]{background:linear-gradient(155deg,#7a8296 0%,#4e5568 65%,#373c4a 100%);box-shadow:inset 0 2px 0 rgba(255,255,255,.22),inset 0 -4px 10px rgba(0,0,0,.4)}
+.wcell[data-biome="snow"]{background:linear-gradient(145deg,#dbe9f8,#bfd4ea)}
+.wcell[data-biome="ice_river"]{background:linear-gradient(135deg,#8fc8f0,#67a7d6)}
+.wcell[data-biome="sand"]{background:linear-gradient(145deg,#dfbe7a,#c59f58)}
+.wcell[data-biome="oasis"]{background:radial-gradient(circle at 50% 50%,#3195c8 0 30%,#4fa04a 31% 62%,transparent 63%),linear-gradient(145deg,#dfbe7a,#c59f58)}
+.wcell[data-biome="asphalt"]{background:linear-gradient(145deg,#333b54,#252c40)}
+.wcell[data-biome="park"]{background:linear-gradient(145deg,#4f934a,#3a7337)}
+#world.has-world .tile.wobj .face{opacity:.92;border-radius:10px;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+#world.has-world .tile.as-bridge::after{content:"🌉";position:absolute;top:4px;right:4px;font-size:14px;pointer-events:none;z-index:4;filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))}
 
 .ocard.fin>*{flex-shrink:0}
 

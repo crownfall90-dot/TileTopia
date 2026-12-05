@@ -202,7 +202,8 @@ function connect(code, asHost, quick) {
       if (net !== me) return;
       if (opened) return netUp(me); // back after a drop: the stream sends everything again, seen messages are skipped
       opened = true;
-      (asHost ? netSend({t: 'host', id: myId}) : Promise.resolve()).then(() => netSend({t: 'hello', v2: 1, st: myStatus(), id: myId, uid: myUid(), reg: registered() ? 1 : 0, name: myName(), fig: wallet.fig, col: wallet.color}));
+      const myLocs = (PG.state && PG.state.catalog && PG.state.catalog.unlockedLocIds) ? PG.state.catalog.unlockedLocIds(wallet) : ['village'];
+      (asHost ? netSend({t: 'host', id: myId}) : Promise.resolve()).then(() => netSend({t: 'hello', v2: 1, st: myStatus(), id: myId, uid: myUid(), reg: registered() ? 1 : 0, name: myName(), fig: wallet.fig, col: wallet.color, locs: myLocs}));
       if (!asHost) setTimeout(() => { if (net === me && !net.hostId) { if (me.quick) return matchSkip(code); toastAny('Комната не найдена — проверьте код'); leaveRoom(); renderLobby(); } }, 6000);
     },
     error() {
@@ -284,8 +285,20 @@ function onNet(d) {
     const s = seats.find(x => x.owner === m.id);
     const uid = m.reg ? (d.u || (typeof m.uid === 'string' && m.uid.slice(0, 64)) || null) : null;
     const stv = PG.state.status.shownStatus(m.st);
-    if (s) { if (s.name !== clean(m.name) || s.fig !== m.fig || s.col !== m.col || s.uid !== uid || (s.st || '') !== stv) { s.name = clean(m.name); s.fig = m.fig; s.col = m.col; s.uid = uid; s.st = stv; publishLobby(seats); } }
-    else if (seats.length < roomMax()) { seats.push({owner: m.id, uid, name: clean(m.name), fig: m.fig, col: m.col, st: stv, ready: false}); publishLobby(seats); }
+    const locs = Array.isArray(m.locs) ? m.locs.filter(id => typeof id === 'string').slice(0, 12) : ['village'];
+    const locsChanged = s && JSON.stringify(s.locs || []) !== JSON.stringify(locs);
+    if (s) { if (s.name !== clean(m.name) || s.fig !== m.fig || s.col !== m.col || s.uid !== uid || (s.st || '') !== stv || locsChanged) { s.name = clean(m.name); s.fig = m.fig; s.col = m.col; s.uid = uid; s.st = stv; s.locs = locs; } else return; }
+    else if (seats.length < roomMax()) { seats.push({owner: m.id, uid, name: clean(m.name), fig: m.fig, col: m.col, st: stv, locs, ready: false}); }
+    else return;
+    if (PG.state && PG.state.catalog && PG.state.catalog.sharedLocIds) {
+      const allowed = PG.state.catalog.sharedLocIds(seats);
+      if (setup.rules.loc && !allowed.includes(setup.rules.loc)) {
+        setup.rules.loc = 'village';
+        saveSetup();
+        toastAny('Локация сброшена на «Деревня»: не у всех игроков открыта выбранная карта');
+      }
+    }
+    publishLobby(seats);
     return;
   }
   if (m.t === 'ready' && net.host && !net.gameId && live) {
@@ -299,7 +312,7 @@ function onNet(d) {
     net.lobby = m;
     if (!net.host) {
       if (m.rules && typeof m.rules === 'object') {
-        for (const rk of ['mode', 'deck', 'rivers', 'meeples', 'timer', 'hints', 'tie', 'cups', 'v2']) {
+        for (const rk of ['mode', 'deck', 'rivers', 'meeples', 'timer', 'hints', 'tie', 'cups', 'v2', 'world', 'loc']) {
           if (Object.prototype.hasOwnProperty.call(m.rules, rk)) setup.rules[rk] = m.rules[rk];
         }
       }

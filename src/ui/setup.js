@@ -19,10 +19,10 @@ export function renderModeCardsHtml(modes, selectedMode, locked = false) {
   }).join('')}</div>`;
 }
 
-export function renderRuleRowsHtml(rules, currentRules = {}, {isOnline = false, isRoom = false} = {}) {
+export function renderRuleRowsHtml(rules, currentRules = {}, {isOnline = false, isRoom = false, sharedLocs = null, locs = null} = {}) {
   if (!Array.isArray(rules)) return '';
-  return rules
-    .filter(r => r.k !== 'mode' && (!r.room || isRoom))
+  const rows = rules
+    .filter(r => r.k !== 'mode' && (!r.room || isRoom) && !(r.k === 'world' && currentRules.mode === 'hex'))
     .map(r => {
       const optsHtml = r.opts.map(([v, l], i) => {
         if (isOnline && r.k === 'timer' && !v) return '';
@@ -30,7 +30,17 @@ export function renderRuleRowsHtml(rules, currentRules = {}, {isOnline = false, 
         return `<button data-i="${i}" aria-pressed="${isPressed}">${l}</button>`;
       }).join('');
       return `<div class="opt"><span>${r.label}</span><span class="mseg" data-k="${r.k}">${optsHtml}</span></div>`;
+    });
+  if (currentRules.world && currentRules.mode !== 'hex' && Array.isArray(locs) && locs.length) {
+    const allowed = new Set(Array.isArray(sharedLocs) && sharedLocs.length ? sharedLocs : ['village']);
+    const curLoc = allowed.has(currentRules.loc) ? currentRules.loc : 'village';
+    const locBtns = locs.map(l => {
+      const ok = allowed.has(l.id);
+      return `<button data-loc="${l.id}" aria-pressed="${curLoc === l.id}"${ok ? '' : ' disabled title="Локация должна быть открыта у всех игроков"'}>${ok ? l.name : '🔒 ' + l.name}</button>`;
     }).join('');
+    rows.push(`<div class="opt"><span>Локация мира</span><span class="mseg" data-k="loc">${locBtns}</span></div>`);
+  }
+  return rows.join('');
 }
 
 export const SETUP_MODES = {

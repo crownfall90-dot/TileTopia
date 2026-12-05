@@ -21,7 +21,8 @@ function newGame() {
   if (wallet.boosts.meeple > 0 && seats.some(x => !x.human) && seats.filter(x => x.human).length === 1) {
     bonus = seats.findIndex(x => x.human); wallet.boosts.meeple--; saveWallet();
   }
-  startGame({seats, rules: {...setup.rules, rv: 2}, deck: makeDeck(setup.rules), seed: (Math.random() * 1e9) | 0, bonus, loc: wallet.loc || 'village'});
+  const locChoice = (setup.rules.world && PG.state?.catalog?.isLocUnlocked?.(wallet, setup.rules.loc)) ? setup.rules.loc : (wallet.loc || 'village');
+  startGame({seats, rules: {...setup.rules, rv: 2}, deck: makeDeck(setup.rules), seed: (Math.random() * 1e9) | 0, bonus, loc: locChoice});
   if (bonus >= 0) toastAny('Подарок: +1 фигурка в этой партии');
 }
 // Everything random about a game is in cfg, so every phone in an online room builds the same game.
@@ -44,7 +45,7 @@ function startGame(cfg, replay = []) {
   }
   onlineMoveTracked = false;
   tut = null; tutShow();
-  const locId = (cfg && cfg.loc) || wallet.loc || 'village';
+  const locId = (cfg && cfg.rules && cfg.rules.loc) || (cfg && cfg.loc) || wallet.loc || 'village';
   const gameScr = $('#scr-game');
   if (gameScr) gameScr.dataset.loc = locId;
   $('#boardTools').open = false;
@@ -57,6 +58,24 @@ function startGame(cfg, replay = []) {
   ownershipDialog.close();
   ownershipMarkers.clear();
   world.innerHTML = '';
+  if (cfg.rules && cfg.rules.world && cfg.rules.mode !== 'hex' && PG.engine && PG.engine.world && PG.engine.world.generateWorld) {
+    worldMap = PG.engine.world.generateWorld({ seed: cfg.seed, locId, size: 9 });
+    world.classList.add('has-world');
+    const frag = document.createDocumentFragment();
+    for (const cell of worldMap.cells.values()) {
+      const cEl = document.createElement('div');
+      cEl.className = 'wcell';
+      cEl.dataset.biome = cell.biome;
+      cEl.dataset.loc = locId;
+      cEl.style.left = (cell.x * T - T / 2) + 'px';
+      cEl.style.top = (cell.y * T - T / 2) + 'px';
+      frag.append(cEl);
+    }
+    world.append(frag);
+  } else {
+    worldMap = null;
+    world.classList.remove('has-world');
+  }
   ghost = null; slotEls = []; meeples = []; doneFeats = []; if (typeof seenFeatureProg !== 'undefined') seenFeatureProg.clear(); turn = 0; phase = 'idle';
   const rules = gameRules = cfg.rules;
   players = cfg.seats.map((s, i) => { const name = clean(s.name) || 'Игрок ' + (i + 1); const persona = s.human ? null : (s.persona || (PL0[i] && PL0[i].persona) || 'balanced'); return {name, init: name[0].toUpperCase(), col: validCol(s.col) ? s.col : PL0[i].col, human: s.human, ghost: !!s.ghost, st: PG.state.status.shownStatus(s.st), owner: s.owner, uid: s.uid || null, fig: FIGS[s.fig] ? s.fig : 'classic', botlvl: s.botlvl || null, persona, score: 0, stats: {c: 0, r: 0, f: 0, t: 0, m: 0}, meeples: rules.meeples, missed: 0}; });

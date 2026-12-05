@@ -20,7 +20,12 @@ function tileEl(t) {
     el.innerHTML = HEX_SIDES + `<div class="face t-${t.type}" style="--r:${t.r * 60}deg"></div>`;
     return el;
   }
-  const el = document.createElement('div'); el.className = 'tile';
+  const el = document.createElement('div');
+  el.className = 'tile' + (worldMap ? ' wobj' : '');
+  if (worldMap && PG.engine && PG.engine.world) {
+    const wc = worldMap.cells.get(key(t.x, t.y));
+    if (wc && PG.engine.world.canPlaceOnTerrain(wc, t.type).asBridge) el.classList.add('as-bridge');
+  }
   el.style.left = (t.x * T - T / 2) + 'px'; el.style.top = (t.y * T - T / 2) + 'px';
   el.innerHTML = `<i class="sd n"></i><i class="sd e"></i><i class="sd s"></i><i class="sd w"></i><div class="face t-${t.type}" style="--r:${t.r * 90}deg"></div>`;
   if (TYPES[t.type].end === 'cliff') {

@@ -2,6 +2,7 @@
 // Pure functions over the game's state (tiles: Map "x,y" → {x, y, type, r}; meeples: [{gid, ...}]),
 // so they run the same in the game, on another phone and in tests.
 import {TYPES, normEdge} from './tiles.js';
+import {canPlaceOnTerrain} from './world.js';
 
 /** Directions N E S W. */
 export const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
@@ -20,8 +21,21 @@ export function fits(tiles, type, r, x, y) {
 export function emptyCells(tiles) { const m = new Map(); for (const t of tiles.values()) for (let d = 0; d < 4; d++) { const x = t.x + DX[d], y = t.y + DY[d]; if (!at(tiles, x, y)) m.set(key(x, y), {x, y}); } return [...m.values()]; }
 export const legalRots = (tiles, type, x, y) => [0, 1, 2, 3].filter(r => fits(tiles, type, r, x, y));
 /** Every legal placement, in a fixed order (bots and the turn clock pick from it: the order is part of the rules). */
-export function allMoves(tiles, type) { const out = []; for (const c of emptyCells(tiles)) for (const r of legalRots(tiles, type, c.x, c.y)) out.push({x: c.x, y: c.y, r}); return out; }
-export function hasPlacement(tiles, type) { for (const c of emptyCells(tiles)) if (legalRots(tiles, type, c.x, c.y).length) return true; return false; }
+export function allMoves(tiles, type, worldMap = null) {
+  const out = [];
+  for (const c of emptyCells(tiles)) {
+    if (worldMap && worldMap.cells && !canPlaceOnTerrain(worldMap.cells.get(key(c.x, c.y)), type).ok) continue;
+    for (const r of legalRots(tiles, type, c.x, c.y)) out.push({x: c.x, y: c.y, r});
+  }
+  return out;
+}
+export function hasPlacement(tiles, type, worldMap = null) {
+  for (const c of emptyCells(tiles)) {
+    if (worldMap && worldMap.cells && !canPlaceOnTerrain(worldMap.cells.get(key(c.x, c.y)), type).ok) continue;
+    if (legalRots(tiles, type, c.x, c.y).length) return true;
+  }
+  return false;
+}
 
 /** The features on one card: its town edges, each road (a straight or bent road is one), its fort. */
 export function groupsOf(t) {

@@ -6,6 +6,7 @@ import * as scoring from './engine/scoring.js';
 import * as bots from './engine/bots.js';
 import * as hex from './engine/hex.js';
 import * as square from './engine/square.js';
+import * as worldEngine from './engine/world.js';
 import {createSound} from './audio/sound.js';
 import {walletSig, loadWallet, storeWallet} from './state/wallet.js';
 import * as progress from './state/progress.js';
@@ -52,7 +53,7 @@ import * as turns from './game/turns.js';
 import * as timers from './game/timers.js';
 import * as tutorial from './game/tutorial.js';
 
-export const engine = {rng, hash, TYPES, normEdge, rareName, deckList, isRareTile, board, scoring, bots, hex, square};
+export const engine = {rng, hash, TYPES, normEdge, rareName, deckList, isRareTile, board, scoring, bots, hex, square, world: worldEngine};
 
 export const audio = {createSound};
 export const state = {walletSig, loadWallet, storeWallet, progress, catalog, config, status, save, reactions, usage, coins, avatars};

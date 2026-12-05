@@ -57,6 +57,25 @@ export const LOCS = [
   {id: 'jungle', name: 'Джунгли', desc: 'Тропы, руины, реки и пирамиды', open: false, art: '<rect width="160" height="90" fill="#1f5a3a"/><path d="M60 90L80 40L100 90z" fill="#8f8a6a"/><path d="M66 74h28M70 64h20M74 54h12" stroke="#6d684e" stroke-width="3"/><g fill="#2e8a4e"><ellipse cx="18" cy="30" rx="30" ry="12" transform="rotate(-25 18 30)"/><ellipse cx="146" cy="24" rx="32" ry="12" transform="rotate(25 146 24)"/><ellipse cx="20" cy="80" rx="30" ry="10" transform="rotate(20 20 80)"/><ellipse cx="140" cy="78" rx="30" ry="10" transform="rotate(-20 140 78)"/></g><path d="M0 0Q30 40 10 90" stroke="#3a9e5a" stroke-width="3" fill="none"/>'},
 ];
 
+export function unlockedLocIds(wallet) {
+  const extra = Array.isArray(wallet && wallet.locs) ? wallet.locs : [];
+  return LOCS.filter(l => l.open || extra.includes(l.id)).map(l => l.id);
+}
+
+export function isLocUnlocked(wallet, locId) {
+  return unlockedLocIds(wallet).includes(locId);
+}
+
+/** Returns location IDs unlocked by ALL human players in a room (always includes 'village'). */
+export function sharedLocIds(seats = []) {
+  const lists = (seats || [])
+    .filter(s => s && !s.ghost && Array.isArray(s.locs) && s.locs.length)
+    .map(s => new Set(s.locs));
+  if (!lists.length) return LOCS.filter(l => l.open).map(l => l.id);
+  const common = LOCS.map(l => l.id).filter(id => lists.every(set => set.has(id)));
+  return common.length ? common : ['village'];
+}
+
 export const CHEST_SVG = '<svg viewBox="0 0 64 56" width="76" height="66" aria-hidden="true" class="chest-svg-3d"><defs><linearGradient id="chw" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#b86928"/><stop offset="50%" stop-color="#8d4a19"/><stop offset="100%" stop-color="#5a2d0c"/></linearGradient><linearGradient id="chg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff8d6"/><stop offset="40%" stop-color="#f5ba42"/><stop offset="100%" stop-color="#9e5d0d"/></linearGradient><filter id="chglo" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3" result="b"/><feComposite in="SourceGraphic" in2="b" operator="over"/></filter></defs><rect x="5" y="21" width="54" height="32" rx="5" fill="url(#chw)" stroke="#3e1d06" stroke-width="1.5"/><path d="M5 22 Q32 -2 59 22 Z" fill="url(#chw)" stroke="#3e1d06" stroke-width="1.5"/><rect x="5" y="21" width="54" height="5" fill="#4d2407" opacity=".4"/><rect x="11" y="7" width="7" height="46" fill="url(#chg)" rx="1.5"/><rect x="46" y="7" width="7" height="46" fill="url(#chg)" rx="1.5"/><rect x="5" y="38" width="54" height="4" fill="url(#chg)"/><circle cx="14.5" cy="27" r="1.2" fill="#543105"/><circle cx="14.5" cy="44" r="1.2" fill="#543105"/><circle cx="49.5" cy="27" r="1.2" fill="#543105"/><circle cx="49.5" cy="44" r="1.2" fill="#543105"/><g filter="url(#chglo)"><rect x="25" y="23" width="14" height="15" rx="3" fill="url(#chg)" stroke="#683d06" stroke-width="1.2"/><circle cx="32" cy="29" r="2.2" fill="#301602"/><rect x="31.2" y="29" width="1.6" height="4.5" fill="#301602"/></g></svg>';
 
 export const CHEST_OPEN_SVG = '<svg viewBox="0 0 64 56" width="76" height="66" aria-hidden="true" class="chest-svg-3d open"><defs><radialGradient id="chgld" cx="50%" cy="30%" r="65%"><stop offset="0%" stop-color="#ffffff"/><stop offset="35%" stop-color="#ffe485"/><stop offset="70%" stop-color="#f5ba42" stop-opacity=".7"/><stop offset="100%" stop-color="#d48a1c" stop-opacity="0"/></radialGradient><linearGradient id="chw" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#b86928"/><stop offset="50%" stop-color="#8d4a19"/><stop offset="100%" stop-color="#5a2d0c"/></linearGradient><linearGradient id="chg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff8d6"/><stop offset="40%" stop-color="#f5ba42"/><stop offset="100%" stop-color="#9e5d0d"/></linearGradient></defs><circle cx="32" cy="16" r="26" fill="url(#chgld)"/><g opacity=".9"><path d="M32 0 L34 16 L32 18 L30 16 Z" fill="#fff" opacity=".8"/><path d="M16 8 L28 18 L26 20 L14 10 Z" fill="#ffd56b" opacity=".7"/><path d="M48 8 L36 18 L38 20 L50 10 Z" fill="#ffd56b" opacity=".7"/></g><path d="M5 13 Q32 -8 59 13 Q32 2 5 13 Z" fill="url(#chw)" stroke="#3e1d06" stroke-width="1.5"/><rect x="11" y="2" width="7" height="13" fill="url(#chg)" rx="1"/><rect x="46" y="2" width="7" height="13" fill="url(#chg)" rx="1"/><rect x="5" y="21" width="54" height="32" rx="5" fill="url(#chw)" stroke="#3e1d06" stroke-width="1.5"/><ellipse cx="32" cy="22" rx="23" ry="5.5" fill="#f5c04e"/><ellipse cx="32" cy="22" rx="16" ry="3.2" fill="#fffef0" opacity=".9"/><rect x="11" y="21" width="7" height="32" fill="url(#chg)" rx="1.5"/><rect x="46" y="21" width="7" height="32" fill="url(#chg)" rx="1.5"/><rect x="5" y="38" width="54" height="4" fill="url(#chg)"/><rect x="25.5" y="24" width="13" height="13" rx="3" fill="url(#chg)" stroke="#683d06" stroke-width="1.2"/><circle cx="32" cy="29.5" r="2" fill="#301602"/></svg>';

@@ -313,6 +313,10 @@ function startOnline(seats) {
     FIRE.send(MATCH_ROOM, {t: 'close', code: net.code}).catch(() => {});
   }
   const rules = {...(net && net.quick ? ratedRules(mm ? mm.mode : setup.rules.mode) : setup.rules)};
+  if (rules.world && PG.state && PG.state.catalog && PG.state.catalog.sharedLocIds) {
+    const allowed = PG.state.catalog.sharedLocIds(seats);
+    if (!allowed.includes(rules.loc || 'village')) rules.loc = 'village';
+  }
   if (seats.length >= 3 && rules.deck && rules.deck < 50 && !net.quick) {
     rules.deck = 50;
   }
