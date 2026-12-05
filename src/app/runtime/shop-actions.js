@@ -26,6 +26,21 @@ function showStallCategoryModal(info) {
 function showShopItemModal(kind, key, name, price) {
   const old = document.getElementById('shopItemModal');
   if (old) old.remove();
+  const esc = (PG.ui && PG.ui.escape && PG.ui.escape.escapeHtml) ? PG.ui.escape.escapeHtml : v => String(v || '');
+
+  // Fallback price resolution so the yellow buy button never hides or loses the price
+  if (!Number.isFinite(price) || price <= 0) {
+    if (kind === 'frame' && FRAMES[key]) price = FRAMES[key].price || 0;
+    else if (kind === 'fig' && FIGS[key]) price = FIGS[key].price || 0;
+    else if (kind === 'av') {
+      const [ak, aid] = String(key || '').split(':');
+      const tbl = ak === 'banner' ? AV.BANNERS : ak === 'shape' ? AV.SHAPES : AV.PICS;
+      if (tbl && tbl[aid]) price = tbl[aid].price || 0;
+    } else if (kind === 'status') {
+      const st = PG.state?.status?.SHOP_STATUSES?.find(s => s.id === String(key || '').replace(/^sh:/, ''));
+      if (st) price = st.price || 0;
+    }
+  }
 
   const desc = (typeof PG !== 'undefined' && PG.ui && PG.ui.shop && PG.ui.shop.getItemDescription)
     ? PG.ui.shop.getItemDescription(kind, key, name)
@@ -33,29 +48,58 @@ function showShopItemModal(kind, key, name, price) {
 
   const canAfford = COINS.canPay(wallet, price);
 
-  let prevHtml = '';
-  if (kind === 'fig') {
-    prevHtml = '<div class="stall-modal-fig-art"><img src="' + figPreview(key) + '" alt="' + name + '"></div>';
-  } else if (kind === 'frame') {
-    const ring = (FRAMES[key] && FRAMES[key].ring) || '';
-    prevHtml = '<span class="av big' + (ring ? ' fr' : '') + '" style="--c:' + (wallet.color || '#3a7bd5') + ';' + (ring ? ('--fr:' + ring) : '') + ';width:64px;height:64px;font-size:24px">' + ((profileName()[0] || '?').toUpperCase()) + '</span>';
-  } else if (kind === 'status') {
-    prevHtml = '<span class="stchip stall-chip" style="font-size:15px;padding:7px 16px;max-width:92%;text-align:center">' + name + '</span>';
-  } else if (kind === 'emote') {
-    prevHtml = '<span style="font-size:48px;line-height:1">' + key + '</span>';
-  } else if (kind === 'phrase') {
-    prevHtml = '<div class="chat-bubble" style="font-size:14px;padding:8px 16px;max-width:90%;text-align:center">' + key + '</div>';
-  } else {
-    const parts = (key || '').split(':');
-    const avKind = parts[0], avId = parts[1];
-    if (avKind === 'shape') {
-      prevHtml = '<span class="av big sh-' + avId + '" style="--c:' + (wallet.color || '#3a7bd5') + ';width:60px;height:60px;font-size:22px">' + ((profileName()[0] || '?').toUpperCase()) + '</span>';
+  const buildItemPreview = () => {
+    if (kind === 'fig') {
+      return '<div class="stall-modal-fig-art"><img src="' + figPreview(key) + '" alt="' + esc(name) + '"></div>';
+    } else if (kind === 'frame') {
+      const ring = (FRAMES[key] && FRAMES[key].ring) || '';
+      return '<span class="av big' + (ring ? ' fr' : '') + '" style="--c:' + (wallet.color || '#3a7bd5') + ';' + (ring ? ('--fr:' + ring) : '') + ';width:64px;height:64px;font-size:24px">' + ((profileName()[0] || '?').toUpperCase()) + '</span>';
+    } else if (kind === 'status') {
+      return '<span class="stchip stall-chip" style="font-size:15px;padding:7px 16px;max-width:92%;text-align:center">' + esc(name) + '</span>';
+    } else if (kind === 'emote') {
+      return '<span style="font-size:48px;line-height:1">' + esc(key) + '</span>';
+    } else if (kind === 'phrase') {
+      return '<div class="chat-bubble" style="font-size:14px;padding:8px 16px;max-width:90%;text-align:center">' + esc(key) + '</div>';
     } else {
+      const parts = (key || '').split(':');
+      const avKind = parts[0], avId = parts[1];
+      if (avKind === 'shape') {
+        return '<span class="av big sh-' + esc(avId) + '" style="--c:' + (wallet.color || '#3a7bd5') + ';width:60px;height:60px;font-size:22px">' + ((profileName()[0] || '?').toUpperCase()) + '</span>';
+      }
       const it = (avKind === 'banner' ? AV.BANNERS : AV.PICS)[avId];
       const shape = avKind === 'banner' ? ' sh-rect' : '';
-      prevHtml = '<span class="av big' + shape + ' pic" style="--c:' + (wallet.color || '#3a7bd5') + ';--pic:url(' + (it ? it.src : '') + ');--pp:' + (it ? it.pos : 'center') + ';width:64px;height:64px"></span>';
+      return '<span class="av big' + shape + ' pic" style="--c:' + (wallet.color || '#3a7bd5') + ';--pic:url(' + (it ? it.src : '') + ');--pp:' + (it ? it.pos : 'center') + ';width:64px;height:64px"></span>';
     }
-  }
+  };
+
+  const buildTryProfilePreview = () => {
+    const curEq = AV.equipped(wallet);
+    let av = curEq.av, sh = curEq.sh, bn = curEq.bn;
+    let fsh = wallet.avFrameShape || '';
+    let frameRing = myRing();
+    let statusText = myStatus();
+    if (kind === 'frame') {
+      frameRing = (FRAMES[key] && FRAMES[key].ring) || '';
+    } else if (kind === 'status') {
+      const st = PG.state?.status?.SHOP_STATUSES?.find(s => s.id === String(key || '').replace(/^sh:/, ''));
+      statusText = st ? st.text : name;
+    } else if (kind === 'av') {
+      const [ak, aid] = String(key || '').split(':');
+      if (ak === 'banner') { sh = 'rect'; bn = aid; }
+      else if (ak === 'pic') { av = aid; }
+      else if (ak === 'shape') {
+        if (aid === 'rect') { sh = 'rect'; bn = bn || wallet.banner || 'meadow'; }
+        else { sh = aid; fsh = aid; }
+      }
+    }
+    const look = AV.publicLook({ av, sh, bn, fsh, ly: wallet.profileLayout || 'classic' });
+    return `<div class="stall-modal-try-stage">${PG.ui.playerCard.renderProfileHeroHtml({
+      ...look, name: profileName(), col: wallet.color || '#3a7bd5', frameRing, statusText, level: PROG.lvl
+    })}</div>`;
+  };
+
+  const canTryInProfile = kind === 'frame' || kind === 'av' || kind === 'status';
+  let trying = false;
 
   const modal = document.createElement('div');
   modal.id = 'shopItemModal';
@@ -64,16 +108,21 @@ function showShopItemModal(kind, key, name, price) {
   modal.setAttribute('role', 'dialog');
   modal.setAttribute('aria-modal', 'true');
 
-  modal.innerHTML = `
+  const renderModal = () => {
+    const topVisual = trying && canTryInProfile
+      ? buildTryProfilePreview()
+      : `<div class="stall-modal-preview">${buildItemPreview()}</div>`;
+    const tryLabel = trying ? 'Показать предмет' : 'Примерить';
+    modal.innerHTML = `
     <div class="ocard stall-modal-card">
       <div class="stall-modal-top">
-        <div class="stall-modal-preview">${prevHtml}</div>
+        ${topVisual}
         <button class="iconbtn stall-modal-close" data-close-modal="1" aria-label="Закрыть">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
         </button>
       </div>
       <div class="stall-modal-heading">
-        <h3 class="stall-modal-title">${name}</h3>
+        <h3 class="stall-modal-title">${esc(name)}</h3>
         <span class="stall-modal-badge">${desc.type}</span>
       </div>
       <div class="stall-modal-details">
@@ -87,17 +136,7 @@ function showShopItemModal(kind, key, name, price) {
         </div>
       </div>
       <div class="stall-modal-foot">
-        ${(() => {
-          let lbl = '';
-          if (kind === 'frame') lbl = 'Примерить рамку';
-          else if (kind === 'av') {
-            const pk = (key || '').split(':')[0];
-            if (pk === 'banner') lbl = 'Примерить баннер';
-            else if (pk === 'shape') lbl = 'Примерить форму';
-            else if (pk === 'pic') lbl = 'Примерить аватарку';
-          }
-          return lbl ? `<button class="ghostbtn stall-modal-try-btn" id="stallModalTryBtn" style="width:100%;margin-bottom:8px;border-color:rgba(242,184,75,0.6);color:#ffd875"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="display:inline-block;vertical-align:-3px;margin-right:6px"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>${lbl}</button>` : '';
-        })()}
+        ${canTryInProfile ? `<button class="ghostbtn stall-modal-try-btn" id="stallModalTryBtn" style="width:100%;margin-bottom:8px;border-color:rgba(242,184,75,0.6);color:#ffd875"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="display:inline-block;vertical-align:-3px;margin-right:6px"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>${tryLabel}</button>` : ''}
         <button class="cta wide stall-modal-buy-btn${!canAfford ? ' poor' : ''}" id="stallModalBuyBtn">
           <span class="stall-modal-buy-text">Купить</span><span class="stall-modal-buy-sep">·</span><span class="stall-modal-buy-price">${COINS.priceTag(price)}</span>
         </button>
@@ -105,6 +144,8 @@ function showShopItemModal(kind, key, name, price) {
       </div>
     </div>
   `;
+  };
+  renderModal();
 
   document.body.append(modal);
 
@@ -122,13 +163,9 @@ function showShopItemModal(kind, key, name, price) {
     }
     const tryBtn = e.target.closest('#stallModalTryBtn');
     if (tryBtn) {
-      close();
-      if (kind === 'frame') {
-        openBannerFitting(key, 'frame');
-      } else if (kind === 'av') {
-        const parts = (key || '').split(':');
-        openBannerFitting(parts[1] || 'meadow', parts[0] || 'banner');
-      }
+      trying = !trying;
+      beep('tap');
+      renderModal();
       return;
     }
     const buyBtn = e.target.closest('#stallModalBuyBtn');

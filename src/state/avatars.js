@@ -94,7 +94,12 @@ export function buy(w, kind, id) {
 }
 /** Wears a shape, a portrait or a banner ('' = none: the letter, or the portrait stretched); only what is owned. */
 export function wear(w, kind, id) {
-  if (kind === 'shape') { if (SHAPES[id] && owns(w, 'shape', id)) w.avShape = id; return; }
+  if (kind === 'shape') {
+    if (!has(SHAPES, id) || !owns(w, 'shape', id)) return;
+    if (id === 'rect' && w.avShape === 'square' && !w.avFrameShape) w.avFrameShape = 'square';
+    w.avShape = id;
+    return;
+  }
   if (!POOL[kind] || (id && !owns(w, kind, id))) return;
   w[POOL[kind][2]] = id || '';
 }

@@ -1,8 +1,7 @@
 name: Android APK
 
 on:
-  # Releases are cut only on request (workflow_dispatch): changes accumulate in release-notes.md
-  # and go out together when the owner says so. Merging to main does not release.
+  # Dispatch after the fix passes verification. Merging to main alone does not publish an Android release.
   # rollback: build an earlier version (a tag such as v170) again as a NEW release with a higher
   # version code, so installed copies update to it. Old releases stay on the Releases page.
   workflow_dispatch:

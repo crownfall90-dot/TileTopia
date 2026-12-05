@@ -38,7 +38,7 @@
 .boot-tile { position: absolute; background-image: var(--tile-atlas); background-repeat: no-repeat; will-change: transform, opacity; filter: drop-shadow(0 6px 12px rgba(0,0,0,.38)); }
 .boot-motion .boot-art { animation: boot-assemble 95ms linear var(--tiles-end) both; }
 .boot-motion .boot-tiles { display: block; animation: boot-tile-layer 1ms steps(1, end) calc(var(--tiles-end) + 95ms) forwards; }
-.boot-motion .boot-tile { animation: boot-tile-land var(--tile-duration) cubic-bezier(.18,.76,.24,1) var(--tile-delay) both; }
+.boot-motion .boot-tile { animation: boot-tile-land var(--tile-duration) cubic-bezier(.22,1.18,.36,1) var(--tile-delay) both; }
 .boot-logo {
   margin-top: 2px;
   font: 850 clamp(36px, 11vw, 62px)/1.18 var(--f-display, system-ui), sans-serif;
@@ -52,9 +52,9 @@
 .boot-bar i { display: block; width: 46%; height: 100%; border-radius: 99px; background: linear-gradient(90deg, transparent, #f2bf70, #ffe6a3, transparent); animation: boot-bar-slide 1.15s ease-in-out infinite; }
 
 @keyframes boot-tile-land {
-  from { opacity: .18; transform: translate3d(var(--dx), var(--dy), 0) scale(.9); }
-  60% { opacity: 1; }
-  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  0% { opacity: 0; transform: translate3d(calc(var(--dx) * 1.65), calc(var(--dy) * 1.65), 0) scale(.86) rotate(-5deg); filter: drop-shadow(0 12px 18px rgba(0,0,0,.48)); }
+  72% { opacity: 1; transform: translate3d(0, 0, 0) scale(1.03) rotate(.6deg); filter: drop-shadow(0 4px 8px rgba(0,0,0,.3)); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1) rotate(0deg); filter: drop-shadow(0 2px 4px rgba(0,0,0,.2)); }
 }
 @keyframes boot-assemble { from { opacity: 0; } to { opacity: 1; } }
 @keyframes boot-tile-layer { to { visibility: hidden; } }

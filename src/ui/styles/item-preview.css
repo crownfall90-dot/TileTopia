@@ -152,6 +152,7 @@
 
 .stall-modal-buy-btn * {
   white-space: nowrap !important;
+  color: inherit !important;
 }
 
 .stall-modal-buy-text,
@@ -160,4 +161,23 @@
   white-space: nowrap !important;
   display: inline-flex !important;
   align-items: center !important;
+  gap: 4px !important;
+  color: inherit !important;
+}
+.stall-modal-buy-price b {
+  color: inherit !important;
+  font-weight: 800 !important;
+}
+.stall-modal-buy-price .coin {
+  width: 16px !important;
+  height: 16px !important;
+  flex: 0 0 16px !important;
+  display: inline-block !important;
+}
+.stall-modal-try-stage {
+  width: 100%;
+  margin-bottom: 10px;
+}
+.stall-modal-try-stage .pl-hero-banner {
+  margin-bottom: 0;
 }

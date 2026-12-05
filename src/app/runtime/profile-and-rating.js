@@ -66,10 +66,8 @@ function openBannerFitting(initialId, initialKind = 'banner') {
     const scrollTop = modal.querySelector('.bf-modal-card')?.scrollTop || 0;
     const galleryScroll = modal.querySelector('.bf-banner-grid')?.scrollTop || 0;
     const activeLayout = (AV.PROFILE_LAYOUTS && AV.PROFILE_LAYOUTS[wallet.profileLayout]) ? wallet.profileLayout : 'classic';
-    const activeFrameShape = (wallet.avFrameShape === 'square' || wallet.avFrameShape === 'round') ? wallet.avFrameShape : 'round';
-    const previewFrameShape = curKind === 'shape'
-      ? (curId === 'square' ? 'square' : 'round')
-      : activeFrameShape;
+    const activeFrameShape = AV.equipped(wallet).fsh;
+    const previewFrameShape = activeFrameShape || (previewShape === 'rect' && wallet.avShape === 'square' ? 'square' : '');
     const stageHtml = PG.ui.playerCard.renderProfileHeroHtml({
       ...AV.publicLook({av: previewPicId, sh: previewShape, bn: previewBannerId, fsh: previewFrameShape, ly: activeLayout}),
       name, col, frameRing: ring, statusText: myStatus(), level: PROG.lvl
@@ -178,9 +176,9 @@ function openBannerFitting(initialId, initialKind = 'banner') {
     } else if (itemEarn) {
       actionBtnHtml = `<button class="ghostbtn bf-action-btn" disabled>🔒 ${itemEarn}</button>`;
     } else if (curKind === 'banner' && !AV.owns(wallet, 'shape', 'rect')) {
-      actionBtnHtml = `<button class="cta wide bf-action-btn lock" id="bfNeedShapeBtn">Открыть баннеры (${COINS.priceTag(AV.SHAPES.rect.price)}) · этот ${COINS.priceTag(itemPrice)}</button>`;
+      actionBtnHtml = `<button class="cta wide bf-action-btn lock" id="bfNeedShapeBtn">Открыть форму за ${COINS.priceText(AV.SHAPES.rect.price)} · баннер за ${COINS.priceText(itemPrice)}</button>`;
     } else {
-      actionBtnHtml = `<button class="cta wide bf-action-btn${!canAfford ? ' poor' : ''}" id="bfBuyBtn" ${!canAfford ? 'disabled' : ''}>Купить за ${COINS.priceTag(itemPrice)} и надеть</button>`;
+      actionBtnHtml = `<button class="cta wide bf-action-btn" id="bfBuyBtn" ${!canAfford ? 'disabled' : ''}>Купить за ${COINS.priceText(itemPrice)} и надеть</button>`;
     }
 
     modal.innerHTML = `
@@ -268,12 +266,12 @@ function openBannerFitting(initialId, initialKind = 'banner') {
     if (equipBtn) {
       equipBtn.onclick = () => {
         if (curKind === 'banner') {
-          wallet.avShape = 'rect';
+          AV.wear(wallet, 'shape', 'rect');
           wallet.banner = curId;
         } else if (curKind === 'pic') {
           wallet.avatar = curId;
         } else if (curKind === 'shape') {
-          wallet.avShape = curId;
+          AV.wear(wallet, 'shape', curId);
         } else if (curKind === 'frame') {
           wallet.frame = curId;
         }
@@ -315,7 +313,7 @@ function openBannerFitting(initialId, initialKind = 'banner') {
         if (curKind === 'banner') {
           const res = AV.buy(wallet, 'banner', curId);
           if (!res.ok) return;
-          wallet.avShape = 'rect';
+          AV.wear(wallet, 'shape', 'rect');
           wallet.banner = curId;
         } else if (curKind === 'pic') {
           const res = AV.buy(wallet, 'pic', curId);
@@ -324,7 +322,7 @@ function openBannerFitting(initialId, initialKind = 'banner') {
         } else if (curKind === 'shape') {
           const res = AV.buy(wallet, 'shape', curId);
           if (!res.ok) return;
-          wallet.avShape = curId;
+          AV.wear(wallet, 'shape', curId);
         } else if (curKind === 'frame') {
           COINS.pay(wallet, itemPrice);
           wallet.frames = [...(wallet.frames || []), curId];
@@ -345,10 +343,8 @@ function openBannerFitting(initialId, initialKind = 'banner') {
     const needShapeBtn = modal.querySelector('#bfNeedShapeBtn');
     if (needShapeBtn) {
       needShapeBtn.onclick = () => {
-        if (!COINS.canPay(wallet, 2500)) return toastAny(COINS.lackText(wallet, 2500));
-        COINS.pay(wallet, 2500);
-        wallet.avShapes = [...(wallet.avShapes || []), 'rect'];
-        wallet.avShape = 'rect';
+        const price = AV.SHAPES.rect.price;
+        if (!AV.buy(wallet, 'shape', 'rect').ok) return toastAny(COINS.lackText(wallet, price));
         beep('coin');
         saveWallet();
         syncPublicProfile();

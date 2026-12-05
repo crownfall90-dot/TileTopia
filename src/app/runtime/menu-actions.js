@@ -43,7 +43,15 @@ function initModeSheet() {
     initial: wallet.playMode,
     reducedMotion: RM,
     onSelect: mode => { wallet.playMode = mode; saveWallet(); },
-    onPlay: mode => mode === 'lobby' ? show('lobby') : openSetup(mode),
+    onPlay: mode => {
+      if (mode === 'world') {
+        setup.rules.world = true;
+        if (setup.rules.mode === 'hex') setup.rules.mode = 'classic';
+        saveSetup();
+        return openSetup('bots');
+      }
+      return mode === 'lobby' ? show('lobby') : openSetup(mode);
+    },
   });
 }
 
