@@ -604,7 +604,7 @@ html body #btnMenuNotif .nb-icon svg {
 /* 3 top and 3 bottom grid: exactly 3x2 */
 .stall-grid.stall-3x2 {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 

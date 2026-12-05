@@ -350,7 +350,8 @@ html.flat .tile.last-move:not(.glow) .face{box-shadow:0 0 0 2.5px rgba(242,184,7
 
 .chip svg{width:14px;height:15px} .chip.skip{color:var(--muted)} .chip.sel{background:rgba(76,141,255,.2);border-color:rgba(76,141,255,.6);color:#a8c8ff}
 
-.ocard.fin{max-width:340px;position:relative;overflow:hidden}
+.ocard.fin{max-width:340px;position:relative;max-height:88dvh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+html.lowgfx *,html.lowgfx *::before,html.lowgfx *::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 
 .ocard.fin>*{flex-shrink:0}
 

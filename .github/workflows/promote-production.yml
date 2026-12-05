@@ -41,6 +41,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Run unit tests
+        run: npm ci && npm run test:unit
 
       - name: Prepare release notes
         env:

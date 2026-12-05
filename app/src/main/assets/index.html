@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="fonts/fonts.css" media="print" onload="this.media=&quot;all&quot;">
 <script>/* Runs before the game script (scripts/wrap-web.sh puts it in the page head). If the game cannot start — an error while
    it sets itself up, or no sign of life in 20 s — the player gets a way out instead of an endless loading screen:
@@ -2229,7 +2229,8 @@ html.flat .tile.last-move:not(.glow) .face{box-shadow:0 0 0 2.5px rgba(242,184,7
 
 .chip svg{width:14px;height:15px} .chip.skip{color:var(--muted)} .chip.sel{background:rgba(76,141,255,.2);border-color:rgba(76,141,255,.6);color:#a8c8ff}
 
-.ocard.fin{max-width:340px;position:relative;overflow:hidden}
+.ocard.fin{max-width:340px;position:relative;max-height:88dvh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+html.lowgfx *,html.lowgfx *::before,html.lowgfx *::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 
 .ocard.fin>*{flex-shrink:0}
 
@@ -6043,7 +6044,7 @@ html body #btnMenuNotif .nb-icon svg {
 /* 3 top and 3 bottom grid: exactly 3x2 */
 .stall-grid.stall-3x2 {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 
@@ -7155,7 +7156,7 @@ html.calm .shop-stall.stall-emotes .stall-emote-icon{animation:none}
 #confirmBox .cta{order:2}
 #confirmBox .ghostbtn{order:1;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14)}
 
-.shop-stall.stall-phrases .stall-counter{grid-template-columns:repeat(2,minmax(0,1fr))}
+.shop-stall.stall-phrases .stall-grid.stall-3x2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .chat-bubble{word-break:normal;overflow-wrap:anywhere;hyphens:auto}
 .shop-stall.stall-statuses .stall-chip{white-space:normal;overflow:visible;text-overflow:clip;max-width:100%;font-size:11.5px;line-height:1.15;padding:7px 14px}
 
@@ -9587,7 +9588,9 @@ html body #scr-profile #profile .prof-banner-btn:active {
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7), 0 0 32px rgba(242, 184, 75, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.15) !important;
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  overflow: hidden;
+  max-height: 90dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .pl-hero-banner {
@@ -9769,10 +9772,12 @@ html body #scr-profile #profile .prof-banner-btn:active {
 }
 
 .pl-dialog-v2 .pl-v2-stat-lbl {
-  font: 700 9px var(--f-body);
+  font: 700 8.5px var(--f-body);
   color: #9aa6c8;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.01em;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 /* ==================== Main Menu Return to Game CTA ==================== */
@@ -11782,7 +11787,17 @@ board.addEventListener('pointercancel', endPtr);
 board.addEventListener('wheel', e => { e.preventDefault(); cam.z *= Math.exp(-e.deltaY * .0015); clampCam(); applyCam(); hideHint(); }, {passive: false});
 function fling() {
   const id = ++inertia;
-  const step = () => { if (id !== inertia) return; panBy(vel.x * 16, vel.y * 16); vel.x *= .92; vel.y *= .92; if (Math.hypot(vel.x, vel.y) > .02) requestAnimationFrame(step); };
+  let prev = performance.now();
+  const step = now => {
+    if (id !== inertia) return;
+    const dt = Math.min(48, Math.max(4, now - prev));
+    prev = now;
+    const f = dt / 16;
+    panBy(vel.x * 16 * f, vel.y * 16 * f);
+    const damp = Math.pow(.92, f);
+    vel.x *= damp; vel.y *= damp;
+    if (Math.hypot(vel.x, vel.y) > .02) requestAnimationFrame(step);
+  };
   requestAnimationFrame(step);
 }
 $('#zin').onclick = () => { tutEvent('zoom'); tweenCam({z: Math.min(1.8, cam.z * 1.25)}, 250); };

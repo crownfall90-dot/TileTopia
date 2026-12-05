@@ -110,7 +110,7 @@ build_page() {
   vstring="$3"
   {
     printf '<!doctype html>\n<html lang="ru"><head><meta charset="utf-8">\n'
-    printf '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">\n'
+    printf '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
     printf '%s\n' '<link rel="stylesheet" href="fonts/fonts.css" media="print" onload="this.media=&quot;all&quot;">'
     if [ "$target" = web ]; then
       cat <<'HEAD'
@@ -122,7 +122,7 @@ build_page() {
 (function () {
   if (!/iP(hone|od)/.test(navigator.userAgent)) return;
   var w = Math.min(screen.width, screen.height), z = Math.max(.82, Math.min(1, w / 460));
-  if (z < .995) document.querySelector('meta[name=viewport]').setAttribute('content', 'width=' + Math.round(w / z) + ',viewport-fit=cover,user-scalable=no');
+  if (z < .995) document.querySelector('meta[name=viewport]').setAttribute('content', 'width=' + Math.round(w / z) + ',viewport-fit=cover');
 })();
 </script>
 <meta name="description" content="Tiletopia — бесплатная настольная игра с плитками. Стройте города, дороги и монастыри из общей стопки, играйте онлайн с друзьями, с ботами или за одним телефоном. Без рекламы.">

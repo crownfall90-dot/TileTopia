@@ -157,7 +157,17 @@ board.addEventListener('pointercancel', endPtr);
 board.addEventListener('wheel', e => { e.preventDefault(); cam.z *= Math.exp(-e.deltaY * .0015); clampCam(); applyCam(); hideHint(); }, {passive: false});
 function fling() {
   const id = ++inertia;
-  const step = () => { if (id !== inertia) return; panBy(vel.x * 16, vel.y * 16); vel.x *= .92; vel.y *= .92; if (Math.hypot(vel.x, vel.y) > .02) requestAnimationFrame(step); };
+  let prev = performance.now();
+  const step = now => {
+    if (id !== inertia) return;
+    const dt = Math.min(48, Math.max(4, now - prev));
+    prev = now;
+    const f = dt / 16;
+    panBy(vel.x * 16 * f, vel.y * 16 * f);
+    const damp = Math.pow(.92, f);
+    vel.x *= damp; vel.y *= damp;
+    if (Math.hypot(vel.x, vel.y) > .02) requestAnimationFrame(step);
+  };
   requestAnimationFrame(step);
 }
 $('#zin').onclick = () => { tutEvent('zoom'); tweenCam({z: Math.min(1.8, cam.z * 1.25)}, 250); };

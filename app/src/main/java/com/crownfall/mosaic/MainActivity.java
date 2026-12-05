@@ -197,7 +197,11 @@ public class MainActivity extends Activity {
 
     @SuppressWarnings("deprecation")
     private int navBottom(WindowInsets insets) {
-        if (Build.VERSION.SDK_INT >= 30) return insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
+        if (Build.VERSION.SDK_INT >= 30) {
+            return Math.max(
+                    insets.getInsets(WindowInsets.Type.navigationBars()).bottom,
+                    insets.getInsets(WindowInsets.Type.ime()).bottom);
+        }
         return insets.getSystemWindowInsetBottom();
     }
 
@@ -391,7 +395,12 @@ public class MainActivity extends Activity {
         removeLaunchCover();
         handler.removeCallbacks(otaWatch);
         handler.removeCallbacks(recheck);
-        if (web != null) web.destroy();
+        if (web != null) {
+            root.removeView(web);
+            web.removeJavascriptInterface("AndroidApp");
+            web.destroy();
+            web = null;
+        }
         super.onDestroy();
     }
 

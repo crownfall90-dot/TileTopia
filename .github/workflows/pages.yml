@@ -51,6 +51,11 @@ jobs:
         run: |
           v="${ROLLBACK#v}"
           printf -- '- Возврат к версии 1.0.%s: предыдущая версия игры, если в новой что-то работает не так\n' "$v" > release-notes.md
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run unit tests
+        run: npm ci && npm run test:unit
       - name: Build web
         run: |
           LAST=$(git ls-remote --tags origin 'v*' | sed -n 's#.*refs/tags/v\([0-9][0-9]*\)$#\1#p' | sort -n | tail -1)

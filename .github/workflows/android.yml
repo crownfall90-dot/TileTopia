@@ -35,6 +35,11 @@ jobs:
         run: |
           v="${ROLLBACK#v}"
           printf -- '- Возврат к версии 1.0.%s: предыдущая версия игры, если в новой что-то работает не так\n' "$v" > release-notes.md
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run unit tests
+        run: npm ci && npm run test:unit
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
