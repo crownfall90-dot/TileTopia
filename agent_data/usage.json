@@ -5,7 +5,7 @@
   "features": [
     {
       "feature": "screen:menu",
-      "count": 1208,
+      "count": 1220,
       "players": 7
     },
     {
@@ -15,12 +15,12 @@
     },
     {
       "feature": "screen:progress",
-      "count": 433,
+      "count": 437,
       "players": 6
     },
     {
       "feature": "screen:shop",
-      "count": 209,
+      "count": 211,
       "players": 6
     },
     {
@@ -30,7 +30,7 @@
     },
     {
       "feature": "nav:shop",
-      "count": 125,
+      "count": 127,
       "players": 6
     },
     {
@@ -40,7 +40,7 @@
     },
     {
       "feature": "btn:ok",
-      "count": 2455,
+      "count": 2457,
       "players": 5
     },
     {
@@ -50,17 +50,17 @@
     },
     {
       "feature": "nav:progress",
-      "count": 292,
+      "count": 293,
       "players": 5
     },
     {
       "feature": "screen:friends",
-      "count": 281,
+      "count": 284,
       "players": 5
     },
     {
       "feature": "screen:game",
-      "count": 251,
+      "count": 254,
       "players": 5
     },
     {
@@ -70,12 +70,12 @@
     },
     {
       "feature": "screen:setup",
-      "count": 149,
+      "count": 153,
       "players": 5
     },
     {
       "feature": "btn:btnOpenModes",
-      "count": 114,
+      "count": 116,
       "players": 5
     },
     {
@@ -110,7 +110,7 @@
     },
     {
       "feature": "btn:btnMainPlay",
-      "count": 80,
+      "count": 82,
       "players": 5
     },
     {
@@ -129,13 +129,13 @@
       "players": 5
     },
     {
-      "feature": "screen:settings",
-      "count": 41,
+      "feature": "btn:gameMenu",
+      "count": 42,
       "players": 5
     },
     {
-      "feature": "btn:gameMenu",
-      "count": 39,
+      "feature": "screen:settings",
+      "count": 41,
       "players": 5
     },
     {
@@ -155,7 +155,7 @@
     },
     {
       "feature": "nav:friends",
-      "count": 163,
+      "count": 164,
       "players": 4
     },
     {
@@ -195,7 +195,7 @@
     },
     {
       "feature": "btn:sayBtn",
-      "count": 59,
+      "count": 61,
       "players": 3
     },
     {
