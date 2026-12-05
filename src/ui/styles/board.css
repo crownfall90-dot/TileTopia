@@ -196,6 +196,7 @@ html.lowgfx .tile .sd.fall::before,html.lowgfx .tile .sd.fall::after{animation:n
 #world.still-water .tile .sd.fall::before{animation:none}
 
 .face.t-rEnd{box-shadow:none}
+.ct .face.t-rEnd{background-image:url(tiles/rEnd.webp),linear-gradient(180deg,transparent 0 47%,#3d2f22 49%,#172030 68%,#0c1220 100%)!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
 
 /* A torn card: only the kept half exists; its torn face is a jagged slab of soil and rock going down. */
 

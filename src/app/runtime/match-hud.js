@@ -276,7 +276,10 @@ function setRot(nr) {
   const delta = ((nr - current.r) + NDIR()) % NDIR();
   trayDeg += delta * ROT(); ghostDeg += delta * ROT(); current.r = nr;
   tface.style.setProperty('--r', (trayDeg + cam.rot) + 'deg');
-  if (ghost) ghost.querySelector('.face').style.setProperty('--r', ghostDeg + 'deg');
+  if (ghost) {
+    ghost.querySelector('.face').style.setProperty('--r', ghostDeg + 'deg');
+    if (!HEX && typeof applyCliffGeometry === 'function') applyCliffGeometry(ghost, {type: current.type, r: current.r});
+  }
   peekSend();
 }
 // Hint frames are plain, unanimated 3D squares in empty cells: animating each of them

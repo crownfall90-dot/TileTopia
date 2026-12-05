@@ -13,6 +13,31 @@ function addSprite(parent, kind, x, y, cls, delay, scale = 1) {
 // swung round as the table turned. Everything on a card is in its face; only figures and flags stand up.
 // The six walls of a six-sided tile: side k runs from corner k to corner k + 1 and hangs down from it.
 const HEX_SIDES = [0, 1, 2, 3, 4, 5].map(k => { const a = (-120 + 60 * k) * Math.PI / 180; return `<i class="sd h${k}" style="left:${(HW / 2 + Math.cos(a) * HW / 2).toFixed(2)}px;top:${(T / 2 + Math.sin(a) * HW / 2).toFixed(2)}px;width:${(HW / 2 + .6).toFixed(2)}px;transform:rotateZ(${60 * k}deg) rotateX(-90deg)"></i>`; }).join('');
+function applyCliffGeometry(el, t) {
+  if (!el || !TYPES[t.type] || TYPES[t.type].end !== 'cliff') return;
+  const dr = [0, 1, 2, 3].find(d => edgeAt(t, d) === 'r');
+  if (dr == null) return;
+  const c = (dr + 2) % 4, sd = el.querySelectorAll('.sd');
+  for (let i = 0; i < 4; i++) {
+    if (!sd[i]) continue;
+    sd[i].style.display = '';
+    sd[i].style.clipPath = '';
+  }
+  if (sd[c]) sd[c].style.display = 'none';
+  // the two sides next to the tear only exist on the kept half
+  const side = (k, clip) => { if (sd[k]) sd[k].style.clipPath = clip; };
+  if (c === 2 || c === 0) { const clip = c === 2 ? 'inset(0 0 50% 0)' : 'inset(50% 0 0 0)'; side(1, clip); side(3, clip); }
+  else { const clip = c === 1 ? 'inset(0 50% 0 0)' : 'inset(0 0 0 50%)'; side(0, clip); side(2, clip); }
+  let pit = el.querySelector('.pit');
+  if (!pit) {
+    pit = document.createElement('div');
+    pit.className = 'pit';
+    pit.innerHTML = '<i class="pw"></i><i class="fn"></i><i class="fp a"></i><i class="fp b"></i>';
+    el.append(pit);
+  }
+  pit.style.transform = `rotate(${(c - 2) * 90}deg)`;
+}
+
 function tileEl(t) {
   if (HEX) {
     const el = document.createElement('div'); el.className = 'tile hex';
@@ -28,18 +53,7 @@ function tileEl(t) {
   }
   el.style.left = (t.x * T - T / 2) + 'px'; el.style.top = (t.y * T - T / 2) + 'px';
   el.innerHTML = `<i class="sd n"></i><i class="sd e"></i><i class="sd s"></i><i class="sd w"></i><div class="face t-${t.type}" style="--r:${t.r * 90}deg"></div>`;
-  if (TYPES[t.type].end === 'cliff') {
-    const dr = [0, 1, 2, 3].find(d => edgeAt(t, d) === 'r');
-    if (dr != null) {
-      const c = (dr + 2) % 4, sd = el.querySelectorAll('.sd');
-      sd[c].style.display = 'none';
-      // the two sides next to the tear only exist on the kept half
-      const side = (k, clip) => { sd[k].style.clipPath = clip; };
-      if (c === 2 || c === 0) { const clip = c === 2 ? 'inset(0 0 50% 0)' : 'inset(50% 0 0 0)'; side(1, clip); side(3, clip); }
-      else { const clip = c === 1 ? 'inset(0 50% 0 0)' : 'inset(0 0 0 50%)'; side(0, clip); side(2, clip); }
-      const pit = document.createElement('div'); pit.className = 'pit'; pit.style.transform = `rotate(${(c - 2) * 90}deg)`; pit.innerHTML = '<i class="pw"></i><i class="fn"></i><i class="fp a"></i><i class="fp b"></i>'; el.append(pit);
-    }
-  }
+  applyCliffGeometry(el, t);
   return el;
 }
 // Walls between two pieces are never seen: drop them, so only the outline of the kingdom has
