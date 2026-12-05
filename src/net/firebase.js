@@ -74,7 +74,7 @@ export function createFirebase({apiKey, dbUrl, storage, fetch, onChange}) {
   const url = async path => `${dbUrl}/${path}.json?auth=${await token()}`;
   async function get(path) { const r = await fetch(await url(path)); if (!r.ok) throw new Error(r.status === 401 ? 'rules' : 'get ' + r.status); return r.json(); }
   async function put(path, v) { const r = await fetch(await url(path), {method: 'PUT', body: JSON.stringify(v)}); if (!r.ok) throw new Error('put ' + r.status); }
-  async function del(path) { try { await fetch(await url(path), {method: 'DELETE'}); } catch (_) {} }
+  async function del(path) { const r = await fetch(await url(path), {method: 'DELETE'}); if (!r.ok) throw new Error('del ' + r.status); }
   async function deleteAccount({friendCode, usageDay}) {
     if (deleting) throw new Error('account deletion in progress');
     deleting = true;
@@ -87,6 +87,11 @@ export function createFirebase({apiKey, dbUrl, storage, fetch, onChange}) {
       if (initialUid && initialUid !== uid) throw new Error('auth changed');
       if (!uid) return;
       const idToken = await acquireToken();
+      try {
+        const b64 = (idToken.split('.')[1] || '').replace(/-/g, '+').replace(/_/g, '/');
+        const jwt = JSON.parse(atob(b64 + '='.repeat((4 - b64.length % 4) % 4)));
+        if (jwt?.auth_time && (Date.now() / 1000 - jwt.auth_time) > 240) throw new Error('CREDENTIAL_TOO_OLD_LOGIN_AGAIN');
+      } catch (e) { if (e?.message === 'CREDENTIAL_TOO_OLD_LOGIN_AGAIN') throw e; }
       const samePlayer = () => { if (auth?.uid !== uid) throw new Error('auth changed'); };
       samePlayer();
       const endpoint = path => `${dbUrl}/${path}.json?auth=${encodeURIComponent(idToken)}`;

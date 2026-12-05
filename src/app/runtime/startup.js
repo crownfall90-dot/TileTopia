@@ -1,5 +1,4 @@
 // the start: once the splash is gone, a game that was going comes back by itself
-bootReady.then(() => setTimeout(() => { try { if (wallet.name) askStats(); } catch (_) {} }, 2500));
 const _mrg = $('#btnMenuResumeGame');
 if (_mrg) {
   _mrg.onclick = () => {

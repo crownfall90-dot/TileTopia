@@ -69,7 +69,8 @@ function claimRoadMilestone(id) {
   if (m.reward.stars) COINS.give(wallet, m.reward.stars, 'star');
   if (m.reward.status) {
     if (!wallet.statuses) wallet.statuses = [];
-    if (!wallet.statuses.includes(m.reward.status)) wallet.statuses.push(m.reward.status);
+    const stKey = /^(?:cu|sh|ex|ti):/.test(m.reward.status) ? m.reward.status : 'cu:' + m.reward.status;
+    if (!wallet.statuses.includes(stKey)) wallet.statuses.push(stKey);
   }
   if (m.reward.frame && !(wallet.frames || []).includes(m.reward.frame)) {
     wallet.frames = [...(wallet.frames || []), m.reward.frame];
@@ -111,7 +112,9 @@ addEventListener('resize', () => fitNick(document.querySelector('#mprof .mpi b')
 function renderMenuProfile() {
   const el = $('#mprof'); if (!el) return;
   try { earnedCheck(); } catch (_) {}
-  const need = xpNeed(PROG.lvl), name = profileName(), pct = Math.max(0, Math.min(100, 100 * PROG.xp / need));
+  const nick = profileName();
+  const name = nick === 'nickname' && !wallet.name && !wallet.guest ? 'Гость' : nick;
+  const need = xpNeed(PROG.lvl), pct = Math.max(0, Math.min(100, 100 * PROG.xp / need));
   // The plate says who you are and how far to the next level, in words: «Уровень 3», «120 / 200 опыта», a bar.
   const lk = AV.look(wallet);
   const isBannerShape = (wallet.avShape === 'rect');
@@ -124,7 +127,7 @@ function renderMenuProfile() {
     el.style.removeProperty('--banner-bg');
     el.style.removeProperty('--banner-pos');
   }
-  el.innerHTML = `<div class="mprof-shade"></div><span class="av${myRing() ? ' fr' : ''}${lk.cls}" style="--c:${wallet.color};${myRing() ? `--fr:${myRing()}` : ''}${lk.style}">${(name[0] || '?').toUpperCase()}</span>`
+  el.innerHTML = `<div class="mprof-shade"></div><span class="av${myRing() ? ' fr' : ''}${lk.cls}" style="--c:${wallet.color};${myRing() ? `--fr:${myRing()};` : ''}${lk.style}">${(name[0] || '?').toUpperCase()}</span>`
     + `<span class="mpi"><b>${name}</b><span class="mpl"><em>Уровень ${PROG.lvl}</em><small>${PROG.xp} / ${need} опыта</small></span>`
     + `<i class="mxp" role="progressbar" aria-valuemin="0" aria-valuemax="${need}" aria-valuenow="${PROG.xp}" aria-label="Опыт до уровня ${PROG.lvl + 1}"><i style="width:${pct.toFixed(1)}%"></i></i></span>`;
   fitNick(el.querySelector('.mpi b'));
@@ -147,46 +150,16 @@ function renderProfile() {
   const mail = !isGuest ? String(fbAuth.email).replace(/[<>&"]/g, '') : 'Гостевой профиль';
   const profEl = $('#profile');
   if (profEl) {
-    const isBannerShape = (wallet.avShape === 'rect');
-    const curBanner = isBannerShape && wallet.banner && AV.BANNERS[wallet.banner] && AV.owns(wallet, 'banner', wallet.banner) ? AV.BANNERS[wallet.banner] : null;
-    const bannerSrc = curBanner ? curBanner.src : (isBannerShape ? 'tiles/rC.webp' : '');
-    const bannerPos = curBanner ? (curBanner.pos || 'center') : 'center';
-
-    profEl.classList.toggle('has-banner', isBannerShape && !!curBanner);
-    if (isBannerShape && curBanner) {
-      profEl.style.setProperty('--banner-bg', `url(${bannerSrc})`);
-      profEl.style.setProperty('--banner-pos', bannerPos);
-    } else {
-      profEl.style.removeProperty('--banner-bg');
-      profEl.style.removeProperty('--banner-pos');
-    }
-
-    const lk = AV.look(wallet);
-    const hasPic = Boolean(wallet.avatar && AV.PICS[wallet.avatar]);
-    const shapeCls = isBannerShape ? ' banner-crest' : (wallet.avShape === 'square' ? ' sh-square' : ' sh-round');
-    const avCls = `av big${shapeCls}${myRing() ? ' fr' : ''}${hasPic ? ' pic' : ''}`;
-    const avStyle = `--c:${wallet.color};${myRing() ? `--fr:${myRing()};` : ''}${hasPic ? lk.style : ''}`;
-
+    const appearance = AV.publicLook(AV.equipped(wallet));
     const pct = Math.max(0, Math.min(100, 100 * PROG.xp / need));
     const achGot = ACH.filter(a => PROG.ach[a.id] === 'got').length;
-    const hasBanner = isBannerShape && !!curBanner;
-    const bannerHeroStyle = hasBanner ? `style="--banner-bg:url(${bannerSrc});--banner-pos:${bannerPos}"` : '';
-    const stText = myStatus();
-    const statusPillHtml = stText
-      ? `<span class="pl-v2-status-pill"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#ffd875" stroke-width="2.5" stroke-linecap="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> <em class="fst">${stText}</em></span>`
-      : '';
+    const hero = PG.ui.playerCard.renderProfileHeroHtml({
+      ...appearance, name, col: wallet.color, frameRing: myRing(), statusText: myStatus(), level: PROG.lvl
+    });
 
     profEl.innerHTML = `
-      <div class="pctop${hasBanner ? ' with-banner' : ''}" ${bannerHeroStyle}>
-        <div class="prof-banner-shade"></div>
-        <div class="prof-hero-row">
-          <span class="${avCls}" style="${avStyle}">${(name[0] || '?').toUpperCase()}</span>
-          <div class="pwho">
-            <div class="pnick-row">
-              <b class="pnick">${name}</b>
-              ${statusPillHtml}
-            </div>
-          </div>
+      ${hero}
+      <div class="profile-own-actions">
           <button class="iconbtn prof-banner-btn" id="profBannerTry" aria-label="Примерить баннер" title="Примерить баннер">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
               <rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18"/><circle cx="7" cy="15" r="1.5"/>
@@ -197,7 +170,6 @@ function renderProfile() {
               <path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>
             </svg>
           </button>
-        </div>
       </div>
 
       <div class="pclvl">

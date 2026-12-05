@@ -68,7 +68,18 @@ test('profile: the account action opens sign-out confirmation and rating scopes 
       localStorage.setItem('fbAuth', JSON.stringify({
         uid: 'test-player', email: 'a.long.tiletopia.player.address@example.invalid', idToken: 'test-token', exp: Date.now() + 3600000,
       }));
+      localStorage.setItem('wallet', JSON.stringify({name: 'Тестер', tut: true, tutAsked: true, statsAsked: true}));
     });
+    const leaderboard = {stranger: {n: 'Лидер', r: 75}};
+    const responses = {
+      '/leaders.json': leaderboard, '/leaders_hex.json': leaderboard,
+      '/friends/test-player.json': {friend: {n: 'Друг'}, pending: {n: 'Заявка'}},
+      '/friends/friend/test-player.json': {n: 'Тестер'},
+      '/leaders/friend.json': {n: 'Друг', r: 12},
+      '/leaders_hex/friend.json': {n: 'Друг', r: 42},
+      '/leaders/pending.json': {n: 'Заявка', r: 54},
+    };
+    await page.route('https://tiletopia.test/**', route => route.fulfill({json: responses[new URL(route.request().url()).pathname] ?? null}));
     await page.setViewportSize({width: 320, height: 568});
     await page.locator('#boot').waitFor({state: 'detached'});
     await page.evaluate(() => window.__pg.show('profile'));
@@ -98,11 +109,22 @@ test('profile: the account action opens sign-out confirmation and rating scopes 
     const all = page.locator('#scr-rating #topScopeAll');
     const friends = page.locator('#scr-rating #topScopeFriends');
     const selected = page.locator('.pri');
+    const stranger = page.locator('#scr-rating [data-pl="stranger"]');
+    const rankedFriend = page.locator('#scr-rating [data-pl="friend"]');
     await all.and(selected).waitFor();
+    await stranger.waitFor();
     await friends.click();
     await friends.and(selected).waitFor();
+    await rankedFriend.waitFor();
+    assert.equal(await rankedFriend.getAttribute('data-cups'), '12');
+    assert.equal(await stranger.count(), 0);
+    assert.equal(await page.locator('#scr-rating [data-pl="pending"]').count(), 0);
+    await page.locator('#topBoardHex').click();
+    await rankedFriend.and(page.locator('[data-cups="42"]')).waitFor();
     await all.click();
     await all.and(selected).waitFor();
+    await stranger.waitFor();
+    assert.equal(await rankedFriend.count(), 0);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });

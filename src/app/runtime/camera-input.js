@@ -18,6 +18,8 @@ function applyCam() {
 let boundsCache = null;
 function bounds() { if (boundsCache && boundsCache.n === tiles.size) return boundsCache; boundsCache = calcBounds(); boundsCache.n = tiles.size; return boundsCache; }
 function resizeTable() {
+  // ponytail: a fixed board size caps paint-only effects. Profile by frame budget if the cutoff needs tuning.
+  world.classList.toggle('still-water', tiles.size >= 64);
   const {x0, x1, y0, y1} = bounds();
   const margin = 2 * T;
   const halfWidth = (HEX ? HW : T) / 2;
@@ -132,7 +134,8 @@ board.addEventListener('pointermove', e => {
     const ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI, my = (a.y + b.y) / 2;
     if (pinch) {
       let da = ang - pinch.ang; if (da > 180) da -= 360; if (da < -180) da += 360;
-      cam.z *= d / pinch.d; cam.rot += da;
+      if (pinch.d > 1 && d > 1) cam.z *= d / pinch.d;
+      cam.rot += da;
       // below 64° the table edge-on breaks up on phones (the cards' walls and faces flicker), so the tilt stops there
       cam.tilt = Math.max(15, Math.min(64, cam.tilt - (my - pinch.my) * .3));
       clampCam(); applyCamSoon();

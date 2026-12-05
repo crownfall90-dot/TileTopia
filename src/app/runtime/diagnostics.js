@@ -22,7 +22,7 @@ function perfTick(now) {
       frameCount = 0;
       lastFpsCheck = now;
     }
-    if (delta > 250 && typeof document !== 'undefined' && !document.hidden && window.boot && window.boot.gone) {
+    if (delta > 250 && typeof document !== 'undefined' && !document.hidden && typeof boot !== 'undefined' && boot && boot.gone) {
       const cur = (document.querySelector('.screen:not([hidden])') || {}).id || 'menu';
       window._recentLags.push({ms: Math.round(delta), scr: cur, t: Date.now()});
       if (window._recentLags.length > 10) window._recentLags.shift();
@@ -31,7 +31,13 @@ function perfTick(now) {
       }
     }
   } catch (_) {}
-  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(perfTick);
+  if (typeof requestAnimationFrame === 'function') {
+    if (typeof document !== 'undefined' && !document.hidden && typeof gameVisible !== 'undefined' && gameVisible) {
+      requestAnimationFrame(perfTick);
+    } else {
+      setTimeout(() => { lastFrameTime = performance.now(); if (typeof requestAnimationFrame === 'function') requestAnimationFrame(perfTick); }, 1000);
+    }
+  }
 }
 if (typeof requestAnimationFrame === 'function') requestAnimationFrame(perfTick);
 
@@ -161,7 +167,8 @@ function openFeedback() {
       const body = (PG.ui && PG.ui.feedback)
         ? PG.ui.feedback.formatFeedbackPayload({cat, msg, stars, ver, attachDiag, diag})
         : {k: cat, m: msg.slice(0, 1500), stars, v: ver, t: {'.sv': 'timestamp'}};
-      await fetch(url, {method: 'PUT', body: JSON.stringify(body)});
+      const fbRes = await fetch(url, {method: 'PUT', body: JSON.stringify(body)});
+      if (!fbRes.ok) throw new Error('feedback ' + fbRes.status);
       if (first) { wallet.gold += 10; wallet.feedbackSent = true; saveWallet(); beep('coin'); }
       plog('feedback_sent', {cat, stars});
       box.remove();

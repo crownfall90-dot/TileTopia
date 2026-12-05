@@ -16,6 +16,7 @@
 }
 
 .pl-hero-banner {
+  box-sizing: border-box;
   position: relative;
   border-radius: 20px;
   overflow: hidden;
@@ -30,8 +31,10 @@
 }
 
 .pl-hero-banner.with-art {
+  aspect-ratio: 16 / 9;
+  align-items: flex-end;
   background-image:
-    linear-gradient(180deg, rgba(14, 21, 42, 0.22) 0%, rgba(10, 16, 32, 0.8) 55%, rgba(8, 12, 24, 0.96) 100%),
+    linear-gradient(180deg, transparent 35%, rgba(10, 16, 32, 0.18) 58%, rgba(8, 12, 24, 0.91) 100%),
     var(--banner-bg, none);
   background-size: cover;
   background-position: var(--banner-pos, center);
@@ -157,12 +160,14 @@
   font-style: normal;
 }
 
-.pl-hero-banner .pl-v2-presence-row {
+.pl-dialog-v2 > .pl-v2-presence-row {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-top: 1px;
+  margin-bottom: 10px;
 }
+
+.profile-own-actions{display:flex;justify-content:flex-end;gap:8px;margin:0 0 10px}
 
 .pl-dialog-v2 .pl-v2-stats {
   display: grid;

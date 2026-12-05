@@ -7,7 +7,8 @@ export function getTelegramWebApp(win = typeof window !== 'undefined' ? window :
 
 export function isTelegramWebApp(win = typeof window !== 'undefined' ? window : null) {
   const tg = getTelegramWebApp(win);
-  return Boolean(tg && (tg.initData || tg.initDataUnsafe));
+  if (!tg) return false;
+  return Boolean(tg.initData || (tg.initDataUnsafe && typeof tg.initDataUnsafe === 'object' && Object.keys(tg.initDataUnsafe).length > 0));
 }
 
 export function initTelegramWebApp(win = typeof window !== 'undefined' ? window : null, {themeColor = '#0d142a'} = {}) {
@@ -59,14 +60,20 @@ export function telegramHaptic(type = 'light', win = typeof window !== 'undefine
   }
 }
 
+let _tgBackHandler = null;
 export function updateTelegramBackButton(visible, onClickFn, win = typeof window !== 'undefined' ? window : null) {
   const tg = getTelegramWebApp(win);
   if (!tg || !tg.BackButton) return;
   try {
+    if (_tgBackHandler && typeof tg.BackButton.offClick === 'function') {
+      tg.BackButton.offClick(_tgBackHandler);
+      _tgBackHandler = null;
+    }
     if (visible) {
       tg.BackButton.show();
       if (typeof onClickFn === 'function') {
-        tg.BackButton.onClick(onClickFn);
+        _tgBackHandler = onClickFn;
+        tg.BackButton.onClick(_tgBackHandler);
       }
     } else {
       tg.BackButton.hide();

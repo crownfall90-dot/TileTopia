@@ -240,9 +240,11 @@ async function inviteFriend(uid, targetName) {
 }
 function joinInvite(key) {
   const x = inbox[key]; if (!x || isPlayerBlocked(key.slice(0, -2))) return;
+  const code = typeof x.code === 'string' ? x.code.trim().toUpperCase() : '';
+  if (!/^[A-Z0-9]{5}$/.test(code)) { dropInbox(key); return toastAny('Неверный код комнаты', 'bad'); }
   dropInbox(key);
   if (net && net.gameId && phase !== 'end') leaveRoom();
-  connect(x.code, false); show('lobby');
+  connect(code, false); show('lobby');
 }
 // Incoming: friend requests, "accepted" notes and room invites.
 let inboxShown = new Set();

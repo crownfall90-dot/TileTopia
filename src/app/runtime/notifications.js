@@ -14,24 +14,27 @@ function openNewsReaderModal(item) {
   m.className = 'over news-reader-modal';
   m.style.position = 'fixed';
 
+  const escText = v => (PG.ui && PG.ui.escape && PG.ui.escape.escapeHtml)
+    ? PG.ui.escape.escapeHtml(v)
+    : String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const rawText = item.fullText || item.desc || '';
   const paras = rawText.split('\n\n').map(p => {
     const lines = p.split('\n');
     if (lines.length > 1 && lines.some(l => l.trim().startsWith('•') || l.trim().startsWith('-'))) {
       return '<ul class="nrm-list">' + lines.map(l => {
-        const cleanLine = clean(l.replace(/^[•\-]\s*/, ''));
+        const cleanLine = escText(l.replace(/^[•\-]\s*/, ''));
         return cleanLine ? '<li>' + cleanLine + '</li>' : '';
       }).filter(Boolean).join('') + '</ul>';
     }
-    return '<p>' + lines.map(clean).join('<br>') + '</p>';
+    return '<p>' + lines.map(escText).join('<br>') + '</p>';
   }).join('');
 
   m.innerHTML = '<div class="ocard news-modal-card">'
     + '<div class="nrm-head">'
-    + '  <div class="nrm-top"><span class="nrm-icon">' + (item.icon || '📣') + '</span><div class="nrm-meta"><span class="nc-badge ' + (item.badgeClass || 'b-gold') + '">' + clean(item.badge || 'Новость') + '</span><span class="nc-date">' + clean(item.date || '') + '</span></div></div>'
+    + '  <div class="nrm-top"><span class="nrm-icon">' + (item.icon || '📣') + '</span><div class="nrm-meta"><span class="nc-badge ' + (item.badgeClass || 'b-gold') + '">' + escText(item.badge || 'Новость') + '</span><span class="nc-date">' + escText(item.date || '') + '</span></div></div>'
     + '  <button class="iconbtn nrm-close" id="nrmClose" aria-label="Закрыть"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>'
     + '</div>'
-    + '<h3 class="nrm-title">' + clean(item.title) + '</h3>'
+    + '<h3 class="nrm-title">' + escText(item.title) + '</h3>'
     + '<div class="nrm-body">' + paras + '</div>'
     + '<div class="nrm-foot"><button class="cta wide" id="nrmAction">' + (item.actionLabel || 'Понятно') + '</button></div>'
     + '</div>';

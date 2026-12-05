@@ -6,6 +6,38 @@ const {loadPlaywright, openGame, instrumentedCopy, SNAPSHOT, waitEnd} = require(
 
 const pw = loadPlaywright();
 
+test('narrow match tray leaves both tile controls clear', {skip: !pw, timeout: 60000}, async () => {
+  const browser = await pw.chromium.launch();
+  try {
+    const {page, errors} = await openGame(browser, instrumentedCopy(), 42, () => {
+      window.WEBAPP = true;
+      localStorage.setItem('wallet', JSON.stringify({name: 'Шахматист', tut: true, tutAsked: true, statsAsked: true, notifAt: Date.now(), installHinted: true}));
+    });
+    for (const [mode, tile] of [['classic', 'fortR'], ['hex', 'hFR']]) {
+      const cfg = structuredClone(games[0].cfg);
+      cfg.rules.mode = mode;
+      cfg.seats[0] = {...cfg.seats[0], human: true, name: 'Шахматист'};
+      cfg.deck = [tile, tile];
+      cfg.noIntro = true;
+      await page.evaluate(cfg => { window.__pg.startGame(cfg); window.__pg.show('game'); }, cfg);
+      for (const width of [360, 320]) {
+        await page.setViewportSize({width, height: 740});
+        const bounds = await page.evaluate(() => {
+          const [rotate, tile, caption, place] = ['#rot', '#tface', '#cname', '#ok'].map(id => document.querySelector(id).getBoundingClientRect());
+          return {rotate: rotate.right, tileStart: Math.min(tile.left, caption.left), tileEnd: Math.max(tile.right, caption.right), place: place.left, placeEnd: place.right};
+        });
+        assert.ok(bounds.rotate <= bounds.tileStart && bounds.tileEnd <= bounds.place && bounds.placeEnd <= width, `${mode} ${width}px: ${JSON.stringify(bounds)}`);
+      }
+      await page.locator('#board').press('ArrowRight');
+      await page.locator('#rot').click({timeout: 5000});
+      const before = await page.evaluate(() => window.__pg.state().tiles.size);
+      await page.locator('#ok').click({timeout: 5000});
+      await page.waitForFunction(n => window.__pg.state().tiles.size === n + 1, before, {timeout: 5000});
+    }
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
 test('board: keyboard selects a legal slot and places the tile, with opt-in counters', {skip: !pw && 'playwright is not installed (npm ci)', timeout: 90000}, async () => {
   const browser = await pw.chromium.launch();
   try {

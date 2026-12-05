@@ -14,6 +14,8 @@ import os
 import random
 from mathutils import Vector, Matrix
 
+from .geometry import dist, inside_poly, lerp, quad, sample, town_outline
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 # The card set: hex_shapes.json (Classic 2.0) by default, or another file of the same format named in TILE_SHAPES
 # (square_shapes.json: the classic four-sided cards, scripts/gen-square-defs.mjs).
@@ -36,60 +38,6 @@ def hexcol(h):
 
 def to3(p, z=0.0):
     return Vector((p[0] * U, -p[1] * U, z))
-
-
-def lerp(a, b, t):
-    return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
-
-
-def dist(a, b):
-    return math.hypot(a[0] - b[0], a[1] - b[1])
-
-
-def sample(path, n=32):
-    """Points along a shape path: 2 points = a line, 4 = a cubic, 7 = two cubics (an S-bend river) (game frame)."""
-    if len(path) == 2:
-        return [lerp(path[0], path[1], i / n) for i in range(n + 1)]
-    segs = (len(path) - 1) // 3
-    out = []
-    for s_ in range(segs):
-        P = path[s_ * 3:s_ * 3 + 4]
-        m = max(2, n // segs)
-        for i in range(0 if s_ == 0 else 1, m + 1):
-            t = i / m
-            u = 1 - t
-            out.append(tuple(u * u * u * P[0][k] + 3 * u * u * t * P[1][k] + 3 * u * t * t * P[2][k] + t * t * t * P[3][k] for k in (0, 1)))
-    return out
-
-
-def quad(a, c, b, n=16):
-    return [tuple((1 - t) ** 2 * a[k] + 2 * (1 - t) * t * c[k] + t * t * b[k] for k in (0, 1)) for t in (i / n for i in range(n + 1))]
-
-
-def town_outline(town, n=16):
-    """The town outline as points (game frame)."""
-    pts = [tuple(town['from'])]
-    for s in town['segs']:
-        if 'c' in s and s['c'] is not None:
-            pts += quad(pts[-1], s['c'], s['to'], n)[1:]
-        else:
-            pts.append(tuple(s['to']))
-    if dist(pts[0], pts[-1]) < 1e-6:
-        pts.pop()
-    return pts
-
-
-def inside_poly(p, poly):
-    x, y = p
-    inside = False
-    j = len(poly) - 1
-    for i in range(len(poly)):
-        xi, yi = poly[i]
-        xj, yj = poly[j]
-        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi:
-            inside = not inside
-        j = i
-    return inside
 
 
 def hex_inset(p):

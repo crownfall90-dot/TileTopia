@@ -32,7 +32,7 @@ async function ensureGuestName() {
           : 'Зодчий');
         wallet.guest = gen;
       }
-      saveWallet(); renderSetup(); if (typeof presenceMark === 'function') presenceMark(true);
+      saveWallet(); renderSetup(); syncPublicProfile();
     };
     if (mine) return take(mine);
     const url = `${FB.dbUrl}/guestN.json?auth=${tok}`;
@@ -48,7 +48,7 @@ async function ensureGuestName() {
 function setProfileName(n) {
   n = clean(n); if (!n) return false;
   wallet.name = n; wallet.nameAt = Date.now(); setup.seats[0].name = n; saveWallet(); saveSetup();
-  if (typeof presenceMark === 'function') presenceMark(true);
+  syncPublicProfile();
   // the new nickname shows at once wherever it is on screen: the main menu header and the profile
   try { renderMenuProfile(); if (!$('#scr-profile').hidden) renderProfile(); } catch (_) {}
   return true;
@@ -131,7 +131,7 @@ if ($('#setupLoc')) $('#setupLoc').onclick = e => {
 $('#slist').addEventListener('input', e => { const i = +e.target.id.slice(2); setup.seats[i].name = e.target.value; saveSetup(); });
 $('#slist').addEventListener('click', e => {
   const cb = e.target.closest('[data-col]'); if (cb) { colorEdit = colorEdit === +cb.dataset.col ? -1 : +cb.dataset.col; return renderSetup(); }
-  const sw = e.target.closest('[data-sw]'); if (sw && colorEdit >= 0) { setup.seats[colorEdit].col = sw.dataset.sw; if (colorEdit === 0) { wallet.color = sw.dataset.sw; saveWallet(); } colorEdit = -1; saveSetup(); return renderSetup(); }
+  const sw = e.target.closest('[data-sw]'); if (sw && colorEdit >= 0) { setup.seats[colorEdit].col = sw.dataset.sw; if (colorEdit === 0) { wallet.color = sw.dataset.sw; saveWallet(); syncPublicProfile(); } colorEdit = -1; saveSetup(); return renderSetup(); }
 });
 $('#start').onclick = () => {
   if (setupMode === 'online') return quickMatch(true); // «Создать игру»: a room with these settings, quick players join it
@@ -141,7 +141,7 @@ $('#start').onclick = () => {
 
 $('#setupColor').addEventListener('click', e => {
   const sw = e.target.closest('[data-sw]'); if (!sw) return;
-  wallet.color = setup.seats[0].col = sw.dataset.sw; saveWallet(); saveSetup(); renderSetup();
+  wallet.color = setup.seats[0].col = sw.dataset.sw; saveWallet(); syncPublicProfile(); saveSetup(); renderSetup();
 });
 
 function openSetup(mode) {

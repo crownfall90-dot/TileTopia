@@ -17,6 +17,32 @@ test('existing lobby color preference is saved through wallet (source check)',()
 const {loadPlaywright, instrumentedCopy, openGame} = require('./golden/harness.cjs');
 const pw = loadPlaywright();
 
+test('menu shows a guest label until the player saves a nickname', {skip: !pw, timeout: 60000}, async () => {
+  const browser = await pw.chromium.launch();
+  try {
+    const file = instrumentedCopy();
+    for (const nickname of ['Tester', 'nickname']) {
+      const {ctx, page, errors} = await openGame(browser, file, null, () => {
+        window.WEBAPP = true;
+        localStorage.setItem('wallet', JSON.stringify({tut: true, tutAsked: true, statsAsked: true}));
+      });
+      await page.locator('#boot').waitFor({state: 'detached', timeout: 10000});
+      await page.evaluate(() => window.__pg.show('menu', true));
+      const name = page.locator('#mprof .mpi b');
+      await name.waitFor({timeout: 5000});
+      assert.equal(await name.textContent(), 'Гость');
+      assert.equal(await page.locator('#mprof .av').textContent(), 'Г');
+      await page.evaluate(() => window.__pg.askProfile());
+      await page.locator('#profName').fill(nickname);
+      await page.locator('#profBox .cbox').click();
+      await page.locator('#profOk').click();
+      assert.equal(await name.textContent(), nickname);
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    }
+  } finally { await browser.close(); }
+});
+
 test('Google collision confirms the existing password account and reset stays available', {skip: !pw, timeout: 60000}, async () => {
   const browser = await pw.chromium.launch();
   try {

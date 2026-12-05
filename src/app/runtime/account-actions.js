@@ -60,6 +60,8 @@ async function signOut() {
   track('logout');
   FBC?.clear();
   usageState = null;
-  ['wallet', 'walletBase', 'setup', 'lastGame', 'savedGame', 'verSeen', 'usage'].forEach(k => { try { localStorage.removeItem(k); } catch (_) {} });
+  ['wallet', 'walletBase', 'setup', 'lastGame', 'savedGame', 'verSeen', 'usage',
+    'pgAdminAuth', 'devToken', 'devPanel', 'gameHistory', 'finishedGames', 'wallet_sig', 'gRedirect']
+    .forEach(k => { try { localStorage.removeItem(k); } catch (_) {} });
   location.reload();
 }

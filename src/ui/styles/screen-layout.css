@@ -872,8 +872,8 @@ html body #btnMenuNotif .nb-icon svg {
 #scr-progress.scr-road-fullscreen {
   padding: 0 !important;
   margin: 0 !important;
-  width: 100vw !important;
-  max-width: 100vw !important;
+  width: 100% !important;
+  max-width: 100% !important;
   overflow-x: hidden;
   /* a screen keeps .screen's position: absolute; inset: 0, so it is as tall as the phone and the road scrolls inside */
   background: linear-gradient(160deg, #78b84e 0%, #5a963b 100%);
@@ -896,10 +896,9 @@ html body #btnMenuNotif .nb-icon svg {
 }
 
 .road-floating-hud {
-  position: fixed;
+  position: sticky;
   top: calc(var(--it, 0px) + 14px);
-  left: 12px;
-  right: 12px;
+  margin: 0 12px;
   display: flex;
   justify-content: space-between;
   align-items: center;

@@ -444,6 +444,13 @@ html body #scr-profile #profile .prof-banner-btn:active {
   -webkit-overflow-scrolling: touch;
 }
 
+.bf-carousel.bf-banner-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-height:36vh;overflow-y:auto}
+.bf-banner-grid .bf-card{min-width:0}
+.bf-banner-grid .bf-card.sel{transform:none}
+.bf-banner-grid .bf-thumb{aspect-ratio:16 / 9;height:auto}
+.bf-banner-grid .bf-thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.bf-stage > .pl-hero-banner{width:100%;margin-bottom:0}
+
 .bf-card {
   flex: 0 0 105px;
   display: flex;

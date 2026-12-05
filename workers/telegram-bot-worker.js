@@ -72,11 +72,12 @@ export default {
     }
 
     const secret = env.TELEGRAM_WEBHOOK_SECRET;
-    if (secret) {
-      const got = request.headers.get('X-Telegram-Bot-Api-Secret-Token') || '';
-      if (!timingSafeEqual(got, secret)) {
-        return new Response('Unauthorized', { status: 401 });
-      }
+    if (!secret) {
+      return new Response('Server misconfigured', { status: 500 });
+    }
+    const got = request.headers.get('X-Telegram-Bot-Api-Secret-Token') || '';
+    if (!timingSafeEqual(got, secret)) {
+      return new Response('Unauthorized', { status: 401 });
     }
 
     const token = env.TELEGRAM_BOT_TOKEN;
@@ -93,7 +94,7 @@ export default {
 
       const chatId = message.chat.id;
       const text = (message.text || '').trim();
-      const cmd = text.split(/\s+/)[0].toLowerCase();
+      const cmd = text.split(/\s+/)[0].split('@')[0].toLowerCase();
       const webUrl = env.WEB_APP_URL || DEFAULT_WEB_URL;
 
       const tgApi = (method, data) => fetch(`https://api.telegram.org/bot${token}/${method}`, {

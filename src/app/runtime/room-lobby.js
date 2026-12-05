@@ -197,6 +197,7 @@ function renderMyColor() {
 $('#myColor').addEventListener('click', e => {
   const sw = e.target.closest('[data-sw]'); if (!sw) return;
   wallet.color = sw.dataset.sw; saveWallet(); renderMyColor();
+  syncPublicProfile();
   if (net) netSend({t: 'hello', v2: 1, st: myStatus(), id: myId, uid: myUid(), reg: registered() ? 1 : 0, name: myName(), fig: wallet.fig, col: wallet.color});
 });
 $('#create').onclick = () => createRoom();
@@ -277,10 +278,10 @@ $('#join').onclick = () => {
   serverReachable().then(ok => ok ? connect(code, false) : noServer(() => $('#join').click()));
 };
 $('#lobbyBack').onclick = () => { if (net && phase === 'end' || net && !net.gameId) leaveRoom(); show('menu'); renderLobby(); };
-$('#addBot').onclick = () => { const seats = net.lobby.seats.slice(); seats.push({owner: null, name: BOT_NAMES.find(n => !seats.some(x => x.name === n)) || 'Бот', fig: randomFig(), col: PALETTE[(Math.random() * PALETTE.length) | 0].col, botlvl: wallet.botlvl || 'normal', ready: true}); publishLobby(seats); };
+$('#addBot').onclick = () => { if (!net || !net.host || net.gameId || !net.lobby?.seats) return; const seats = net.lobby.seats.slice(); seats.push({owner: null, name: BOT_NAMES.find(n => !seats.some(x => x.name === n)) || 'Бот', fig: randomFig(), col: PALETTE[(Math.random() * PALETTE.length) | 0].col, botlvl: wallet.botlvl || 'normal', ready: true}); publishLobby(seats); };
 $('#lobbyReady').onclick = () => { if (!net || net.host) return; const mySeat = net.lobby && net.lobby.seats ? net.lobby.seats.find(x => x.owner === myId) : null; const next = !(mySeat && mySeat.ready); netSend({t: 'ready', id: myId, ready: next}); };
 $('#plist').addEventListener('click', e => { const a = e.target.closest('[data-addf]'); if (a) { a.remove(); addFriend(a.dataset.addf, a.dataset.n); } });
-$('#plist').addEventListener('click', e => { const b = e.target.closest('[data-kick]'); if (!b) return; const seats = net.lobby.seats.slice(); seats.splice(+b.dataset.kick, 1); publishLobby(seats); });
+$('#plist').addEventListener('click', e => { const b = e.target.closest('[data-kick]'); if (!b || !net || !net.host || net.gameId || !net.lobby?.seats) return; const seats = net.lobby.seats.slice(); seats.splice(+b.dataset.kick, 1); publishLobby(seats); });
 $('#plist').addEventListener('click', e => {
   const bl = e.target.closest('[data-botlvl]');
   if (bl && net && net.host && net.lobby && net.lobby.seats) {
@@ -386,7 +387,8 @@ function executeRematch() {
   if (myId === starter || (net.host && agreedHumans.some(p => p.owner === myId))) {
     const seats = players
       .filter(p => !p.human || (net.rematchVotes && net.rematchVotes.has(p.owner || p.id)))
-      .map(p => ({name: p.name, owner: p.owner || null, uid: p.uid || null, fig: p.fig || 'classic', col: p.col}));
+      .map(p => ({name: p.name, owner: p.owner || null, uid: p.uid || null, fig: p.fig || 'classic', col: p.col, botlvl: p.botlvl || null, st: p.st || '', ghost: !!p.ghost}));
+    if (starter && starter !== net.hostId) { net.hostId = starter; net.host = myId === starter; }
     startOnline(seats);
   }
 }

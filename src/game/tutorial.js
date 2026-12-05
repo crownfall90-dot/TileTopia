@@ -81,13 +81,15 @@ export function advanceTutorialStep(tutState, wallet, steps = TUT_STEPS) {
   if (!tutState) return {done: false, nextStep: null};
   const current = steps[tutState.i];
   if (current && current.done) {
+    const first = !wallet || !wallet.tut;
+    const reward = first ? 30 : 0;
     if (wallet) {
       wallet.tut = true;
-      wallet.gold = (wallet.gold || 0) + 30;
+      if (reward) wallet.gold = (wallet.gold || 0) + reward;
     }
     return {
       done: true,
-      reward: 30,
+      reward,
       sound: 'coin',
       trackEvent: 'tutorial_complete'
     };

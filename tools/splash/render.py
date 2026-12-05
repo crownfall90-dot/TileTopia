@@ -1,4 +1,5 @@
 """Render the launch illustration from the square deck without redrawing its edges."""
+import argparse
 import json
 from pathlib import Path
 
@@ -12,6 +13,7 @@ CROP = (0, 12, 847, 663)
 OUTPUT = (576, 443)
 LAYOUT = json.loads(Path(__file__).with_name('tiles.json').read_text())
 SOURCE = ROOT / 'app/src/main/assets/tiles'
+FIGURES = ROOT / 'app/src/main/assets/figs'
 DELAYS = ((140, 85, 185), (55, 0, 115), (235, 165, 260))
 
 
@@ -22,12 +24,13 @@ def project(x, y, depth=0):
 def draw_depth(canvas, corners):
     pen = ImageDraw.Draw(canvas)
     top_left, top_right, bottom_right, bottom_left = corners
-    for (a, b), light, dark in [((bottom_left, bottom_right), (137, 103, 67), (74, 50, 39)),
-                                ((top_right, bottom_right), (105, 76, 56), (50, 37, 34))]:
+    for (a, b), light, dark in [((bottom_left, bottom_right), (160, 115, 64), (67, 45, 37)),
+                                ((top_right, bottom_right), (114, 81, 49), (41, 30, 30))]:
         for level in range(24):
             color = tuple(round(a + (b - a) * level / 23) for a, b in zip(light, dark))
             pen.polygon([(a[0], a[1] + level), (b[0], b[1] + level),
                          (b[0], b[1] + level + 1), (a[0], a[1] + level + 1)], fill=color)
+        pen.line([(a[0], a[1]+4), (b[0], b[1]+4)], fill=(193,148,83), width=2)
 
 
 def warp(board, x=0, y=0):
@@ -69,12 +72,12 @@ def render_pieces(pieces):
         duration=500, tiles=tiles), separators=(',', ':')) + '\n', encoding='utf-8')
 
 
-def main():
+def main(source):
     board = Image.new('RGBA', (3 * TILE, 3 * TILE))
     pieces = []
     for y, row in enumerate(LAYOUT):
         for x, (tile, rotation) in enumerate(row):
-            with Image.open(SOURCE / f'{tile}.webp') as img:
+            with Image.open(source / f'{tile}.webp') as img:
                 square = img.convert('RGBA').resize((TILE, TILE), Image.Resampling.LANCZOS)
                 square = square.rotate(-90 * rotation)
                 board.paste(square, (x * TILE, y * TILE))
@@ -85,13 +88,27 @@ def main():
         project(x * TILE, y * TILE) for x, y in [(0, 0), (3, 0), (3, 3), (0, 3)]
     )
     shadow = Image.new('RGBA', SIZE)
-    ImageDraw.Draw(shadow).polygon([(x + 1, y + 26) for x, y in (top_left, top_right, bottom_right, bottom_left)], fill=(3, 8, 17, 153))
-    canvas.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(15)))
+    ImageDraw.Draw(shadow).polygon([(x + 1, y + 39) for x, y in (top_left, top_right, bottom_right, bottom_left)], fill=(2, 8, 13, 184))
+    canvas.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(23)))
     draw_depth(canvas, (top_left, top_right, bottom_right, bottom_left))
     canvas.alpha_composite(warp(board))
+    # The figures settle onto the assembled map. Reuse the same Blender renders as the shop and board.
+    stations = [('archer', (1.22, .58), 94), ('wizard', (2.43, 1.65), 115), ('knight', (.76, 2.28), 104)]
+    for key, station, height in sorted(stations, key=lambda row: project(*(c * TILE for c in row[1]))[1]):
+        x,y = (round(v) for v in project(*(c * TILE for c in station)))
+        shadow = Image.new('RGBA', SIZE)
+        ImageDraw.Draw(shadow).ellipse((x-18,y-6,x+35,y+13), fill=(9,14,10,142))
+        canvas.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(7)))
+        with Image.open(FIGURES / f'{key}.webp') as file:
+            figure = file.convert('RGBA')
+        figure = figure.crop(figure.getchannel('A').getbbox())
+        figure.thumbnail((height,height), Image.Resampling.LANCZOS)
+        canvas.alpha_composite(figure, (x-figure.width//2, y-figure.height+4))
     resize_scene(canvas).save(ROOT / 'web/splash-landscape.webp', 'WEBP', quality=86, method=6)
     render_pieces(pieces)
 
 
 if __name__ == '__main__':
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--tiles', type=Path, default=SOURCE)
+    main(parser.parse_args().tiles)

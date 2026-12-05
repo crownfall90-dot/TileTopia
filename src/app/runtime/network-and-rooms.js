@@ -85,7 +85,7 @@ async function presenceMark(on) {
     if (on) checkTitles();
     const url = `${FB.dbUrl}/presence/${fbAuth.uid}.json?auth=${tok}`;
     const vs = versionSeen(), di = devInfo(), dev = {p: installKind(), v: vs.v, u: vs.t, ...(di.m ? {m: di.m, i: di.i} : {})};
-    const ret = {fr: FRAMES[wallet.frame] ? wallet.frame : '', av: (wallet.avatar && AV.PICS[wallet.avatar]) ? wallet.avatar : '', sh: wallet.avShape || 'round', bn: (wallet.avShape === 'rect' && wallet.banner && AV.BANNERS[wallet.banner]) ? wallet.banner : '', a: ACH.filter(x => PROG.ach[x.id] === 'got').length, lv: PROG.lvl || 1, w: (PROG.st && PROG.st.wins) || 0, g: (PROG.st && PROG.st.games) || 0, c: validCol(wallet.color) ? wallet.color : '', st: myStatus(), fs: wallet.firstSeen || today(), d1: (wallet.rd && wallet.rd[1]) ? 1 : 0, d7: (wallet.rd && wallet.rd[7]) ? 1 : 0};
+    const ret = {fr: FRAMES[wallet.frame] ? wallet.frame : '', ...AV.equipped(wallet), a: ACH.filter(x => PROG.ach[x.id] === 'got').length, lv: PROG.lvl || 1, w: (PROG.st && PROG.st.wins) || 0, g: (PROG.st && PROG.st.games) || 0, c: validCol(wallet.color) ? wallet.color : '', st: myStatus(), fs: wallet.firstSeen || today(), d1: (wallet.rd && wallet.rd[1]) ? 1 : 0, d7: (wallet.rd && wallet.rd[7]) ? 1 : 0};
     if (on) await fetch(url, {method: 'PUT', body: JSON.stringify({t: {'.sv': 'timestamp'}, n: profileName(), s: presenceState(), r: registered() ? 1 : 0, ...dev, ...ret})});
     else await fetch(url, {method: 'PUT', keepalive: true, body: JSON.stringify({t: {'.sv': 'timestamp'}, n: profileName(), s: 'off', ...dev, ...ret})});
   } catch (_) {}
@@ -238,7 +238,7 @@ function netAuth(d, m) {
   const bind = id => {
     if (typeof id !== 'string') return false;
     const b = ids.get(id);
-    if (!b || !net.gameId) { ids.set(id, u); return true; } // before the start an account may change (guest signed in)
+    if (!b) { ids.set(id, u); return true; }
     return b === u;
   };
   const hostUid = net.hostId ? ids.get(net.hostId) : '';
@@ -262,8 +262,9 @@ function netAuth(d, m) {
   if (m.t === 'ver' || m.t === 'upd' || m.t === 'upresume') return room.has(u) || !net.secure;
   if (typeof m.p !== 'number') return false;
   if (!seat) return room.has(u) || !net.secure; // ver / upd / upresume: anyone in the room
-  if (!seat.owner || (m.t === 'move' && m.auto)) return room.has(u) || !net.secure; // a bot seat is run by the room's creator
+  if (!seat.owner) return room.has(u) || !net.secure; // a bot seat is run by the room's creator
   const owner = ids.get(seat.owner);
+  if (m.t === 'move' && m.auto) return (owner ? owner === u : false) || (hostUid ? hostUid === u : false) || !net.secure;
   return owner ? owner === u : !net.secure;
 }
 // The transport binds a client ID to the account that actually posted its messages, including guest accounts.
@@ -278,7 +279,7 @@ function onNet(d) {
   if (!m || typeof m !== 'object' || !netAuth(d, m)) return;
   if (m.t === 'host') { if (!net.hostId) { net.hostId = m.id; net.host = m.id === myId; } return renderLobby(); }
   if (m.t === 'hello' && net.host) { (net.peerV2 = net.peerV2 || new Map()).set(m.id, m.v2 === 1); }
-  if (m.t === 'hello' && net.host && !net.gameId) {
+  if (m.t === 'hello' && net.host && !net.gameId && live) {
     const seats = net.lobby ? net.lobby.seats.slice() : [];
     const s = seats.find(x => x.owner === m.id);
     const uid = m.reg ? (d.u || (typeof m.uid === 'string' && m.uid.slice(0, 64)) || null) : null;
@@ -287,7 +288,7 @@ function onNet(d) {
     else if (seats.length < roomMax()) { seats.push({owner: m.id, uid, name: clean(m.name), fig: m.fig, col: m.col, st: stv, ready: false}); publishLobby(seats); }
     return;
   }
-  if (m.t === 'ready' && net.host && !net.gameId) {
+  if (m.t === 'ready' && net.host && !net.gameId && live) {
     const seats = net.lobby ? net.lobby.seats.slice() : [];
     const s = seats.find(x => x.owner === m.id);
     if (s) { s.ready = !!m.ready; publishLobby(seats); renderLobby(); }

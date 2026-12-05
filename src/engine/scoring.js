@@ -67,7 +67,7 @@ export function touchingMine(tiles, meeples, t, p) {
   const consider = (tt, g) => {
     if (seen.has(gid(tt, g))) return;
     const c = component(tiles, meeples, tt, g); c.ids.forEach(i => seen.add(i));
-    if (!c.meeples.length && (tt.by === p || c.tiles.some(x => x.by === p))) {
+    if (!c.meeples.length && !c.complete && tt.by === p) {
       out.push({t: tt, g, c, done: c.complete});
     }
   };

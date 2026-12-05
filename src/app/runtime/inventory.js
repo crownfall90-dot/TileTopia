@@ -14,7 +14,7 @@ function renderStatusShop() {
       }).join('');
 }
 const STATUS_ERR = {short: 'Слишком короткий статус', long: 'Не больше 15 символов', bad: 'Такой текст нельзя: выберите другой', owned: 'Такой статус у вас уже есть', gold: 'Не хватает золота'};
-function afterStatusChange() { saveWallet(); renderStatusShop(); renderMenuProfile(); if (!$('#scr-items').hidden) renderItems(); presenceMark(true); syncRating(true); }
+function afterStatusChange() { saveWallet(); renderStatusShop(); renderMenuProfile(); if (!$('#scr-items').hidden) renderItems(); syncPublicProfile(); }
 const _stg = $('#stgrid'); if (_stg) _stg.addEventListener('click', e => {
   const b = e.target.closest('[data-stb]'); if (!b) return;
   const x = ST().SHOP_STATUSES.find(q => q.id === b.dataset.stb), k = 'sh:' + x.id;
@@ -67,7 +67,7 @@ function renderPlayerShowcaseHtml() {
     </div>
     <div class="psc-body">
       <div class="psc-av-wrap">
-        <span class="av${frameObj.ring ? ' fr' : ''}${AV.look(wallet).cls}" style="--c:${wallet.color};${frameObj.ring ? `--fr:${frameObj.ring}` : ''}${AV.look(wallet).style}">${initial}</span>
+        <span class="av${frameObj.ring ? ' fr' : ''}${AV.look(wallet).cls}" style="--c:${wallet.color};${frameObj.ring ? `--fr:${frameObj.ring};` : ''}${AV.look(wallet).style}">${initial}</span>
       </div>
       <div class="psc-info">
         <div class="psc-name-line">
@@ -107,7 +107,7 @@ function buyAvatarItem(kind, id) {
     if (!AV.buy(wallet, kind, id).ok) return;
     AV.wear(wallet, kind, id); if (kind === 'banner') AV.wear(wallet, 'shape', 'rect');
     beep('coin'); track('spend_virtual_currency', {item_name: 'av_' + kind + '_' + id, virtual_currency_name: 'gold', value: it.price});
-    saveWallet(); renderShop(); renderMenuProfile(); if (!$('#scr-items') || !$('#scr-items').hidden) renderItems();
+    saveWallet(); syncPublicProfile();; renderShop(); renderMenuProfile(); if (!$('#scr-items') || !$('#scr-items').hidden) renderItems();
     toastAny(`Куплено: ${it.name}`);
   });
 }
@@ -120,7 +120,7 @@ document.addEventListener('click', e => {
   }
   if (b.dataset.avbuy) { const [k, id] = b.dataset.avbuy.split('|'); return buyAvatarItem(k, id); }
   const [k, id] = b.dataset.avwear.split('|'); AV.wear(wallet, k, id); if (k === 'banner' && id) AV.wear(wallet, 'shape', 'rect');
-  saveWallet(); renderMenuProfile(); renderItems();
+  saveWallet(); syncPublicProfile(); renderMenuProfile(); renderItems();
 });
 
 function renderItems() {
@@ -190,7 +190,7 @@ $('#itemsBody').addEventListener('click', e => {
   if (t.closest('[data-ishop]')) return show('shop');
   if (t.closest('[data-applyframe]')) {
     const k = t.closest('[data-applyframe]').dataset.applyframe;
-    wallet.frame = k; previewFrameKey = null; saveWallet(); renderItems(); renderMenuProfile();
+    wallet.frame = k; previewFrameKey = null; saveWallet(); syncPublicProfile(); renderItems(); renderMenuProfile();
     const d = (typeof PG !== 'undefined' && PG.ui && PG.ui.shop && PG.ui.shop.getItemDescription) ? PG.ui.shop.getItemDescription('frame', k) : null;
     toastAny(d && d.where ? ('Рамка надета. Где увидят: ' + d.where) : 'Рамка надета'); return;
   }
@@ -274,7 +274,7 @@ $('#itemsBody').addEventListener('click', e => {
   if (f) {
     wallet.frame = f.dataset.ifr;
     previewFrameKey = null;
-    saveWallet();
+    saveWallet(); syncPublicProfile();;
     renderItems();
     renderMenuProfile();
     const frName = (FRAMES[wallet.frame] && FRAMES[wallet.frame].name) || 'Рамка';
@@ -344,7 +344,7 @@ function renderFriends() {
   $('#fcode').innerHTML = has ? [...wallet.fcode].map(c => `<span>${c}</span>`).join('') : fcodeErr ? '' : '<span>…</span>';
   $('#fErr').hidden = has || !fcodeErr; $('#fCopy').hidden = !has; $('#fTap').hidden = !has;
   if (!has && fcodeErr) $('#fErr').firstChild.textContent = fcodeErr === 'rules' ? 'Друзья пока недоступны: сервер игры ещё не обновлён. Скоро заработает.' : 'Нет связи с сервером — проверьте интернет.';
-  const room = net && !net.quick && !(net.gameId && phase !== 'end') ? net.code : null;
+  const room = net && !net.quick && !(net.gameId && phase !== 'end') ? String(net.code || '').replace(/[^A-Z0-9]/gi, '').slice(0, 8) : null;
   if (room) {
     $('#fRoom').hidden = false;
     $('#fRoom').innerHTML = `<span>Ваша комната <b>${room}</b></span><button class="chip go" data-froom>В комнату</button>`;

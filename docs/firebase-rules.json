@@ -64,7 +64,7 @@
         ".read": "auth != null && auth.uid === $uid",
         "$key": {
           ".write": "auth != null && (auth.uid === $uid || (($key === auth.uid + '_f' || $key === auth.uid + '_r') && auth.token.email != null && root.child('profiles').child(auth.uid).exists() && root.child('profiles').child($uid).exists()))",
-          ".validate": "!newData.exists() || auth.uid === $uid || (newData.hasChildren(['k', 'n', 't']) && newData.child('n').isString() && newData.child('n').val().length <= 12 && newData.child('t').val() === now)"
+          ".validate": "!newData.exists() || auth.uid === $uid || (newData.hasChildren(['k', 'n', 't']) && newData.child('n').isString() && newData.child('n').val().length <= 12 && newData.child('t').val() === now && (!newData.child('code').exists() || (newData.child('code').isString() && newData.child('code').val().matches(/^[A-Z0-9]{5}$/))))"
         }
       }
     },

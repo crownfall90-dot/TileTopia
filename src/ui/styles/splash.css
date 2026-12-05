@@ -9,7 +9,7 @@
   justify-content: center;
   padding: calc(16px + var(--it, 0px)) calc(16px + var(--ir, 0px)) calc(16px + var(--ib, 0px)) calc(16px + var(--il, 0px));
   overflow: hidden;
-  background: radial-gradient(ellipse at 50% 39%, #293d56 0%, #18263e 37%, #101729 74%);
+  background: radial-gradient(ellipse at 50% 38%, #405854 0%, #243843 36%, #101729 76%);
   color: #ffefce;
   text-align: center;
   transition: opacity .24s ease-out;
@@ -20,7 +20,7 @@
   display: block;
   flex: none;
   position: relative;
-  width: min(86vw, 348px);
+  width: min(91vw, 440px);
   aspect-ratio: 576 / 443;
 }
 .boot-scene::before {
@@ -28,7 +28,7 @@
   position: absolute;
   inset: -12% -10%;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(242, 191, 112, .18) 0%, rgba(79, 142, 247, .08) 45%, transparent 72%);
+  background: radial-gradient(circle, rgba(255, 215, 143, .25) 0%, rgba(110, 211, 190, .10) 43%, transparent 70%);
   pointer-events: none;
   z-index: 0;
 }
@@ -41,14 +41,14 @@
 .boot-motion .boot-tile { animation: boot-tile-land var(--tile-duration) cubic-bezier(.18,.76,.24,1) var(--tile-delay) both; }
 .boot-logo {
   margin-top: 2px;
-  font: 800 clamp(32px, 10.5vw, 54px)/1.18 system-ui, sans-serif;
+  font: 850 clamp(36px, 11vw, 62px)/1.18 var(--f-display, system-ui), sans-serif;
   letter-spacing: -.045em;
   text-shadow: 0 4px 18px rgba(0, 0, 0, .45);
 }
 .boot-motion ~ .boot-logo { animation: boot-logo-in .45s cubic-bezier(.2,.8,.3,1) .12s both; }
 .boot-logo span { color: #f2bf70; }
 .boot-label { margin-top: 10px; color: #c1cce0; font: 500 13px/1.4 system-ui, sans-serif; }
-.boot-bar { width: 132px; height: 3px; margin-top: 10px; border-radius: 99px; background: rgba(255,255,255,.1); overflow: hidden; }
+.boot-bar { width: 126px; height: 3px; margin-top: 12px; border-radius: 99px; background: rgba(255,231,173,.14); overflow: hidden; }
 .boot-bar i { display: block; width: 46%; height: 100%; border-radius: 99px; background: linear-gradient(90deg, transparent, #f2bf70, #ffe6a3, transparent); animation: boot-bar-slide 1.15s ease-in-out infinite; }
 
 @keyframes boot-tile-land {

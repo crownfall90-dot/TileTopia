@@ -21,25 +21,53 @@ export const PICS = {
 };
 /** Banners: wide scenes of the kingdom, only for the banner shape. */
 export const BANNERS = {
-  meadow: P('Луга', 'tiles/rC.webp', 500, '50% 40%'),
-  river: P('Река', 'tiles/wS.webp', 600, '50% 50%'),
-  lake: P('Озёрный край', 'tiles/wLake.webp', 750, '50% 50%'),
-  bridge: P('Мост', 'tiles/wBr.webp', 800, '50% 50%'),
-  mine: P('Древняя шахта', 'tiles/rMine.webp', 850, '50% 50%'),
-  town: P('Город', 'tiles/band.webp', 900, '50% 50%'),
-  abbey: P('Монастырь', 'tiles/fort.webp', 1000, '50% 50%'),
-  watercity: P('Водный замок', 'tiles/wCity.webp', 1100, '50% 50%'),
-  abbeyriver: P('Обитель у реки', 'tiles/fortR.webp', 1300, '50% 50%'),
-  rocks: P('Скалистый утёс', 'tiles/rocks.webp', 2000, '50% 50%'),
-  citadel: P('Цитадель', 'tiles/c4.webp', 3000, '50% 50%'),
+  meadow: P('Луга', 'tiles/banner_meadow.webp', 500, '50% 50%'),
+  river: P('Река', 'tiles/banner_river.webp', 600, '50% 50%'),
+  lake: P('Озёрный край', 'tiles/banner_lake.webp', 750, '50% 50%'),
+  bridge: P('Мост', 'tiles/banner_bridge.webp', 800, '50% 50%'),
+  mine: P('Древняя шахта', 'tiles/banner_mine.webp', 850, '50% 50%'),
+  town: P('Город', 'tiles/banner_town.webp', 900, '50% 50%'),
+  abbey: P('Монастырь', 'tiles/banner_abbey.webp', 1000, '50% 50%'),
+  watercity: P('Водный замок', 'tiles/banner_watercity.webp', 1100, '50% 50%'),
+  abbeyriver: P('Обитель у реки', 'tiles/banner_abbeyriver.webp', 1300, '50% 50%'),
+  rocks: P('Скалистый утёс', 'tiles/banner_rocks.webp', 2000, '50% 50%'),
+  citadel: P('Цитадель', 'tiles/banner_citadel.webp', 3000, '50% 50%'),
   dragons: P('Пик Дракона', 'tiles/banner_dragons.webp', 5000, '50% 45%'),
   harbor: P('Королевская гавань', 'tiles/banner_harbor.webp', 8000, '50% 50%'),
 };
 const POOL = {pic: [PICS, 'avatars', 'avatar'], banner: [BANNERS, 'banners', 'banner']};
 
 const list = (w, k) => (Array.isArray(w[k]) ? w[k] : (w[k] = []));
+const has = (table, key) => Object.prototype.hasOwnProperty.call(table, key);
 export const owns = (w, kind, id) => kind === 'shape' ? id === 'round' || list(w, 'avShapes').includes(id) : list(w, POOL[kind][1]).includes(id);
 export const ownsShape = (w, s) => owns(w, 'shape', s);
+
+/** Canonical appearance sent to other players. Empty ids explicitly clear a picture. */
+export function equipped(w) {
+  const sh = has(SHAPES, w.avShape) && owns(w, 'shape', w.avShape) ? w.avShape : 'round';
+  return {
+    sh,
+    av: has(PICS, w.avatar) && owns(w, 'pic', w.avatar) ? w.avatar : '',
+    bn: sh === 'rect' && has(BANNERS, w.banner) && owns(w, 'banner', w.banner) ? w.banner : '',
+  };
+}
+
+export function publicSnapshot(...records) {
+  return Object.assign({}, ...records.filter(Boolean).sort((a, b) => (+a.t || 0) - (+b.t || 0)));
+}
+
+export function fromPublic(pres, lead) {
+  const {av = '', sh = 'round', bn = ''} = publicSnapshot(lead, pres);
+  return {av, sh, bn};
+}
+
+export function publicLook({av, sh, bn}) {
+  const shape = has(SHAPES, sh) ? sh : 'round';
+  const pic = has(PICS, av) ? PICS[av] : null;
+  const banner = shape === 'rect' && has(BANNERS, bn) ? BANNERS[bn] : null;
+  return {avShape: shape, picSrc: pic?.src || '', picPos: pic?.pos,
+    bannerSrc: banner?.src || '', bannerPos: banner?.pos};
+}
 
 /** Buys a portrait, a banner or a shape ('pic' | 'banner' | 'shape'). {ok} or {ok: false, reason: 'unknown' | 'owned' | 'gold'}. */
 export function buy(w, kind, id) {
@@ -60,8 +88,7 @@ export function wear(w, kind, id) {
 }
 /** Extra classes and style of the player's own avatar: the shape, and its picture (the banner on the banner shape). */
 export function look(w) {
-  const shape = SHAPES[w.avShape] && owns(w, 'shape', w.avShape) ? w.avShape : 'round';
-  const ban = shape === 'rect' && w.banner && BANNERS[w.banner] && owns(w, 'banner', w.banner) ? BANNERS[w.banner] : null;
-  const pic = ban || (w.avatar && PICS[w.avatar] && owns(w, 'pic', w.avatar) ? PICS[w.avatar] : null);
+  const {sh: shape, av, bn} = equipped(w);
+  const pic = BANNERS[bn] || PICS[av];
   return {cls: (shape !== 'round' ? ' sh-' + shape : '') + (pic ? ' pic' : ''), style: pic ? `--pic:url(${pic.src});--pp:${pic.pos};` : ''};
 }

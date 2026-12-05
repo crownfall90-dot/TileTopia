@@ -46,6 +46,7 @@ function openReportDialog(uid, name) {
         const pres = await fbGet('presence/' + uid).catch(() => null);
         const reportPayload = {
           k: 'report_v2',
+          m: `${reasonKey}${comment ? ': ' + comment.slice(0, 300) : ''}`.slice(0, 1500),
           targetUid: uid,
           targetName: clean(name),
           reason: reasonKey,
@@ -76,6 +77,8 @@ async function openPlayer(uid, name, col, meta = {}) {
   const box = document.createElement('div'); box.className = 'over'; box.id = 'plBox'; box.style.position = 'fixed';
   const me = uid === myUid(), n = clean(name) || 'Игрок';
   const c = validCol(col) ? col : (meta && meta.c && validCol(meta.c) ? meta.c : '#5b6684');
+  const hexBoard = meta.board ? meta.board === 'hex' : HEX && gameVisible;
+  const cacheKey = (hexBoard ? 'hex:' : 'classic:') + uid;
   const room = net && !net.quick && !(net.gameId && phase !== 'end') ? net.code : null;
   const accountUid = myUid();
 
@@ -84,25 +87,20 @@ async function openPlayer(uid, name, col, meta = {}) {
   let games = 0;
   let statusText = (meta && meta.st) ? meta.st : '';
   let frame = (meta && meta.fr) ? meta.fr : '';
-  let ach = null, level = null;
+  let ach = null, level = +meta.lv || null;
 
   const renderCard = (pData = {}) => {
-    const effAv = pData.av != null ? pData.av : (me ? wallet.avatar : '');
-    const effShape = pData.avShape || (me ? (wallet.avShape || 'round') : 'round');
-    const effBannerId = pData.banner != null ? pData.banner : (me && effShape === 'rect' ? wallet.banner : '');
-    const bannerObj = (effBannerId && AV.BANNERS[effBannerId]) ? AV.BANNERS[effBannerId] : null;
-    const isBanner = effShape === 'rect' || Boolean(bannerObj);
-    const picObj = (effAv && AV.PICS[effAv]) ? AV.PICS[effAv] : null;
+    const appearance = AV.publicLook(me ? AV.equipped(wallet) : pData.appearance || AV.fromPublic(meta));
     if (PG.ui.playerCard && PG.ui.playerCard.renderPlayerCardHtml) {
       box.innerHTML = PG.ui.playerCard.renderPlayerCardHtml({
         uid,
-        name: n,
-        col: pData.col || c,
+        name: me ? profileName() : clean(pData.name) || n,
+        col: me ? wallet.color : pData.col || c,
         frame: pData.frame || frame,
-        frameRing: FRAMES[pData.frame || frame] ? FRAMES[pData.frame || frame].ring : '',
-        achievements: pData.ach != null ? pData.ach : ach, achTotal: ACH.length, level: pData.level != null ? pData.level : level,
-        statusText: pData.statusText || statusText,
-        cups: pData.cups != null ? pData.cups : cups,
+        frameRing: me ? myRing() : FRAMES[pData.frame ?? frame]?.ring || '',
+        achievements: pData.ach != null ? pData.ach : ach, achTotal: ACH.length, level: me ? PROG.lvl : pData.level ?? level,
+        statusText: me ? myStatus() : pData.statusText ?? statusText,
+        cups: me ? (hexBoard ? PROG.hcups : PROG.cups) || 0 : pData.cups ?? cups,
         wins: pData.wins != null ? pData.wins : wins,
         games: pData.games != null ? pData.games : games,
         isOnline: pData.isOnline || false,
@@ -115,12 +113,7 @@ async function openPlayer(uid, name, col, meta = {}) {
         incomingRequest: Boolean(inbox && inbox[uid + '_f']),
         hasActiveRoom: Boolean(room),
         roomCode: room || '',
-        avShape: effShape,
-        picSrc: picObj ? picObj.src : '',
-        picPos: picObj ? (picObj.pos || '50% 16%') : '50% 16%',
-        hasBanner: isBanner,
-        bannerSrc: bannerObj ? bannerObj.src : (isBanner ? 'tiles/rC.webp' : ''),
-        bannerPos: bannerObj ? (bannerObj.pos || 'center') : 'center'
+        ...appearance
       });
       wireCardEvents();
     } else {
@@ -175,7 +168,7 @@ async function openPlayer(uid, name, col, meta = {}) {
           try { await fbToken(); } catch (_) { return toastAny('Откройте профиль после подключения к интернету'); }
         }
         if ((accountUid && myUid() !== accountUid) || !box.isConnected || !setPlayerBlocked(uid, n, !blocked)) return;
-        renderCard(plCache.get(uid) || {});
+        renderCard(plCache.get(cacheKey) || {});
       };
       if (blocked) change();
       else confirmBox(`Заблокировать игрока «${n}»?<br><small>На этом устройстве вы перестанете получать его заявки, приглашения и реакции. Снять блокировку можно в разделе «Друзья».</small>`, 'Заблокировать', change);
@@ -198,33 +191,34 @@ async function openPlayer(uid, name, col, meta = {}) {
   };
 
   // A card seen before opens with what was known; a new one waits for its numbers instead of showing zeros.
-  const cached = plCache.get(uid);
+  const cached = plCache.get(cacheKey);
   renderCard(cached || {});
   if (!cached) box.classList.add('plload');
   document.body.append(box);
   box.onclick = e => { if (e.target === box) box.remove(); };
 
   try {
-    const [lead, pres] = await Promise.all([
-      fbGet('leaders/' + uid).catch(() => null),
-      fbGet('presence/' + uid).catch(() => null)
+    const [lead, other, pres] = await Promise.all([
+      fbGet((hexBoard ? 'leaders_hex/' : 'leaders/') + uid).catch(() => null),
+      fbGet((hexBoard ? 'leaders/' : 'leaders_hex/') + uid).catch(() => null),
+      fbGet('presence/' + uid).catch(() => null),
     ]);
     const details = (PG.ui.playerCard && PG.ui.playerCard.formatPresenceDetails)
       ? PG.ui.playerCard.formatPresenceDetails(pres, lead, STATE_TEXT)
       : { isOnline: false, seenText: 'Офлайн' };
 
-    cups = (lead && +lead.r) ? +lead.r : cups;
+    cups = lead?.r == null ? cups : +lead.r || 0;
+    const publicData = AV.publicSnapshot(meta, other, lead, pres);
     wins = (pres && +pres.w) || (lead && +lead.w) || (lead && +lead.owins) || 0;
     games = (pres && +pres.g) || (lead && +lead.games) || (lead && +lead.g) || wins;
-    ach = pres && pres.a != null ? +pres.a : null; level = pres && pres.lv ? +pres.lv : null;
-    statusText = PG.state.status.shownStatus((pres && pres.st) || (lead && lead.st) || statusText);
-    frame = (lead && lead.fr) || (pres && pres.fr) || frame;
-    const av = (pres && pres.av) || (lead && lead.av) || (me ? wallet.avatar : '');
-    const avShape = (pres && pres.sh) || (lead && lead.sh) || (me ? (wallet.avShape || 'round') : 'round');
-    const banner = (pres && pres.bn) || (lead && lead.bn) || (me && avShape === 'rect' ? wallet.banner : '');
-
-    const data = {cups, wins, games, statusText, frame, av, avShape, banner, ach, level, isOnline: details.isOnline, seenText: details.seenText};
-    plCache.set(uid, data);
+    ach = publicData.a == null ? null : +publicData.a;
+    level = +publicData.lv || level;
+    statusText = PG.state.status.shownStatus(publicData.st ?? statusText);
+    frame = publicData.fr ?? frame;
+    const data = {cups, wins, games, statusText, frame, appearance: AV.fromPublic(publicData),
+      name: publicData.n, col: validCol(publicData.c) ? publicData.c : c, ach, level,
+      isOnline: details.isOnline, seenText: details.seenText};
+    plCache.set(cacheKey, data);
     if (!box.isConnected) return;
     renderCard(data);
   } catch (_) {}

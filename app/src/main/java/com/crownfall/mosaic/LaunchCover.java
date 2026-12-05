@@ -23,7 +23,7 @@ final class LaunchCover extends LinearLayout {
         setGravity(Gravity.CENTER);
         setClickable(true);
         background = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0xFF293D56, 0xFF18263E, 0xFF101729});
+                new int[]{0xFF405854, 0xFF243843, 0xFF101729});
         background.setGradientType(GradientDrawable.RADIAL_GRADIENT);
         background.setGradientCenter(.5f, .39f);
         setBackground(background);
@@ -75,11 +75,11 @@ final class LaunchCover extends LinearLayout {
         int height = MeasureSpec.getSize(heightSpec);
         boolean compact = height <= dp(480);
         int artWidth = compact ? Math.min(dp(280), Math.min(width * 65 / 100, height * 46 / 100))
-                : Math.min(dp(348), width * 86 / 100);
+                : Math.min(dp(440), width * 91 / 100);
         LayoutParams params = (LayoutParams) art.getLayoutParams();
         params.width = artWidth;
         params.height = artWidth * 443 / 576;
-        float titleSize = Math.min(dp(compact ? 46 : 54), (compact ? height * .095f : width * .105f));
+        float titleSize = Math.min(dp(compact ? 46 : 62), (compact ? height * .095f : width * .11f));
         if (name.getTextSize() != titleSize) name.setTextSize(TypedValue.COMPLEX_UNIT_PX, titleSize);
         background.setGradientRadius(Math.max(1, height * .55f));
         super.onMeasure(widthSpec, heightSpec);

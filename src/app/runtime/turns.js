@@ -380,6 +380,10 @@ async function endGame(reason) {
   over.innerHTML = `<div class="ocard fin">${confetti}<div class="medal">${medal}</div><h3>${title}</h3><p>${sub}</p><ol class="standings">${rows}</ol>${rewardChips(gold)}${xpLine()}${saveCard}<button class="cta wide" id="again2">${net ? 'Реванш' : 'Ещё партию'}</button>${hasMoves ? '<button class="ghostbtn" id="timelapseBtn">🎬 Хроника партии</button>' : ''}<button class="ghostbtn" data-go="results">Подробные итоги</button></div>`;
   over.hidden = false;
   historySave(reason, true);
+  if (!tut && reason !== 'resign' && hasMoves && !wallet.statsAsked && !wallet.statsMatchFinished) {
+    wallet.statsMatchFinished = true;
+    saveWallet();
+  }
   $('#again2').onclick = () => rematchClick();
   const tlBtn = $('#timelapseBtn');
   if (tlBtn) tlBtn.onclick = () => playTimelapse(over);

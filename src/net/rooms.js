@@ -52,7 +52,7 @@ export function netAuth(d, m, net, players = []) {
   const bind = id => {
     if (typeof id !== 'string') return false;
     const b = ids.get(id);
-    if (!b || !net.gameId) {
+    if (!b) {
       ids.set(id, u);
       return true;
     }
@@ -82,8 +82,9 @@ export function netAuth(d, m, net, players = []) {
   }
   if (typeof m.p !== 'number') return false;
   if (!seat) return room.has(u) || !net.secure;
-  if (!seat.owner || (m.t === 'move' && m.auto)) return room.has(u) || !net.secure;
+  if (!seat.owner) return room.has(u) || !net.secure;
   const owner = ids.get(seat.owner);
+  if (m.t === 'move' && m.auto) return (owner ? owner === u : false) || (hostUid ? hostUid === u : false) || !net.secure;
   return owner ? owner === u : !net.secure;
 }
 

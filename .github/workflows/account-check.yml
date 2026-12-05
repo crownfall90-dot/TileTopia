@@ -20,4 +20,6 @@ jobs:
       - env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           NICKS: ${{ inputs.nicknames }}
-        run: python3 scripts/account-check.py $NICKS
+        run: |
+          set -f
+          python3 scripts/account-check.py $NICKS

@@ -10,7 +10,7 @@ test('Classic 2.0 cups go to their own board, the others stay on the main one', 
   assert.match(h, /const hexRated = !!\(gameRules && gameRules\.mode === 'hex'\);/);
   assert.match(h, /if \(rated && hexRated\) \{ PROG\.hcups = \(PROG\.hcups \|\| 0\) \+ cups; syncRating\(false, 'hex'\); \}/);
   assert.match(h, /else if \(rated\) \{ PROG\.cups \+= cups; syncRating\(\); \}/);
-  assert.match(h, /\$\{hex \? 'leaders_hex' : 'leaders'\}\/\$\{fbAuth\.uid\}\.json/);
+  assert.match(h, /const uid = fbAuth\.uid;\s*const r = await fetch\(`\$\{FB\.dbUrl\}\/\$\{hex \? 'leaders_hex' : 'leaders'\}\/\$\{uid\}\.json/);
   assert.match(h, /\$\{hexBoard \? 'leaders_hex' : 'leaders'\}\.json\?auth=/);
   assert.match(h, /id="topBoardHex">Классика 2\.0</);
 });

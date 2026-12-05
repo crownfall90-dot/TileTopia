@@ -7,6 +7,9 @@ round pond under a mossy rock outcrop; the bridge (hWBr) is a humpbacked stone b
 """
 import math
 import random
+from pathlib import Path
+
+import bpy
 from mathutils import Vector, Matrix
 
 from . import core
@@ -167,6 +170,12 @@ def spring(ctx, c):
 
 def bridge(ctx, sh):
     """A humpbacked stone bridge along the road, over the river, at the card's centre."""
+    if ctx.id == 'wBr':
+        # Square wBr's road runs along X through the origin. Export with: forma eval --strict --scene --out wBr.glb wBr.forma
+        model = Path(__file__).resolve().parents[1] / 'forma' / 'wBr.glb'
+        bpy.ops.import_scene.gltf(filepath=str(model))
+        return
+
     road = sh['roads'][0]['path']
     a, b = road[0], road[-1]
     h = math.atan2(-(b[1] - a[1]), b[0] - a[0])

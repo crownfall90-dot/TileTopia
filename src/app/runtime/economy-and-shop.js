@@ -121,6 +121,8 @@ let giftCountdownInterval = null;
 function startGiftCountdownTimer() {
   if (giftCountdownInterval) return;
   giftCountdownInterval = setInterval(() => {
+    const scr = document.getElementById('scr-shop');
+    if (scr && scr.hidden) { clearInterval(giftCountdownInterval); giftCountdownInterval = null; return; }
     const el = document.getElementById('giftCountdown');
     if (el) el.textContent = timeUntilMidnightStr();
   }, 1000);
@@ -139,8 +141,8 @@ function pickDailyChest(idx, trioData, btn, container) {
 
   // 2. Тряска выбранного сундука (предвкушение)
   btn.classList.add('shaking');
-  beep('click');
-  try { if (typeof telegramHaptic === 'function') telegramHaptic('impact', 'medium'); } catch(_) {}
+  beep('tap');
+  try { if (PG.app?.telegram?.telegramHaptic) PG.app.telegram.telegramHaptic('medium'); } catch(_) {}
 
   setTimeout(() => {
     btn.classList.remove('shaking');
@@ -161,7 +163,7 @@ function pickDailyChest(idx, trioData, btn, container) {
 
     beep('win');
     setTimeout(() => beep('coin'), 180);
-    try { if (typeof telegramHaptic === 'function') telegramHaptic('notification', 'success'); } catch(_) {}
+    try { if (PG.app?.telegram?.telegramHaptic) PG.app.telegram.telegramHaptic('success'); } catch(_) {}
 
     // Начисляем награду
     if (chosen.type === 'gold') {
@@ -267,6 +269,7 @@ function streakCheck() {
 // since one person could play every seat. A "double gold" gift doubles the next win.
 const PLACE_GOLD = [15, 10, 5, 0, -5];
 function payout(reason) {
+  if (tut) return null;
   const meIdx = players.findIndex(p => isMe(p));
   if (meIdx < 0) return null;
   if (net) {
@@ -345,10 +348,10 @@ let figStyle = null;
 function paintFigures() {
   let css = '';
   players.forEach((p, i) => {
-    const [c, g] = cv(FIG_W, FIG_H, 4); drawFigure(g, FIG_W, FIG_H, p.col, p.fig);
-    let dataUrl = ''; try { dataUrl = c.toDataURL(); } catch (_) {}
-    SPR['m' + i] = {url: dataUrl, w: FIG_W, h: FIG_H};
-    css += `.s-m${i}{background-image:url(${SPR['m' + i].url})}`;
+    const fig = FIG_ART.includes(p.fig) ? p.fig : 'classic';
+    const url = `figs/board/${fig}.webp`;
+    SPR['m' + i] = {url, w: FIG_W, h: FIG_H};
+    css += `.s-m${i}{background-image:url(${url});--figure-team:${p.col}}`;
   });
   if (!figStyle) { figStyle = document.createElement('style'); document.head.appendChild(figStyle); }
   figStyle.textContent = css;
@@ -360,11 +363,17 @@ const FIG_ART = ['classic', 'peasant', 'monk', 'knight', 'archer', 'wizard', 'ni
 const figPreview = (() => { const cache = {}; return fig => FIG_ART.includes(fig) ? `figs/${fig}.webp` : cache[fig] || (cache[fig] = (() => { try { const [c, g] = cv(40, 52, 3); drawFigure(g, 40, 52, '#ef5350', fig); return c.toDataURL(); } catch (_) { return ''; } })()); })();
 
 async function redeemPromo(code) {
+  const inFlight = redeemPromo._inFlight || (redeemPromo._inFlight = new Set());
   code = (code || '').trim().toUpperCase();
   if (!code) return toastAny('Введите промокод');
+  if (inFlight.has(code)) return;
   wallet.promos = wallet.promos || [];
   if (wallet.promos.includes(code)) return toastAny('Промокод уже был использован');
 
+  inFlight.add(code);
+  const btn = typeof document !== 'undefined' ? document.getElementById('promoApplyBtn') : null;
+  if (btn) btn.disabled = true;
+  try {
   const BUILTIN_PROMOS = {
     'TESTER2026': 500,
     'OPUS55': 300,
@@ -388,8 +397,11 @@ async function redeemPromo(code) {
               if (cr.status === 401 || cr.status === 403) {
                 return toastAny('Сервер промокодов ожидает обновления правил базы. Попробуйте позже');
               }
-              if (cr.ok && (await cr.json())) return toastAny('Промокод уже был активирован на этом аккаунте');
-            } catch (_) {}
+              if (!cr.ok) return toastAny('Не удалось проверить статус промокода. Попробуйте позже');
+              if (await cr.json()) return toastAny('Промокод уже был активирован на этом аккаунте');
+            } catch (_) {
+              return toastAny('Ошибка сети при проверке промокода. Попробуйте позже');
+            }
           }
           reward = +data.gold;
         }
@@ -422,6 +434,10 @@ async function redeemPromo(code) {
     const inp = $('#promoInput'); if (inp) inp.value = '';
   } else {
     toastAny(offline ? 'Не удалось проверить промокод — нужен интернет' : 'Неверный или неактивный промокод');
+  }
+  } finally {
+    inFlight.delete(code);
+    if (btn) btn.disabled = false;
   }
 }
 // The price of a custom status on its button (there is no exchange: two currencies, tiles and stars, src/state/coins.js).
@@ -528,7 +544,7 @@ function buyReaction(kind, id) {
 const _frg = $('#frgrid'); if (_frg) _frg.addEventListener('click', e => {
   const b = e.target.closest('[data-fr]'); if (!b) return;
   const k = b.dataset.fr, f = FRAMES[k], owned = wallet.frames || [];
-  const pick = () => { wallet.frame = k; saveWallet(); renderShop(); renderMenuProfile(); };
+  const pick = () => { wallet.frame = k; saveWallet(); syncPublicProfile(); renderShop(); renderMenuProfile(); };
   if (f.earn && !owned.includes(k)) return toastAny('Рамка за достижение. Получить: ' + f.earn);
   if (!f.price || owned.includes(k)) return pick();
   if (!COINS.canPay(wallet, f.price)) return toastAny(COINS.lackText(wallet, f.price));

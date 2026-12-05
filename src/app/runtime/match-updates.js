@@ -64,6 +64,8 @@ window.onBack = () => {
   if (ownershipDialog.open) { ownershipDialog.close(); return true; }
   if (stopTimelapse) { stopTimelapse(); return true; }
   if ($('#modeSheetBackdrop')?.classList.contains('open')) { $('#btnCloseSheet').click(); return true; }
+  const rq = $('#roadQuestsSheet'); if (rq && !rq.hidden) { toggleRoadQuestsSheet(false); return true; }
+  const hub = $('#mhubPop'); if (hub && !hub.hidden) { hub.hidden = true; return true; }
   const dlg = [...document.querySelectorAll('body > .over')].pop();
   if (dlg && dlg.id === 'updpause') return true;
   if (dlg) { if (dlg.id === 'gmenu') closeGameMenu(); else if (dlg !== updBox || !dlg.querySelector('#upd').disabled) dlg.remove(); return true; }

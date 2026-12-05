@@ -1,5 +1,9 @@
 // Daily shop actions (buying & selecting items from daily 6-item showcase)
 
+const escShopText = v => (PG.ui && PG.ui.escape && PG.ui.escape.escapeHtml)
+  ? PG.ui.escape.escapeHtml(v)
+  : String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
 function showStallCategoryModal(info) {
   const old = document.getElementById('stallHintModal'); if (old) old.remove();
   const m = document.createElement('div');
@@ -7,10 +11,10 @@ function showStallCategoryModal(info) {
   m.className = 'over stall-hint-modal';
   m.style.position = 'fixed';
   m.innerHTML = '<div class="ocard stall-hint-card">'
-    + '<div class="shm-head"><div class="shm-icon">' + (info.icon || 'ℹ️') + '</div><h3>' + clean(info.title) + '</h3></div>'
+    + '<div class="shm-head"><div class="shm-icon">' + (info.icon || 'ℹ️') + '</div><h3>' + escShopText(info.title) + '</h3></div>'
     + '<div class="shm-body">'
-    + '<div class="shm-row"><b>Что это такое:</b><p>' + clean(info.what) + '</p></div>'
-    + '<div class="shm-row"><b>Где увидят:</b><p>' + clean(info.where) + '</p></div>'
+    + '<div class="shm-row"><b>Что это такое:</b><p>' + escShopText(info.what) + '</p></div>'
+    + '<div class="shm-row"><b>Где увидят:</b><p>' + escShopText(info.where) + '</p></div>'
     + '</div>'
     + '<button class="cta wide shm-btn" id="shmClose">Понятно</button>'
     + '</div>';
@@ -51,7 +55,7 @@ function handleShopCardAction(kind, key, name, price, cardEl) {
       wallet.frames = [...(wallet.frames || []), key];
       wallet.frame = key;
       beep('coin');
-      saveWallet();
+      saveWallet(); syncPublicProfile();
       renderShop();
       renderMenuProfile();
       toastAny('Рамка «' + (f ? f.name : key) + '» — ваша!');
@@ -64,7 +68,7 @@ function handleShopCardAction(kind, key, name, price, cardEl) {
       wallet.statusKey = fullKey;
       wallet.status = stName;
       beep('coin');
-      saveWallet();
+      saveWallet(); syncPublicProfile();
       renderShop();
       renderMenuProfile();
       toastAny('Статус «' + stName + '» надет!');
@@ -182,6 +186,10 @@ function showShopItemModal(kind, key, name, price) {
     }
     const buyBtn = e.target.closest('#stallModalBuyBtn');
     if (buyBtn) {
+      if (kind === 'av' && key && key.startsWith('banner:') && !AV.owns(wallet, 'shape', 'rect')) {
+        toastAny('Недоступно: сначала откройте форму баннера', 'bad');
+        return;
+      }
       if (!COINS.canPay(wallet, price)) {
         toastAny(COINS.lackText(wallet, price));
         return;
@@ -194,31 +202,36 @@ function showShopItemModal(kind, key, name, price) {
         buyAvatarItem(k, id);
       } else if (kind === 'fig') {
         const f = FIGS[key];
-        COINS.pay(wallet, price);
-        wallet.owned.push(key);
+        if (!f || (wallet.owned || []).includes(key) || !COINS.pay(wallet, price)) return;
+        wallet.owned = [...(wallet.owned || []), key];
         beep('coin');
+        track('spend_virtual_currency', {item_name: 'fig_' + key, virtual_currency_name: 'gold', value: price});
         pickFig(key);
         toastAny('Фигурка «' + (f ? f.name : key) + '» — ваша!');
       } else if (kind === 'frame') {
         const f = FRAMES[key];
-        COINS.pay(wallet, price);
+        if (!f || (wallet.frames || []).includes(key) || !COINS.pay(wallet, price)) return;
         wallet.frames = [...(wallet.frames || []), key];
         wallet.frame = key;
         beep('coin');
-        saveWallet();
+        track('spend_virtual_currency', {item_name: 'frame_' + key, virtual_currency_name: 'gold', value: price});
+        saveWallet(); syncPublicProfile();
         renderShop();
         renderMenuProfile();
         toastAny('Рамка «' + (f ? f.name : key) + '» — ваша!');
       } else if (kind === 'status') {
-        const st = PG.state.status.SHOP_STATUSES.find(s => s.id === key);
-        const stName = st ? st.text : key;
-        const fullKey = 'sh:' + key;
-        COINS.pay(wallet, price);
+        const cleanId = String(key || '').replace(/^sh:/, '');
+        const st = PG.state.status.SHOP_STATUSES.find(s => s.id === cleanId);
+        if (!st) return;
+        const fullKey = 'sh:' + cleanId;
+        if ((wallet.statuses || []).includes(fullKey) || !COINS.pay(wallet, price)) return;
+        const stName = st.text;
         wallet.statuses = [...(wallet.statuses || []), fullKey];
         wallet.statusKey = fullKey;
         wallet.status = stName;
         beep('coin');
-        saveWallet();
+        track('spend_virtual_currency', {item_name: 'status_' + cleanId, virtual_currency_name: 'gold', value: price});
+        saveWallet(); syncPublicProfile();
         renderShop();
         renderMenuProfile();
         toastAny('Статус «' + stName + '» надет!');
@@ -303,7 +316,8 @@ function showShopItemModal(kind, key, name, price) {
     const stallCard = e.target.closest('[data-stall-card]');
     if (stallCard && !e.target.closest('[data-daily-pick]')) {
       const kind = stallCard.dataset.kind;
-      const key = stallCard.dataset.key;
+      const rawKey = stallCard.dataset.key;
+      const key = kind === 'status' ? String(rawKey || '').replace(/^sh:/, '') : rawKey;
       const name = stallCard.dataset.name;
       const price = +stallCard.dataset.price;
       showShopItemModal(kind, key, name, price);
@@ -316,14 +330,14 @@ function showShopItemModal(kind, key, name, price) {
       if (kind === 'fig') {
         pickFig(key);
       } else if (kind === 'frame') {
-        wallet.frame = key; saveWallet(); renderShop(); renderMenuProfile();
+        wallet.frame = key; saveWallet(); syncPublicProfile(); renderShop(); renderMenuProfile();
         toastAny('Рамка надета!');
       } else if (kind === 'status') {
         const fullKey = key.startsWith('sh:') ? key : 'sh:' + key;
         const st = PG.state.status.SHOP_STATUSES.find(s => s.id === key.replace('sh:', ''));
         wallet.statusKey = fullKey;
         if (st) wallet.status = st.text;
-        saveWallet(); renderShop(); renderMenuProfile();
+        saveWallet(); syncPublicProfile(); renderShop(); renderMenuProfile();
         toastAny('Статус надет!');
       }
       return;

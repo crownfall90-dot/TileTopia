@@ -12,16 +12,30 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function linkedNow() { if (typeof FBC !== 'undefined' && FBC) FBC.load(); return !!(typeof FB !== 'undefined' && FB && typeof fbAuth !== 'undefined' && fbAuth && fbAuth.email); }
 const loadBase = () => { try { return JSON.parse(localStorage.getItem('walletBase')); } catch (_) { return null; } };
 const saveBase = (w, t) => { try { localStorage.setItem('walletBase', JSON.stringify({w: syncable(w), t, uid: fbAuth && fbAuth.uid})); } catch (_) {} };
+const HIGH_WATER_NUMS = new Set(['best', 'bestStreak', 'maxCity', 'maxRoad']);
+const NON_NEG_NUMS = new Set(['gold', 'stars', 'xp', 'cups', 'hcups', 'lvl', 'up', 'hup']);
 function mergeVal(k, l, c, b) {
   if (c === undefined || same(c, b)) return l;
   if (l === undefined || same(l, b)) return c;
   if (k === 'name') return c; // the nickname belongs to the account: if both sides changed it, the saved one wins
   if (k === 'streak') return (c.last || '') > (l.last || '') ? c : l; // a day claimed on both: one claim
   if (typeof l === 'number' && typeof c === 'number') {
+    if (HIGH_WATER_NUMS.has(k)) return Math.max(l, c);
     const v = typeof b === 'number' ? c + (l - b) : Math.max(l, c);
-    return (k === 'gold' || k === 'stars') ? Math.max(0, v) : v;
+    if (k === 'lvl') return Math.max(1, v);
+    return NON_NEG_NUMS.has(k) ? Math.max(0, v) : v;
   }
-  if (Array.isArray(l) && Array.isArray(c)) return l.concat(c).every(x => typeof x !== 'object') ? [...new Set([...c, ...l])] : l;
+  if (Array.isArray(l) && Array.isArray(c)) {
+    if (l.concat(c).every(x => typeof x !== 'object')) return [...new Set([...c, ...l])];
+    if ((k === 'q' || k === 'wq') && l.every(x => x && x.id) && c.every(x => x && x.id)) {
+      const cmap = new Map(c.map(x => [x.id, x]));
+      return l.map(lx => {
+        const cx = cmap.get(lx.id);
+        return cx ? { ...lx, n: Math.max(+lx.n || 0, +cx.n || 0), got: Boolean(lx.got || cx.got) } : lx;
+      });
+    }
+    return l;
+  }
   if (l && c && typeof l === 'object' && typeof c === 'object') {
     const o = {};
     for (const key of new Set([...Object.keys(c), ...Object.keys(l)])) o[key] = mergeVal(key, l[key], c[key], b && typeof b === 'object' ? b[key] : undefined);
@@ -37,7 +51,7 @@ function applyCloudWallet(w) {
   for (const k of Object.keys(PROG)) delete PROG[k];
   Object.assign(PROG, w.prog || {}); wallet.prog = PROG;
   if (wallet.name) setup.seats[0].name = wallet.name;
-  if (wallet.color) setup.seats[0].col = wallet.color;
+  if (validCol(wallet.color)) setup.seats[0].col = wallet.color;
   try { localStorage.setItem('wallet', JSON.stringify(wallet)); } catch (_) {} saveSetup();
 }
 // Everything on screen that shows profile data.
@@ -90,7 +104,7 @@ function cloudSync(push) {
         const currentHist = jsonRead(GAME_HISTORY_KEY, []);
         if (d && d.w && same(next, syncable(JSON.parse(d.w))) && (!Array.isArray(currentHist) || !currentHist.length || (d.h && d.h === JSON.stringify(currentHist.slice(0, 30))))) { saveBase(wallet, d.t); return true; }
         if (!push && d && d.w && base && base.t === d.t && same(next, base.w)) return true; // nothing new anywhere
-        const bodyPayload = {w: JSON.stringify(wallet), s: JSON.stringify(setup.seats[0]), t: {'.sv': 'timestamp'}, by: {c: myId, v: appCode(), p: installKind()}};
+        const bodyPayload = {w: JSON.stringify(syncable(wallet)), s: JSON.stringify(setup.seats[0]), t: {'.sv': 'timestamp'}, by: {c: myId, v: appCode(), p: installKind()}};
         if (Array.isArray(currentHist) && currentHist.length) bodyPayload.h = JSON.stringify(currentHist.slice(0, 30));
         const w = await fetch(url, {method: 'PUT', headers: etag ? {'if-match': etag} : {}, body: JSON.stringify(bodyPayload)});
         if (fbAuth?.uid !== uid) return false;
@@ -157,6 +171,18 @@ async function cloudLoad(session, email, stillActive = () => true) {
   if (seat?.name) setup.seats[0].name = seat.name;
   if (validCol(seat?.col)) setup.seats[0].col = seat.col;
   applyCloudWallet(w);
+  if (d?.h) {
+    try {
+      const cloudHist = JSON.parse(d.h);
+      if (Array.isArray(cloudHist) && cloudHist.length) {
+        const localHist = jsonRead(GAME_HISTORY_KEY, []);
+        const mergedHist = (typeof PG !== 'undefined' && PG.account && PG.account.sync && PG.account.sync.mergeHistory)
+          ? PG.account.sync.mergeHistory(localHist, cloudHist)
+          : cloudHist;
+        localStorage.setItem(GAME_HISTORY_KEY, JSON.stringify(mergedHist));
+      }
+    } catch (_) {}
+  }
   saveBase(wallet, d.t);
   return true;
 }
@@ -352,7 +378,7 @@ function renameDialog() {
     };
   }
   box.querySelector('#rnNo').onclick = () => box.remove();
-  go.onclick = () => { if (!COINS.canPay(wallet, RENAME_PRICE)) return; COINS.pay(wallet, RENAME_PRICE); setProfileName(inp.value); beep('coin'); box.remove(); toastAny(`Теперь вы — ${profileName()}`); renderAccount(); syncRating(true); };
+  go.onclick = () => { if (!COINS.canPay(wallet, RENAME_PRICE)) return; COINS.pay(wallet, RENAME_PRICE); setProfileName(inp.value); beep('coin'); box.remove(); toastAny(`Теперь вы — ${profileName()}`); renderAccount(); };
   setTimeout(() => inp.focus(), 200);
 }
 function renderAccount() {

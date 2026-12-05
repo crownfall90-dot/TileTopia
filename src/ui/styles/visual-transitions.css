@@ -296,6 +296,17 @@
   white-space: nowrap;
 }
 
+@media (max-width: 420px) {
+  .tray .prow { gap: 6px; }
+  .tray .turnfig { width: 48px; min-width: 0; padding: 0; }
+  .tray .turnfig small { max-width: 100%; overflow: hidden; }
+  .tray #rot { flex: none; width: 44px; height: 44px; }
+  .tray .cta#ok { padding-inline: 10px; }
+  .tray .ct { width: 56px; height: 56px; }
+  html.hexg .tray .ct { width: 64px; height: 56px; }
+  .tray #cname, .tray #cname small { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+}
+
 /* 5. Authentic Table Tiles (Stack & Shuffle) */
 .cback.hex {
   clip-path: polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);

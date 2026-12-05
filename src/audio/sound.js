@@ -67,18 +67,21 @@ export function createSound({sfxOn, musicLevel}) {
   const CHORDS = [[50, 57, 62, 65], [48, 55, 60, 64], [46, 53, 58, 62], [48, 55, 60, 67]];
   const SCALE = [62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79];
   let music = {on: false, timer: 0, next: 0, step: 0, note: 4};
+  let musicStopTimer = 0;
   function musicUpdate() {
     if (!actx || !musicOut) return;
     const v = musicLevel();
+    clearTimeout(musicStopTimer);
     musicOut.gain.cancelScheduledValues(actx.currentTime);
     musicOut.gain.setTargetAtTime(v, actx.currentTime, .6);
-    if (v && !music.on) musicStart(); else if (!v && music.on) setTimeout(() => { if (!musicLevel()) musicStop(); }, 2500);
+    if (v && !music.on) musicStart(); else if (!v && music.on) musicStopTimer = setTimeout(() => { if (!musicLevel()) musicStop(); }, 2500);
   }
   function musicStart() {
     if (music.on) return;
     music.on = true; music.next = actx.currentTime + .1;
     const beat = 60 / 76 / 2; // eighth notes at 76 bpm
     music.timer = setInterval(() => {
+      if (music.next < actx.currentTime) music.next = actx.currentTime + .05;
       while (music.next < actx.currentTime + .6) {
         const t = music.next, bar = Math.floor(music.step / 8) % CHORDS.length, pos = music.step % 8, ch = CHORDS[bar];
         if (pos === 0) {
@@ -96,10 +99,14 @@ export function createSound({sfxOn, musicLevel}) {
   }
   function musicStop() { clearInterval(music.timer); music.on = false; }
   // Browsers start audio only after a touch; the first one also starts the music.
-  document.addEventListener('pointerdown', () => { try { audio(); musicUpdate(); } catch (_) {} }, {once: true, capture: true});
+  const unlock = () => {
+    try { audio(); musicUpdate(); } catch (_) {}
+    if (actx && actx.state === 'running') document.removeEventListener('pointerup', unlock, true);
+  };
+  document.addEventListener('pointerup', unlock, {capture: true});
   document.addEventListener('visibilitychange', () => {
     if (!actx) return;
-    if (document.hidden) { musicUpdate(); actx.suspend(); } else { actx.resume(); musicUpdate(); }
+    if (document.hidden) { musicUpdate(); actx.suspend().catch(() => {}); } else { actx.resume().catch(() => {}); musicUpdate(); }
   });
 
   return {audio, beep, musicUpdate};

@@ -15,6 +15,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin) return; // Firebase and GitHub go straight to the network
+  if (url.pathname.endsWith('/latest.json') || url.searchParams.has('t')) return; // never cache update manifests or cache-busted probes
   if (req.mode === 'navigate') {
     const basePath = new URL('./', self.registration.scope).pathname;
     const isAppRoot = url.pathname === basePath || url.pathname === basePath + 'index.html';

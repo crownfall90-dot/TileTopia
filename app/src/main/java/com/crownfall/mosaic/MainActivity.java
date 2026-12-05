@@ -77,12 +77,7 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             report(e);
         }
-        if (Build.VERSION.SDK_INT >= 33
-                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
-                && !UpdateNotifier.prefs(this).getBoolean("askedNotify", false)) {
-            UpdateNotifier.prefs(this).edit().putBoolean("askedNotify", true).apply();
-            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 1);
-        }
+        // POST_NOTIFICATIONS is requested contextually via Bridge.askNotifications(), never on cold launch.
 
         // Full screen: the game draws under the status bar and camera cutout, system bars are hidden
         // (a swipe from the edge shows them for a moment). The page gets the cutout sizes as CSS
@@ -117,6 +112,19 @@ public class MainActivity extends Activity {
         setIntent(intent);
         grabLink(intent);
         if (pageReady) deliverLink();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 1 && grantResults != null && grantResults.length > 0) {
+            boolean granted = grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            try {
+                PushService.subscribe(this, granted && UpdateNotifier.prefs(this).getBoolean("notify", true));
+            } catch (Exception e) {
+                report(e);
+            }
+        }
     }
 
     private void grabLink(Intent intent) {
@@ -244,7 +252,8 @@ public class MainActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
-        s.setAllowFileAccess(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
         s.setTextZoom(100); // large system fonts must not break the game layout
         web.addJavascriptInterface(new Bridge(web), "AndroidApp");
         web.setWebChromeClient(new WebChromeClient());
@@ -276,9 +285,9 @@ public class MainActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri u = request.getUrl();
                 String scheme = u.getScheme() != null ? u.getScheme().toLowerCase(java.util.Locale.ROOT) : "";
-                if ("file".equals(scheme)) return false;
+                if ("file".equals(scheme)) return !ContentUpdater.BUNDLED.equals(u.toString());
                 if (!("https".equals(scheme) || "http".equals(scheme) || "mailto".equals(scheme)
-                        || "tg".equals(scheme) || "market".equals(scheme) || "intent".equals(scheme))) {
+                        || "tg".equals(scheme) || "market".equals(scheme))) {
                     return true;
                 }
                 try {
@@ -679,8 +688,11 @@ public class MainActivity extends Activity {
         public void askNotifications() {
             runOnUiThread(() -> {
                 try {
-                    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
-                            && shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS)) {
+                    boolean neverAsked = !UpdateNotifier.prefs(MainActivity.this).getBoolean("askedNotify", false);
+                    if (Build.VERSION.SDK_INT >= 33
+                            && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                            && (neverAsked || shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS))) {
+                        UpdateNotifier.prefs(MainActivity.this).edit().putBoolean("askedNotify", true).apply();
                         requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 1);
                         return;
                     }

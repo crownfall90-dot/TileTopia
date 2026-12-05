@@ -3,43 +3,8 @@
 import math
 
 from . import core, water
-from .core import U, V6, blob, box, inside_poly, prism, ribbon, sample, slab, to3
-
-
-def shore_point(side, offset, depth):
-    x, y = V6[side]
-    return (x * (.5 - depth) - y * offset, y * (.5 - depth) + x * offset)
-
-
-def bank_radius(side, gap, radius):
-    return radius - .055 * (gap - 1) + (.019, -.008, .012, -.015)[side]
-
-
-def lake_outline(sides, width, radius):
-    points = []
-    for i, side in enumerate(sides):
-        following = sides[(i + 1) % len(sides)]
-        gap = (following - side) % 4
-        angle = (side - 1 + gap / 2) * math.pi / 2
-        x, y = math.cos(angle), math.sin(angle)
-        bank = bank_radius(side, gap, radius)
-        a = shore_point(side, width / 2, -.009)
-        b = shore_point(following, -width / 2, -.009)
-        centre = (x * bank, y * bank)
-        in_from = (centre[0] + y * .062, centre[1] - x * .062)
-        out_to = (centre[0] - y * .062, centre[1] + x * .062)
-        points.append(shore_point(side, -width / 2, -.009))
-        points += sample([a, shore_point(side, width / 2, .105), in_from, centre], 14)
-        points += sample([centre, out_to, shore_point(following, -width / 2, .105), b], 14)[1:-1]
-    return points
-
-
-def bay_outline(padding):
-    far = .509
-    reach = .36 + padding
-    inner = -.11 - padding
-    return sample([(far, reach), (.11, reach + .018), (inner, .24), (inner, 0)], 20) + sample(
-        [(inner, 0), (inner, -.24), (.11, -reach - .018), (far, -reach)], 20)[1:]
+from .core import U, blob, box, inside_poly, prism, ribbon, slab, to3
+from .geometry import bank_radius, bay_outline, lake_outline
 
 
 def reserve(ctx):

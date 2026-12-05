@@ -100,19 +100,25 @@ public class UpdateNotifier extends JobService {
         if (title == null || title.isEmpty()) title = "Tiletopia";
         if (body == null) body = "";
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(new NotificationChannel("news", "Новости игры", NotificationManager.IMPORTANCE_DEFAULT));
-        }
-        PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE);
-        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, "news") : new Notification.Builder(c);
-        nm.notify((int) (System.currentTimeMillis() / 1000), b.setSmallIcon(R.drawable.ic_stat_update)
-                .setContentTitle(title)
-                .setContentText(body)
-                .setStyle(new Notification.BigTextStyle().bigText(body))
-                .setContentIntent(open)
-                .setAutoCancel(true)
-                .build());
+        if (nm == null) return;
+        if (Build.VERSION.SDK_INT >= 24 && !nm.areNotificationsEnabled()) return;
+        if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) return;
+        try {
+            if (Build.VERSION.SDK_INT >= 26) {
+                nm.createNotificationChannel(new NotificationChannel("news", "Новости игры", NotificationManager.IMPORTANCE_DEFAULT));
+            }
+            PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE);
+            Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, "news") : new Notification.Builder(c);
+            nm.notify((int) (System.currentTimeMillis() / 1000), b.setSmallIcon(R.drawable.ic_stat_update)
+                    .setContentTitle(title)
+                    .setContentText(body)
+                    .setStyle(new Notification.BigTextStyle().bigText(body))
+                    .setContentIntent(open)
+                    .setAutoCancel(true)
+                    .build());
+        } catch (SecurityException ignored) {}
     }
 
     interface Found {

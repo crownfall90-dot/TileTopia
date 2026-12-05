@@ -9,7 +9,6 @@ function openBannerFitting(initialId, initialKind = 'banner') {
     else if (curKind === 'shape') curId = wallet.avShape || 'round';
     else if (curKind === 'frame') curId = (wallet.frame && wallet.frame !== 'none' && FRAMES[wallet.frame]) ? wallet.frame : 'gold';
   }
-  let curView = 'profile'; // 'profile' | 'rival'
   const old = $('#bannerFittingModal');
   if (old) old.remove();
 
@@ -22,25 +21,17 @@ function openBannerFitting(initialId, initialKind = 'banner') {
 
   const render = () => {
     // Resolve active banner for preview
-    const previewBannerId = (curKind === 'banner' && curId) ? curId : (wallet.banner || 'meadow');
-    const curB = AV.BANNERS[previewBannerId] || AV.BANNERS.meadow;
+    const previewBannerId = curKind === 'banner' ? curId : AV.equipped(wallet).bn;
 
     // Resolve active avatar, shape, and frame for preview
     const previewPicId = (curKind === 'pic') ? curId : wallet.avatar;
     const previewShape = (curKind === 'shape') ? curId : (curKind === 'banner' ? 'rect' : (wallet.avShape || 'round'));
     const previewFrame = (curKind === 'frame') ? curId : wallet.frame;
 
-    const ring = previewFrame && FRAMES[previewFrame] ? FRAMES[previewFrame].ring : myRing();
-    const frameStyle = ring ? `--fr:${ring};` : '';
+    const ring = FRAMES[previewFrame]?.ring || '';
     const col = wallet.color || '#3a7bd5';
     const name = profileName();
-    const initial = (name[0] || '?').toUpperCase();
-    const need = xpNeed(PROG.lvl);
-    const pct = Math.max(0, Math.min(100, 100 * PROG.xp / need));
-    const st = PROG.st = normalizeStats(PROG.st);
-    const rate = st.games ? Math.round(100 * st.wins / st.games) : 0;
-    const achGot = ACH.filter(a => PROG.ach[a.id] === 'got').length;
-
+    const initial = (clean(name) || '?')[0].toUpperCase();
     // Check ownership and equipped status for the currently selected item
     let isOwned = false, isEquipped = false, itemPrice = 0, itemName = '', itemEarn = '';
     if (curKind === 'banner') {
@@ -72,83 +63,12 @@ function openBannerFitting(initialId, initialKind = 'banner') {
 
     const canAfford = COINS.canPay(wallet, itemPrice);
 
-    // Build stage previews
-    let stageHtml = '';
-    const picObj = previewPicId ? AV.PICS[previewPicId] : null;
-    const picStyle = picObj ? `--pic:url(${picObj.src});--pp:${picObj.pos || '50% 16%'};` : '';
-    const shapeCls = previewShape === 'rect' ? ' banner-crest' : (previewShape === 'square' ? ' sh-square' : ' sh-round');
-    const avPreviewCls = `av big${shapeCls}${ring ? ' fr' : ''}${picObj ? ' pic' : ''}`;
-    const rivalAvCls = `pl-v2-av${previewShape === 'rect' ? ' crest' : (previewShape === 'square' ? ' sh-square' : ' sh-round')}${ring ? ' fr' : ''}${picObj ? ' pic' : ''}`;
-    const avPreviewStyle = `--c:${col};${frameStyle}${picStyle}`;
-    const stText = myStatus();
-    const statusPillHtml = stText
-      ? `<span class="pl-v2-status-pill"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#ffd875" stroke-width="2.5" stroke-linecap="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> <em class="fst">${stText}</em></span>`
-      : '';
-
-    if (curView === 'profile') {
-      stageHtml = `
-        <div class="bf-profile-card">
-          <!-- Minimalist Banner Hero: ONLY Avatar, Nickname & Status -->
-          <div class="pctop with-banner" style="--banner-bg:url(${curB.src});--banner-pos:${curB.pos || 'center'}">
-            <div class="prof-banner-shade"></div>
-            <div class="prof-hero-row">
-              <span class="${avPreviewCls}" style="${avPreviewStyle}">${initial}</span>
-              <div class="pwho">
-                <div class="pnick-row">
-                  <b class="pnick">${name}</b>
-                  ${statusPillHtml}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Below Banner: Clean Stats Podium -->
-          <div class="pclvl">
-            <div class="lvl-badge"><b>${PROG.lvl}</b><small>УР.</small></div>
-            <div class="pi">
-              <div class="xp-meta"><b class="pl1">Уровень ${PROG.lvl}</b><span class="xp-count">${PROG.xp} / ${need} XP</span></div>
-              <div class="xpbar"><i style="width:${pct.toFixed(1)}%"></i></div>
-            </div>
-          </div>
-          <div class="pchips">
-            <div class="pchip-item cups-item"><b>${PROG.cups || 0}</b> <small>Кубков</small></div>
-            <div class="pchip-item ach-item"><b>${achGot}</b> <small>Наград</small></div>
-          </div>
-        </div>
-      `;
-    } else {
-      stageHtml = `
-        <div class="bf-rival-card pl-dialog-v2">
-          <!-- Minimalist Regal Banner Hero for Rivals -->
-          <div class="pl-hero-banner with-art" style="--banner-bg:url(${curB.src});--banner-pos:${curB.pos || 'center'}">
-            <div class="pl-hero-shade"></div>
-            <div class="pl-hero-row">
-              <div class="pl-v2-av-box" style="--pl-c:${col}">
-                <span class="${rivalAvCls}" style="${avPreviewStyle}">${initial}</span>
-                <span class="pl-v2-lvl">${PROG.lvl || 1}</span>
-              </div>
-              <div class="pl-v2-identity">
-                <div class="pl-v2-name-row">
-                  <h3 class="pl-v2-name">${name}</h3>
-                  ${statusPillHtml}
-                </div>
-                <div class="pl-v2-presence-row">
-                  <span class="pl-v2-badge on"><i class="pl-v2-dot"></i> <span>В сети</span></span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 4-Stat Podium for Rivals -->
-          <div class="pl-v2-stats">
-            <div class="pl-v2-stat"><b class="pl-v2-stat-val">${PROG.cups || 0}</b><small class="pl-v2-stat-lbl">Кубки</small></div>
-            <div class="pl-v2-stat"><b class="pl-v2-stat-val">${st.wins}</b><small class="pl-v2-stat-lbl">Победы</small></div>
-            <div class="pl-v2-stat"><b class="pl-v2-stat-val">${rate}%</b><small class="pl-v2-stat-lbl">Винрейт</small></div>
-            <div class="pl-v2-stat"><b class="pl-v2-stat-val">${achGot}</b><small class="pl-v2-stat-lbl">Награды</small></div>
-          </div>
-        </div>
-      `;
-    }
+    const scrollTop = modal.querySelector('.bf-modal-card')?.scrollTop || 0;
+    const galleryScroll = modal.querySelector('.bf-banner-grid')?.scrollTop || 0;
+    const stageHtml = PG.ui.playerCard.renderProfileHeroHtml({
+      ...AV.publicLook({av: previewPicId, sh: previewShape, bn: previewBannerId}),
+      name, col, frameRing: ring, statusText: myStatus(), level: PROG.lvl
+    });
 
     // Build carousel for the active category
     let carouselHtml = '';
@@ -158,8 +78,8 @@ function openBannerFitting(initialId, initialKind = 'banner') {
         const equipped = (wallet.banner === bId && wallet.avShape === 'rect');
         const sel = (bId === curId);
         return `
-          <button class="bf-card${sel ? ' sel' : ''}${equipped ? ' on' : ''}" data-bid="${bId}" type="button">
-            <div class="bf-thumb" style="background-image:url(${b.src});background-position:${b.pos || 'center'}">
+          <button class="bf-card${sel ? ' sel' : ''}${equipped ? ' on' : ''}" data-bid="${bId}" type="button" aria-pressed="${sel}">
+            <div class="bf-thumb"><img src="${b.src}" alt="" loading="lazy" decoding="async">
               ${equipped ? '<span class="bf-tag eq">Надет</span>' : (owned ? '<span class="bf-tag ow">Куплен</span>' : `<span class="bf-tag pr">${COINS.priceTag(b.price)}</span>`)}
             </div>
             <span class="bf-name">${b.name}</span>
@@ -232,23 +152,12 @@ function openBannerFitting(initialId, initialKind = 'banner') {
           <div class="bf-title-row">
             <div class="bf-title-wrap">
               <h3 class="bf-title">Примерка: ${itemName || 'Предмет'}</h3>
-              <p class="bf-sub">Посмотрите, как фон и образ преображают профиль и как его видят другие</p>
             </div>
             <button class="iconbtn bf-close" id="bfCloseBtn" aria-label="Закрыть">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M18 6L6 18M6 6l12 12"/></svg>
             </button>
           </div>
 
-          <div class="bf-tabs">
-            <button class="bf-tab${curView === 'profile' ? ' active' : ''}" data-view="profile">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-              <span>В моем профиле</span>
-            </button>
-            <button class="bf-tab${curView === 'rival' ? ' active' : ''}" data-view="rival">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-              <span>В карточке соперника</span>
-            </button>
-          </div>
         </div>
 
         <div class="bf-stage">${stageHtml}</div>
@@ -260,7 +169,7 @@ function openBannerFitting(initialId, initialKind = 'banner') {
             <button class="chip${curKind === 'shape' ? ' pri' : ''}" data-cat="shape">Формы</button>
             <button class="chip${curKind === 'frame' ? ' pri' : ''}" data-cat="frame">Рамки</button>
           </div>
-          <div class="bf-carousel" id="bfCarousel">${carouselHtml}</div>
+          <div class="bf-carousel${curKind === 'banner' ? ' bf-banner-grid' : ''}" id="bfCarousel">${carouselHtml}</div>
         </div>
 
         <div class="bf-foot">
@@ -272,12 +181,9 @@ function openBannerFitting(initialId, initialKind = 'banner') {
     const closeBtn = modal.querySelector('#bfCloseBtn');
     if (closeBtn) closeBtn.onclick = () => modal.remove();
 
-    modal.querySelectorAll('.bf-tab').forEach(t => {
-      t.onclick = () => {
-        curView = t.dataset.view;
-        render();
-      };
-    });
+    modal.querySelector('.bf-modal-card').scrollTop = scrollTop;
+    const gallery = modal.querySelector('.bf-banner-grid');
+    if (gallery) gallery.scrollTop = galleryScroll;
 
     modal.querySelectorAll('[data-cat]').forEach(b => {
       b.onclick = () => {
@@ -297,6 +203,7 @@ function openBannerFitting(initialId, initialKind = 'banner') {
         else if (c.dataset.sid) curId = c.dataset.sid;
         else if (c.dataset.fid) curId = c.dataset.fid;
         render();
+        modal.querySelector('.bf-card.sel')?.focus({preventScroll: true});
       };
     });
 
@@ -315,6 +222,7 @@ function openBannerFitting(initialId, initialKind = 'banner') {
         }
         beep('coin');
         saveWallet();
+        syncPublicProfile();
         renderProfile();
         renderMenuProfile();
         if (typeof renderShop === 'function') renderShop();
@@ -332,6 +240,7 @@ function openBannerFitting(initialId, initialKind = 'banner') {
         else if (curKind === 'shape') wallet.avShape = 'round';
         else if (curKind === 'frame') wallet.frame = 'none';
         saveWallet();
+        syncPublicProfile();
         renderProfile();
         renderMenuProfile();
         if (typeof renderShop === 'function') renderShop();
@@ -366,6 +275,7 @@ function openBannerFitting(initialId, initialKind = 'banner') {
         }
         beep('coin');
         saveWallet();
+        syncPublicProfile();
         renderProfile();
         renderMenuProfile();
         if (typeof renderShop === 'function') renderShop();
@@ -384,6 +294,9 @@ function openBannerFitting(initialId, initialKind = 'banner') {
         wallet.avShape = 'rect';
         beep('coin');
         saveWallet();
+        syncPublicProfile();
+        renderProfile();
+        renderMenuProfile();
         toastAny('Форма баннера открыта!');
         render();
       };
@@ -458,7 +371,7 @@ function onProgressClick(e) {
   const q = e.target.closest('[data-claimq]'), a = e.target.closest('[data-claima]'), wq = e.target.closest('[data-claimwq]'), wch = e.target.closest('[data-claimwchest]');
   if (e.target.closest('[data-claimrq]')) {
     const rq = challengeNow(), RQ = challengeDef(); if (!RQ || rq.got || rq.n < RQ.n) return;
-    rq.got = true; COINS.give(wallet, RQ.s, 'star'); beep('coin'); saveWallet(); renderProgress(); renderMenuProfile();
+    rq.got = true; COINS.give(wallet, RQ.s, 'star'); beep('coin'); saveWallet(); progressDot(); renderProgress(); renderMenuProfile();
     toastAny(`Испытание пройдено! +${RQ.s} ${RQ.s === 1 ? 'звезда' : 'звезды'}`, 'ok', 'Награда'); return;
   }
   const rr = e.target.closest('[data-reroll]');
@@ -483,13 +396,18 @@ if ($('#achievementsContent')) $('#achievementsContent').addEventListener('click
    The database rules let a player raise their own score by at most 30 a minute, so a big
    backlog goes up in steps. */
 // board 'hex' is the Classic 2.0 rating: its own cups (PROG.hcups), its own upload mark (PROG.hup), its own node.
-async function syncRating(force, board) {
+const profileRatingRetry = {};
+async function syncRating(force, board, retry = false) {
   const hex = board === 'hex', have = hex ? PROG.hcups || 0 : PROG.cups, sent = hex ? PROG.hup || 0 : PROG.up;
-  if (!FB || (sent >= have && !force)) return;
+  if (!FB || (sent === have && !force)) return;
+  const bucket = hex ? 'hex' : 'classic';
   try {
-    const tok = await fbToken(), target = Math.min(have, sent + 10);
-    const r = await fetch(`${FB.dbUrl}/${hex ? 'leaders_hex' : 'leaders'}/${fbAuth.uid}.json?auth=${tok}`, {method: 'PUT', body: JSON.stringify({n: profileName(), st: myStatus(), fr: FRAMES[wallet.frame] ? wallet.frame : '', av: (wallet.avatar && AV.PICS[wallet.avatar]) ? wallet.avatar : '', sh: wallet.avShape || 'round', bn: (wallet.avShape === 'rect' && wallet.banner && AV.BANNERS[wallet.banner]) ? wallet.banner : '', c: validCol(wallet.color) ? wallet.color : '', r: target, w: PROG.st.owins, t: {'.sv': 'timestamp'}})});
+    const tok = await fbToken(), target = have < sent ? have : Math.min(have, sent + 10);
+    const uid = fbAuth.uid;
+    const r = await fetch(`${FB.dbUrl}/${hex ? 'leaders_hex' : 'leaders'}/${uid}.json?auth=${tok}`, {method: 'PUT', body: JSON.stringify({n: profileName(), st: myStatus(), fr: FRAMES[wallet.frame] ? wallet.frame : '', ...AV.equipped(wallet), c: validCol(wallet.color) ? wallet.color : '', lv: PROG.lvl || 1, r: target, w: PROG.st.owins, t: {'.sv': 'timestamp'}})});
+    if (fbAuth?.uid !== uid) return;
     if (r.ok) {
+      clearTimeout(profileRatingRetry[bucket]);
       if (hex) PROG.hup = target; else PROG.up = target;
       saveWallet(); progressDot();
       if (target < have) setTimeout(() => syncRating(false, board), 61000);
@@ -504,15 +422,28 @@ async function syncRating(force, board) {
           saveWallet(); progressDot();
         }
       } catch (_) {}
+    } else if (!retry && (r.status === 401 || r.status === 403)) {
+      clearTimeout(profileRatingRetry[bucket]);
+      profileRatingRetry[bucket] = setTimeout(() => {
+        if (fbAuth?.uid === uid) syncRating(force, board, true);
+      }, 61000);
     }
   } catch (_) {}
 }
+function syncPublicProfile() {
+  presenceMark(true);
+  if (PROG.cups > 0 || PROG.up > 0) syncRating(true);
+  if (PROG.hcups > 0 || PROG.hup > 0) syncRating(true, 'hex');
+}
 let topScope = 'all', topBoard = 'classic';
+let topRender = 0;
 
 async function renderTop(customEl) {
   const el = customEl || $('#ratingContent') || $('#ptab');
   if (!el) return;
-  const me = (fbAuth && fbAuth.uid) ? fbAuth.uid : 'me_player';
+  const render = ++topRender;
+  const friendsOnly = topScope === 'friends';
+  let me = myUid() || 'me_player';
   const myName = profileName();
   const mySt = myStatus() || '';
   const hexBoard = topBoard === 'hex';
@@ -520,22 +451,37 @@ async function renderTop(customEl) {
   const curWeek = (PG.state.progress && PG.state.progress.weekId) ? PG.state.progress.weekId() : 'Сезон 1';
 
   let rows = [];
+  let boardLoaded = false;
   try {
     if (FB) {
       const tok = await fbToken();
-      const r = await fetch(`${FB.dbUrl}/${hexBoard ? 'leaders_hex' : 'leaders'}.json?auth=${tok}&orderBy=%22r%22&limitToLast=50`);
-      if (r.ok) {
-        rows = Object.entries((await r.json()) || {}).map(([uid, v]) => ({uid, ...v})).filter(x => x.r > 0).sort((a, b) => b.r - a.r);
+      me = myUid() || 'me_player';
+      if (friendsOnly) {
+        if (registered()) await loadFriends();
+        if (render !== topRender || myUid() !== me) return;
+        const board = hexBoard ? 'leaders_hex' : 'leaders';
+        const uids = registered() ? [me, ...friends.filter(f => f.mutual && !isPlayerBlocked(f.uid)).map(f => f.uid)] : [];
+        const results = await Promise.all(uids.map(uid => fbGet(`${board}/${uid}`).then(row => ({...row, uid})).catch(() => null)));
+        rows = results.filter(Boolean);
+        boardLoaded = rows.length > 0;
+      } else {
+        const r = await fetch(`${FB.dbUrl}/${hexBoard ? 'leaders_hex' : 'leaders'}.json?auth=${tok}&orderBy=%22r%22&limitToLast=50`);
+        if (r.ok) {
+          rows = Object.entries((await r.json()) || {}).map(([uid, v]) => ({...v, uid}));
+          boardLoaded = true;
+        }
       }
     }
   } catch (_) {}
+  if (render !== topRender || (myUid() || 'me_player') !== me) return;
+  rows = rows.filter(x => x.r > 0).sort((a, b) => b.r - a.r);
 
   // The board shows real players only. Where it cannot be loaded (no network, the database says no) it is just the
   // player themself, with the real cups — never invented rivals or a made-up first place.
-  const boardLoaded = rows.length > 0;
   // Ensure user is in rows
   if (!rows.some(x => x.uid === me)) {
-    rows.push({ uid: me, n: myName, st: mySt, r: myCups, fr: wallet.frame || 'none', c: wallet.color || '#3a7bd5' });
+    rows.push({uid: me, n: myName, st: mySt, r: myCups, fr: wallet.frame || 'none',
+      c: wallet.color || '#3a7bd5', lv: PROG.lvl, ...AV.equipped(wallet)});
     rows.sort((a, b) => b.r - a.r);
   }
 
@@ -543,6 +489,7 @@ async function renderTop(customEl) {
 
   const escHtml = (PG.ui && PG.ui.escape && PG.ui.escape.escapeHtml) || (s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
   const safeHex = (PG.ui && PG.ui.escape && PG.ui.escape.safeColor) || (c => /^#[0-9a-f]{3,8}$/i.test(String(c ?? '').trim()) ? String(c).trim() : '#5b6684');
+  const appearanceAttrs = row => `data-board="${hexBoard ? 'hex' : 'classic'}" data-av="${escHtml(row.av ?? '')}" data-sh="${escHtml(row.sh ?? 'round')}" data-bn="${escHtml(row.bn ?? '')}" data-lv="${+row.lv || 0}" data-t="${+row.t || 0}"`;
   const av = (x, i) => {
     const ring = (x.fr && FRAMES[x.fr]) ? FRAMES[x.fr].ring : (i === 0 ? FRAMES.gold.ring : (i === 1 ? FRAMES.royal.ring : (i === 2 ? FRAMES.emerald.ring : '')));
     const col = validCol(x.c) ? x.c : PALETTE[i % PALETTE.length].col;
@@ -566,7 +513,7 @@ async function renderTop(customEl) {
     const safeR = +p.r || 0;
     const safeName = escHtml(clean(p.n));
     return `
-      <div class="pod p${place}${isMe ? ' me' : ''}" data-pl="${escHtml(p.uid)}" data-n="${safeName}" data-st="${escHtml(p.st || '')}" data-cups="${safeR}" data-fr="${escHtml(safeFr)}" data-c="${escHtml(safeC)}">
+      <div class="pod p${place}${isMe ? ' me' : ''}" data-pl="${escHtml(p.uid)}" ${appearanceAttrs(p)} data-n="${safeName}" data-st="${escHtml(p.st || '')}" data-cups="${safeR}" data-fr="${escHtml(safeFr)}" data-c="${escHtml(safeC)}">
         <span class="pod-crown">${crown}</span>
         ${av(p, i)}
         <b class="pod-name">${safeName}${isMe ? ' (вы)' : ''}</b>
@@ -586,7 +533,7 @@ async function renderTop(customEl) {
     const safeR = +x.r || 0;
     const safeName = escHtml(clean(x.n));
     return `
-      <div class="lead tile-lead-card${isMe ? ' me' : ''}" data-pl="${escHtml(x.uid)}" data-n="${safeName}" data-st="${escHtml(x.st || '')}" data-cups="${safeR}" data-fr="${escHtml(safeFr)}" data-c="${escHtml(safeC)}">
+      <div class="lead tile-lead-card${isMe ? ' me' : ''}" data-pl="${escHtml(x.uid)}" ${appearanceAttrs(x)} data-n="${safeName}" data-st="${escHtml(x.st || '')}" data-cups="${safeR}" data-fr="${escHtml(safeFr)}" data-c="${escHtml(safeC)}">
         <i class="rank-num">${rank}</i>
         ${av(x, k + 3)}
         <div class="lead-player-info">
@@ -609,7 +556,7 @@ async function renderTop(customEl) {
         const safeFr = (mr.fr && FRAMES[mr.fr]) ? mr.fr : '';
         const safeC = validCol(mr.c) ? mr.c : '';
         const safeR = +mr.r || 0;
-        return `<div class="lead tile-lead-card me myrank" data-pl="${escHtml(mr.uid)}" data-n="${escHtml(clean(mr.n))}" data-st="${escHtml(mr.st || '')}" data-cups="${safeR}" data-fr="${escHtml(safeFr)}" data-c="${escHtml(safeC)}"><i class="rank-num">${mine + 1}</i>${av(mr, mine)}<div class="lead-player-info"><div class="lead-name-row"><b>Вы</b></div>${stBadge(mr.st)}</div><div class="lead-cups-badge"><span class="cup-ic">🏆</span><b>${safeR}</b></div></div>`;
+        return `<div class="lead tile-lead-card me myrank" data-pl="${escHtml(mr.uid)}" ${appearanceAttrs(mr)} data-n="${escHtml(clean(mr.n))}" data-st="${escHtml(mr.st || '')}" data-cups="${safeR}" data-fr="${escHtml(safeFr)}" data-c="${escHtml(safeC)}"><i class="rank-num">${mine + 1}</i>${av(mr, mine)}<div class="lead-player-info"><div class="lead-name-row"><b>Вы</b></div>${stBadge(mr.st)}</div><div class="lead-cups-badge"><span class="cup-ic">🏆</span><b>${safeR}</b></div></div>`;
       })()
     : '';
 
@@ -617,12 +564,12 @@ async function renderTop(customEl) {
   const scopeTabs = `<div class="scope-tabs"><button class="chip${topScope === 'all' ? ' pri' : ''}" id="topScopeAll">Все игроки (Топ-20)</button><button class="chip${topScope === 'friends' ? ' pri' : ''}" id="topScopeFriends">Среди друзей</button></div>`;
   const seasonTag = `<div style="text-align:center;color:var(--muted);font-size:12px;margin-bottom:8px">Лига · Сезон <b>${curWeek}</b></div>`;
 
-  const emptyNote = rows.length < 4 ? `<p class="qnote" style="text-align:center">${boardLoaded ? 'Пока вас мало в таблице — играйте онлайн и поднимайтесь выше.' : 'Таблица игроков сейчас недоступна. Здесь ваши кубки; общий рейтинг появится, когда связь вернётся.'}</p>` : '';
+  const emptyNote = rows.length < 4 ? `<p class="qnote" style="text-align:center">${friendsOnly && boardLoaded ? 'Здесь появятся друзья, которые заработали кубки в этом режиме.' : (boardLoaded ? 'Пока вас мало в таблице — играйте онлайн и поднимайтесь выше.' : 'Таблица игроков сейчас недоступна. Здесь ваши кубки; рейтинг появится, когда связь вернётся.')}</p>` : '';
   el.innerHTML = boardTabs + seasonTag + scopeTabs + `<div class="podium">${podium}</div>` + `<div class="leader-tile-list">${list}</div>` + myRow + emptyNote + '<p class="qnote">Нажмите на игрока, чтобы посмотреть профиль · За победу в рейтинге +10 🏆</p>';
 
   const btnAll = el.querySelector('#topScopeAll'), btnFriends = el.querySelector('#topScopeFriends');
-  if (btnAll) btnAll.onclick = () => { topScope = 'all'; renderTop(); };
-  if (btnFriends) btnFriends.onclick = () => { topScope = 'friends'; renderTop(); };
+  if (btnAll) btnAll.onclick = () => { topScope = 'all'; renderTop(customEl); };
+  if (btnFriends) btnFriends.onclick = () => { topScope = 'friends'; renderTop(customEl); };
   const bc = el.querySelector('#topBoardClassic'), bh = el.querySelector('#topBoardHex');
   if (bc) bc.onclick = () => { topBoard = 'classic'; renderTop(customEl); };
   if (bh) bh.onclick = () => { topBoard = 'hex'; renderTop(customEl); };

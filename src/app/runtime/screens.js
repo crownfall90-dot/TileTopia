@@ -6,7 +6,7 @@ try { usageState = JSON.parse(localStorage.getItem('usage')); } catch (_) {}
 /* Consent for statistics: asked once, plainly, default off. Anything that is not an error report waits for «Разрешить». */
 let statsAskTries = 0;
 function askStats() {
-  if (wallet.statsAsked || tut || document.getElementById('statsBox')) return;
+  if (!wallet.statsMatchFinished || wallet.statsAsked || tut || $('#scr-menu').hidden || document.getElementById('statsBox')) return;
   if (document.querySelector('.over:not(#over):not([hidden])') || document.hidden) { if (++statsAskTries < 6) setTimeout(askStats, 3000); return; }
   const b = document.createElement('div'); b.className = 'over'; b.id = 'statsBox'; b.style.position = 'fixed';
   b.innerHTML = `<div class="ocard"><div style="font-size:40px">📊</div><h3>Помочь улучшить игру?</h3><p>Мы смотрим, какими экранами и кнопками пользуются, чтобы убрать лишнее и сделать игру удобнее. Только числа, без имён и текстов.</p><details class="more"><summary>Что именно собирается</summary><p>Какие экраны открыты и какие кнопки нажаты. По дням считаем выбор места, ручные ходы, подсказки, истечение времени, начало и итоги партий. Также учитываются модель устройства, версия игры и сбои. Не собираем имя, почту, переписку и местоположение. Хранится до 12 месяцев. Выключить можно в «Настройки» → «Уведомления и данные» → «Статистика». Подробнее — в <a href="https://crownfall90-dot.github.io/TileTopia/privacy.html" target="_blank" rel="noopener">Политике конфиденциальности</a>.</p></details><button class="cta wide" id="statsYes">Разрешить</button><button class="ghostbtn" id="statsNo">Не сейчас</button></div>`;
@@ -163,7 +163,14 @@ function show(name, instant = false) {
     PG.app.telegram.updateTelegramBackButton(name !== 'menu', () => show('menu'));
   }
   if (name === 'friends') openFriends();
-  if (name === 'menu') { friendsDot(); (typeof bootReady === 'undefined' ? Promise.resolve() : bootReady).then(() => { (typeof syncStart === 'undefined' ? Promise.resolve() : syncStart).then(() => { setTimeout(checkNameProposal, 800); }); setTimeout(notifNudge, 1600); }); }
+  if (name === 'menu') {
+    friendsDot();
+    (typeof bootReady === 'undefined' ? Promise.resolve() : bootReady).then(() => {
+      (typeof syncStart === 'undefined' ? Promise.resolve() : syncStart).then(() => { setTimeout(checkNameProposal, 800); });
+      setTimeout(notifNudge, 1600);
+      setTimeout(askStats, 450);
+    });
+  }
   clearTimeout(presenceSoon); presenceSoon = setTimeout(() => presenceMark(true), 1500);
 }
 let historyReturn = 'menu';

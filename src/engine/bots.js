@@ -139,9 +139,13 @@ export function botsFor(geo) {
     }
     let best = null, bs = 0;
     for (const o of opts) {
-      if (o.done) continue;
       const c = component(tiles, meeples, o.t, o.g);
       if (c.meeples.length) continue;
+      if (o.done) {
+        const v = featurePoints(tiles, c, false) + 12;
+        if (v > bs) { bs = v; best = o; }
+        continue;
+      }
       const n = c.tiles.length;
       let v = c.kind === 'c' ? n * 2 + 2 : c.kind === 'r' ? n + 1 : 5;
       if (c.complete) v += 4;

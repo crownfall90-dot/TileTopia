@@ -57,18 +57,24 @@ def api_request(path, method="GET", body=None, token=("", "")):
             content = resp.read().decode("utf-8")
             return json.loads(content) if content else {}
     except Exception as e:
-        print(f"[error] {method} {path}: {e}", file=sys.stderr)
+        safe_err = str(e).split("?")[0]
+        print(f"[error] {method} {path}: {safe_err}", file=sys.stderr)
         return None
 
 
 def cleanup(dry_run=True, room_days=7, presence_hours=24, log_days=30):
     token = get_token()
+    if not token:
+        print("[error] Missing Firebase auth token", file=sys.stderr)
+        sys.exit(1)
     now_ms = int(time.time() * 1000)
     print(f"[{'DRY-RUN' if dry_run else 'ACTIVE'}] Starting database cleanup at {datetime.now(timezone.utc).isoformat()}...")
 
     # 1. Clean rooms older than room_days
     cutoff_rooms = now_ms - (room_days * 86400 * 1000)
     rooms = api_request("rooms", "GET", token=token)
+    if rooms is None:
+        sys.exit(1)
     removed_rooms = 0
     if isinstance(rooms, dict):
         for code, room_data in rooms.items():
@@ -82,7 +88,7 @@ def cleanup(dry_run=True, room_days=7, presence_hours=24, log_days=30):
                         ts = mdata.get("ts", 0)
                         if isinstance(ts, (int, float)) and ts > latest_ts:
                             latest_ts = ts
-            if latest_ts == 0 or latest_ts < cutoff_rooms:
+            if latest_ts > 0 and latest_ts < cutoff_rooms:
                 removed_rooms += 1
                 if not dry_run:
                     api_request(f"rooms/{code}", "DELETE", token=token)

@@ -64,7 +64,7 @@ function getActiveResumableGame() {
   const p = pendingGame();
   if (p) {
     if (p.kind === 'saved') {
-      return { kind: 'saved', sub: 'Сохранённая партия' };
+      return { kind: 'saved', sub: 'Сохранённая партия', sv: p.sv };
     }
     if (p.kind === 'online' && p.lg && p.lg.code) {
       return { kind: 'online_rejoin', sub: `Комната ${p.lg.code}`, code: p.lg.code };

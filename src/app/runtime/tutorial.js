@@ -68,7 +68,7 @@ function tutNext() {
     }
     tutShow();
   } else {
-    if (TUT[tut.i].done) { track('tutorial_complete'); tut = null; wallet.tut = true; wallet.gold += 30; saveWallet(); beep('coin'); tutShow(); return setTimeout(askProfile, 400); }
+    if (TUT[tut.i].done) { track('tutorial_complete'); tut = null; if (!wallet.tut) wallet.gold += 30; wallet.tut = true; saveWallet(); beep('coin'); tutShow(); return setTimeout(askProfile, 400); }
     tut.i++; tutShow();
   }
 }
@@ -88,7 +88,7 @@ function colorPick(input, av) {
   const row = document.createElement('div'); row.className = 'cpick'; row.setAttribute('role', 'radiogroup'); row.setAttribute('aria-label', 'Цвет');
   const draw = () => { row.innerHTML = PALETTE.map(p => `<button type="button" role="radio" aria-checked="${p.col === wallet.color}" aria-label="${p.name}" data-c="${p.col}" style="--c:${p.col}"></button>`).join(''); };
   draw();
-  row.onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; wallet.color = setup.seats[0].col = b.dataset.c; saveWallet(); saveSetup(); clearTimeout(colorSyncT); colorSyncT = setTimeout(() => { try { presenceMark(true); syncRating(true); } catch (_) {} }, 600); if (av) av.style.setProperty('--c', b.dataset.c); draw(); };
+  row.onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; wallet.color = setup.seats[0].col = b.dataset.c; saveWallet(); saveSetup(); clearTimeout(colorSyncT); colorSyncT = setTimeout(() => { try { syncPublicProfile(); } catch (_) {} }, 600); if (av) av.style.setProperty('--c', b.dataset.c); draw(); };
   input.after(row);
 }
 function addConsent(box, anchorSel, gated) {
@@ -133,7 +133,7 @@ function askProfile() {
       beep('coin');
     };
   }
-  ok.onclick = () => { if (!setProfileName(inp.value)) return; box.remove(); toastAny(`Привет, ${profileName()}!`); renderSetup(); setTimeout(askStats, 1200); if (FB) setTimeout(() => accountDialog('link'), 600); if (typeof checkNameProposal === 'function') setTimeout(checkNameProposal, 1200); };
+  ok.onclick = () => { if (!setProfileName(inp.value)) return; box.remove(); toastAny(`Привет, ${profileName()}!`); renderSetup(); if (FB) setTimeout(() => accountDialog('link'), 600); if (typeof checkNameProposal === 'function') setTimeout(checkNameProposal, 1200); };
   box.querySelector('#profLogin').onclick = () => { box.remove(); accountDialog('login'); };
   setTimeout(() => inp.focus(), 200);
 }

@@ -59,7 +59,7 @@ function startGame(cfg, replay = []) {
   world.innerHTML = '';
   ghost = null; slotEls = []; meeples = []; doneFeats = []; if (typeof seenFeatureProg !== 'undefined') seenFeatureProg.clear(); turn = 0; phase = 'idle';
   const rules = gameRules = cfg.rules;
-  players = cfg.seats.map((s, i) => { const name = clean(s.name) || 'Игрок ' + (i + 1); const persona = s.human ? null : (s.persona || (PL0[i] && PL0[i].persona) || 'balanced'); return {name, init: name[0].toUpperCase(), col: validCol(s.col) ? s.col : PL0[i].col, human: s.human, ghost: !!s.ghost, st: PG.state.status.shownStatus(s.st), owner: s.owner, uid: s.uid || null, fig: FIGS[s.fig] ? s.fig : 'classic', botlvl: s.botlvl || (s.human ? null : (wallet.botlvl || 'normal')), persona, score: 0, stats: {c: 0, r: 0, f: 0, t: 0, m: 0}, meeples: rules.meeples, missed: 0}; });
+  players = cfg.seats.map((s, i) => { const name = clean(s.name) || 'Игрок ' + (i + 1); const persona = s.human ? null : (s.persona || (PL0[i] && PL0[i].persona) || 'balanced'); return {name, init: name[0].toUpperCase(), col: validCol(s.col) ? s.col : PL0[i].col, human: s.human, ghost: !!s.ghost, st: PG.state.status.shownStatus(s.st), owner: s.owner, uid: s.uid || null, fig: FIGS[s.fig] ? s.fig : 'classic', botlvl: s.botlvl || null, persona, score: 0, stats: {c: 0, r: 0, f: 0, t: 0, m: 0}, meeples: rules.meeples, missed: 0}; });
   if (cfg.bonus >= 0 && players[cfg.bonus]) players[cfg.bonus].meeples++;
   paintFigures();
   if (!net) saveGame();
@@ -70,7 +70,8 @@ function startGame(cfg, replay = []) {
     const hasBots = players.some(p => !p.human);
     const isCups = !hasBots && !!(net.quick || (gameRules && gameRules.cups) || (rules && rules.cups));
     const sub = `${isCups ? 'рейтинговая игра' : 'онлайн'}${hasBots && net.quick && !players.some(p => p.ghost) ? ' (с ботом)' : ''} · ${players.length} ${players.length < 5 ? 'игрока' : 'игроков'}`;
-    $('.room').innerHTML = `<b>${net.quick ? 'Онлайн' : 'Комната ' + net.code}</b><span><i></i>${sub}</span>`;
+    const safeCode = String(net.code || '').replace(/[^A-Z0-9]/gi, '').slice(0, 8);
+    $('.room').innerHTML = `<b>${net.quick ? 'Онлайн' : 'Комната ' + safeCode}</b><span><i></i>${sub}</span>`;
   }
   else if (window.AndroidApp || window.WEBAPP) $('.room').innerHTML = `<b>${b ? (h > 1 ? 'Люди и боты' : 'С ботами') : 'Один телефон'}</b><span>${players.length} ${players.length < 5 ? 'игрока' : 'игроков'}</span>`;
   deck = cfg.deck.slice(); deckMax = deck.length;

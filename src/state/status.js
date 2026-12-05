@@ -176,7 +176,7 @@ export function grantTitles(wallet, t) {
     if (wallet.statuses.includes(key)) continue;
     const old = wallet.statuses.filter(x => x.startsWith('ti:' + kind));
     wallet.statuses = wallet.statuses.filter(x => !old.includes(x)).concat(key);
-    if (old.includes(wallet.statusKey)) wallet.statusKey = key;
+    if (old.includes(wallet.statusKey)) { wallet.statusKey = key; wallet.status = statusText(key); }
     added.push(key);
   }
   return added;

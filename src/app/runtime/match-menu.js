@@ -43,7 +43,6 @@ function openGameMenu() {
       if (!confirmOnce(b, 'Точно сдаться? Нажмите ещё раз')) return;
       const key = 'g' + net.gameId; // a resigned player gets no gold for this game
       if (!wallet.paid.includes(key)) { wallet.paid = [key, ...wallet.paid].slice(0, 30); saveWallet(); }
-      if (seat >= 0 && players[seat]) players[seat].resigned = true;
       markGameFinished(gameKey());
       historySave('resign', true);
       netSend({t: 'resign', g: net.gameId, p: seat}); return closeGameMenu();

@@ -27,6 +27,35 @@ export function formatPresenceDetails(pres, lead, stateTextMap = {}) {
   };
 }
 
+/** Shared public identity, including the artwork crop, on every profile surface. */
+export function renderProfileHeroHtml({
+  name = 'Игрок', col = '#5b6684', frameRing = '', statusText = '', level = null,
+  avShape = 'round', picSrc = '', picPos = '50% 16%', bannerSrc = '', bannerPos = 'center',
+} = {}) {
+  const cleanName = String(name || 'Игрок').slice(0, 20);
+  const initial = escapeHtml((cleanName[0] || '?').toUpperCase());
+  const safeCol = /^#[0-9a-f]{3,8}$/i.test(col) ? col : '#5b6684';
+  const position = value => /^(?:center|\d{1,3}% \d{1,3}%)$/.test(value) ? value : 'center';
+  const art = value => /^(?:tiles|banners|figs)\/[a-z\d_/-]+\.webp$/i.test(value) ? value : '';
+  const avatar = art(picSrc);
+  const banner = art(bannerSrc);
+  const ring = String(frameRing).replace(/[;"<>]/g, '');
+  const shape = avShape === 'rect' ? ' crest' : avShape === 'square' ? ' sh-square' : ' sh-round';
+  const statusBadge = statusText
+    ? `<span class="pl-v2-status-pill"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#ffd875" stroke-width="2.5" stroke-linecap="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> <em class="fst">${escapeHtml(statusText)}</em></span>`
+    : '';
+  return `<div class="pl-hero-banner${banner ? ' with-art' : ''}"${banner ? ` style="--banner-bg:url(${banner});--banner-pos:${position(bannerPos)}"` : ''}>
+    <div class="pl-hero-shade"></div>
+    <div class="pl-hero-row">
+      <div class="pl-v2-av-box" style="--pl-c:${safeCol}">
+        <span class="pl-v2-av${shape}${ring ? ' fr' : ''}${avatar ? ' pic' : ''}" style="--c:${safeCol}${ring ? ';--fr:' + ring : ''}${avatar ? `;--pic:url(${avatar});--pp:${position(picPos)}` : ''}">${initial}</span>
+        ${level != null ? `<span class="pl-v2-lvl">${+level || 1}</span>` : ''}
+      </div>
+      <div class="pl-v2-identity"><div class="pl-v2-name-row"><h3 class="pl-v2-name">${escapeHtml(cleanName)}</h3>${statusBadge}</div></div>
+    </div>
+  </div>`;
+}
+
 /** Formats primary player card HTML modal. */
 export function renderPlayerCardHtml({
   uid = '',
@@ -54,22 +83,10 @@ export function renderPlayerCardHtml({
   avShape = 'round',
   picSrc = '',
   picPos = '50% 16%',
-  hasBanner = false,
   bannerSrc = '',
   bannerPos = 'center',
 }) {
-  const cleanName = String(name || 'Игрок').replace(/[<>&"']/g, '').slice(0, 20);
-  const initial = (cleanName[0] || '?').toUpperCase();
-  const safeCol = (/^#[0-9a-fA-F]{3,8}$/.test(col) || /^rgb/i.test(col)) ? col : '#5b6684';
-  const safeFrame = String(frame || '').replace(/[^\w-]/g, '');
-
   const winrate = (games > 0 && wins > 0) ? Math.min(100, Math.round((wins / games) * 100)) : null;
-
-  // Status badge if equipped
-  const statusBadge = statusText
-    ? `<span class="pl-v2-status-pill"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#ffd875" stroke-width="2.5" stroke-linecap="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> <em class="fst">${String(statusText).replace(/[<>&"']/g, '')}</em></span>`
-    : '';
-
   const safeSeen = escapeHtml(seenText);
   const safeRoom = escapeHtml(roomCode);
   const safeCups = +cups || 0;
@@ -157,22 +174,8 @@ export function renderPlayerCardHtml({
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
       </button>
 
-      <!-- Minimalist Cinematic Banner Hero -->
-      <div class="pl-hero-banner${hasBanner && bannerSrc ? ' with-art' : ''}"${hasBanner && bannerSrc ? ` style="--banner-bg:url(${bannerSrc});--banner-pos:${bannerPos}"` : ''}>
-        <div class="pl-hero-shade"></div>
-        <div class="pl-hero-row">
-          <div class="pl-v2-av-box" style="--pl-c:${safeCol}">
-            <span class="pl-v2-av${hasBanner || avShape === 'rect' ? ' crest' : (avShape === 'square' ? ' sh-square' : ' sh-round')}${frameRing ? ' fr' : ''}${picSrc ? ' pic' : ''}" style="--c:${safeCol}${frameRing ? ';--fr:' + String(frameRing).replace(/[;"<>]/g, '') : ''}${picSrc ? `;--pic:url(${String(picSrc).replace(/[)"<>]/g, '')});--pp:${String(picPos || '50% 16%').replace(/[;"<>]/g, '')}` : ''}">${initial}</span>${level != null ? `<span class="pl-v2-lvl">${+level || 1}</span>` : ''}
-          </div>
-          <div class="pl-v2-identity">
-            <div class="pl-v2-name-row">
-              <h3 class="pl-v2-name">${cleanName}</h3>
-              ${statusBadge}
-            </div>
-            <div class="pl-v2-presence-row">${onlinePill}</div>
-          </div>
-        </div>
-      </div>
+      ${renderProfileHeroHtml({name, col, frameRing, statusText, level, avShape, picSrc, picPos, bannerSrc, bannerPos})}
+      <div class="pl-v2-presence-row">${onlinePill}</div>
 
       <!-- Quick Stats 3-tile Grid (SVG icons, no standard emojis) -->
       <div class="pl-v2-stats">

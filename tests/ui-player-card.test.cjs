@@ -84,3 +84,24 @@ test('ui/playerCard: formatPresenceDetails, renderPlayerCardHtml, renderReportDi
   assert.ok(repHtml.includes('id="repCommentInput"'), 'has comment textarea');
   assert.ok(repHtml.includes('id="btnSubmitReport"'), 'has submit button');
 });
+
+test('public appearance keeps the same hero and clears removed cosmetics from older records', async () => {
+  const {equipped, fromPublic, publicLook} = await import('../src/state/avatars.js');
+  const {renderProfileHeroHtml, renderPlayerCardHtml} = await import('../src/ui/playerCard.js');
+  const local = equipped({avShape: 'rect', avShapes: ['rect'], banner: 'harbor',
+    banners: ['harbor'], avatar: 'queen', avatars: ['queen']});
+  const peer = fromPublic(local, {av: 'king', sh: 'round', bn: 'dragons'});
+  const identity = {name: 'Ольга', col: '#c08632', level: 8, statusText: 'Следопыт'};
+  const expected = renderProfileHeroHtml({...identity, ...publicLook(local)});
+  assert.ok(renderPlayerCardHtml({...identity, ...publicLook(peer)}).includes(expected));
+
+  const cleared = fromPublic({sh: 'rect', av: '', bn: ''}, local);
+  assert.equal(publicLook(cleared).picSrc, '');
+  assert.equal(publicLook(cleared).bannerSrc, '');
+  assert.ok(!renderProfileHeroHtml(publicLook(cleared)).includes('with-art'));
+  assert.equal(publicLook({sh: 'round', bn: 'harbor'}).bannerSrc, '');
+  assert.ok(renderProfileHeroHtml({name: '<Tag>', bannerSrc: 'javascript:placeholder'}).includes('&lt;Tag&gt;'));
+  const updated = fromPublic({...local, t: 10}, {sh: 'rect', av: 'queen', bn: '', t: 20});
+  assert.equal(publicLook(updated).picSrc, 'figs/queen.webp');
+  assert.equal(publicLook(updated).bannerSrc, '');
+});
