@@ -318,8 +318,8 @@ function handOver() { $('#over').hidden = true; beginHumanTurn(); }
 const softStart = () => (PG.game && PG.game.turns) ? PG.game.turns.isSoftStart(wallet.botlvl, PROG.st.games) : (wallet.botlvl === 'normal' && PROG.st.games < 3);
 const botLevel = () => (PG.game && PG.game.turns) ? PG.game.turns.resolveBotLevel(wallet.botlvl, PROG.st.games, PG.engine.bots.BOT_LEVELS) : (softStart() ? 'easy' : PG.engine.bots.BOT_LEVELS.includes(wallet.botlvl) ? wallet.botlvl : 'normal');
 const playerBotLevel = p => (players[p] && players[p].botlvl) || botLevel();
-const botPick = (type, p) => BOTS.levelPick(tiles, meeples, type, p, players.length, Math.random, playerBotLevel(p), players[p] && players[p].persona);
-const helperPick = (type, p) => BOTS.helperPick(tiles, meeples, type, p, players.length, Math.random);
+const botPick = (type, p) => BOTS.levelPick(tiles, meeples, type, p, players.length, Math.random, playerBotLevel(p), players[p] && players[p].persona, HEX ? undefined : worldMap);
+const helperPick = (type, p) => BOTS.helperPick(tiles, meeples, type, p, players.length, Math.random, 1, null, HEX ? undefined : worldMap);
 async function aiTurn() {
   const p = turn, my = token, tt = turnTok;
   const escHtml = (PG.ui && PG.ui.escape && PG.ui.escape.escapeHtml) || (s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));

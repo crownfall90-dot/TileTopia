@@ -32,17 +32,17 @@ export function botsFor(geo) {
   const neighbours = (tiles, m) => geo.neighbours(tiles, m.x, m.y);
 
   /** Bots like spots with many neighbours, with some randomness. */
-  function botPick(tiles, type, random) {
+  function botPick(tiles, type, random, worldMap = null) {
     let best = null, bs = -1e9;
-    for (const m of allMoves(tiles, type)) { const s = neighbours(tiles, m) * 1.5 + random() * 2.5; if (s > bs) { bs = s; best = m; } }
+    for (const m of allMoves(tiles, type, worldMap)) { const s = neighbours(tiles, m) * 1.5 + random() * 2.5; if (s > bs) { bs = s; best = m; } }
     return best;
   }
 
   /** For a player whose clock ran out: next to their own unfinished objects first (finishing one is best), never to
    *  the benefit of an opponent who leads an object, otherwise somewhere compact. players: how many seats. */
-  function helperPick(tiles, meeples, type, p, players, random, sharp = 1, persona = null) {
+  function helperPick(tiles, meeples, type, p, players, random, sharp = 1, persona = null, worldMap = null) {
     let best = null, bs = -1e9;
-    for (const m of allMoves(tiles, type)) {
+    for (const m of allMoves(tiles, type, worldMap)) {
       const t = {x: m.x, y: m.y, type, r: m.r, seed: 1};
       tiles.set(key(t.x, t.y), t); // tried in place, removed below
       let s = random() * .6 / sharp;
@@ -79,7 +79,7 @@ export function botsFor(geo) {
       s += neighbours(tiles, m) * .15;
       if (s > bs) { bs = s; best = m; }
     }
-    return best || botPick(tiles, type, random);
+    return best || botPick(tiles, type, random, worldMap);
   }
 
   const NOUN = {c: 'ваш город', r: 'вашу дорогу', f: 'ваш монастырь'};
@@ -96,9 +96,9 @@ export function botsFor(geo) {
    *  and what is left to finish. Deterministic (the same board always gives the same advice). Finishing your own town
    *  or road counts most, then growing it, then a fresh feature you can claim (only with a figure in hand); handing
    *  points to an opponent counts against. Returns {x, y, r, why} or null when the card fits nowhere. */
-  function hintPick(tiles, meeples, type, p, players, haveFigure) {
+  function hintPick(tiles, meeples, type, p, players, haveFigure, worldMap = null) {
     let best = null;
-    for (const m of allMoves(tiles, type)) {
+    for (const m of allMoves(tiles, type, worldMap)) {
       const t = {x: m.x, y: m.y, type, r: m.r, seed: 1};
       tiles.set(key(t.x, t.y), t); // tried in place, removed below
       let s = neighbours(tiles, m) * .4, why = null, wv = 0;
@@ -136,9 +136,9 @@ export function botsFor(geo) {
      hard looks at them more sharply and spends figures more readily. ---- */
 
   /** Where a bot puts a card, by level. Always one of allMoves. */
-  function levelPick(tiles, meeples, type, p, players, random, level, persona = null) {
-    if (level === 'easy') return botPick(tiles, type, random);
-    return helperPick(tiles, meeples, type, p, players, random, level === 'hard' ? 3 : 1, persona);
+  function levelPick(tiles, meeples, type, p, players, random, level, persona = null, worldMap = null) {
+    if (level === 'easy') return botPick(tiles, type, random, worldMap);
+    return helperPick(tiles, meeples, type, p, players, random, level === 'hard' ? 3 : 1, persona, worldMap);
   }
 
   /** Which object a bot claims with a figure (or null: keep the figure). opts: {t, g, done?}. left: figures it still has.

@@ -82,3 +82,30 @@ test('state/catalog: sharedLocIds allows only locations unlocked by all players 
   ];
   assert.deepEqual(sharedLocIds(oneMissingCity), ['village']);
 });
+
+test('engine/world: adapts map size to deck and bots respect terrain constraints', async () => {
+  const { generateWorld, worldSizeForDeck } = await import('../src/engine/world.js');
+  const { levelPick } = await import('../src/engine/bots.js');
+  const { key } = await import('../src/engine/board.js');
+
+  assert.equal(worldSizeForDeck(30), 7);
+  assert.equal(worldSizeForDeck(50), 9);
+  assert.equal(worldSizeForDeck(100), 13);
+
+  for (const size of [7, 9, 13]) {
+    const w = generateWorld({ seed: `size-${size}`, locId: 'village', size });
+    assert.equal(w.size, size);
+    assert.ok(w.reachableRatio >= 0.6, `size ${size} reachableRatio ${w.reachableRatio} >= 0.6`);
+  }
+
+  const w = generateWorld({ seed: 'bot-terrain', locId: 'village', size: 7 });
+  w.cells.set('1,0', { x: 1, y: 0, biome: 'mountain' });
+  w.cells.set('-1,0', { x: -1, y: 0, biome: 'lake' });
+  w.cells.set('0,1', { x: 0, y: 1, biome: 'mountain' });
+  w.cells.set('0,-1', { x: 0, y: -1, biome: 'meadow' });
+  const tiles = new Map([[key(0, 0), { x: 0, y: 0, type: 'r4', r: 0 }]]);
+  for (const lvl of ['easy', 'normal', 'hard']) {
+    const m = levelPick(tiles, [], 'rS', 0, 2, () => 0.5, lvl, null, w);
+    assert.deepEqual({ x: m.x, y: m.y }, { x: 0, y: -1 }, `${lvl} bot picks only open meadow cell`);
+  }
+});

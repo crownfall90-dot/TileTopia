@@ -59,7 +59,8 @@ function startGame(cfg, replay = []) {
   ownershipMarkers.clear();
   world.innerHTML = '';
   if (cfg.rules && cfg.rules.world && cfg.rules.mode !== 'hex' && PG.engine && PG.engine.world && PG.engine.world.generateWorld) {
-    worldMap = PG.engine.world.generateWorld({ seed: cfg.seed, locId, size: 9 });
+    const wSize = PG.engine.world.worldSizeForDeck ? PG.engine.world.worldSizeForDeck(cfg.deck.length) : 9;
+    worldMap = PG.engine.world.generateWorld({ seed: cfg.seed, locId, size: wSize });
     world.classList.add('has-world');
     const frag = document.createDocumentFragment();
     for (const cell of worldMap.cells.values()) {

@@ -227,6 +227,14 @@ function buildMapOnce(seedNum, preset, size) {
   };
 }
 
+/** Returns an odd grid size (7x7, 9x9, 13x13) adapted to the match deck size. */
+export function worldSizeForDeck(deckCount = 50) {
+  const n = +deckCount || 50;
+  if (n <= 35) return 7;
+  if (n <= 65) return 9;
+  return 13;
+}
+
 /**
  * Generates a deterministic, connectivity-validated world map for a match.
  * @param {{ seed?: string|number, locId?: string, size?: number }} opts

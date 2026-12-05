@@ -387,7 +387,7 @@ $('#helpBtn').onclick = () => { boardTools.open = false; helpWindow(); };
 const tipBtn = $('#tip');
 const coachOn = () => !net && !tut && gameRules.hints !== false && wallet.coach !== 'off';
 const tipOk = () => phase === 'place' && !!current && coachOn() && isLocal(turn) && !(players[turn].missed >= 1);
-const tipFor = () => BOTS.hintPick(tiles, meeples, current.type, turn, players.length, players[turn].meeples > 0);
+const tipFor = () => BOTS.hintPick(tiles, meeples, current.type, turn, players.length, players[turn].meeples > 0, HEX ? undefined : worldMap);
 // "Always" coach: at the start of your turn the best spot glows and the reason is written above the card;
 // nothing is chosen for you.
 function coachTurn() {
