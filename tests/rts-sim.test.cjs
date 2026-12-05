@@ -141,3 +141,23 @@ test('RTS commandLog & replayRtsMatch reproduce match state deterministically', 
   assert.equal(replayed.players[0].age, live.players[0].age);
   assert.equal(replayed.winner, live.winner);
 });
+
+test('RTS cardLevels scale HP and stats track buildingsBuilt & unitsTrained', async () => {
+  const rts = await import('../src/rts/sim.js');
+  const base = rts.createRtsMatch({ seed: 77, vsBot: false });
+  const lv5 = rts.createRtsMatch({ seed: 77, vsBot: false, cardLevels: { militia: 5, tower: 5 } });
+
+  const b1 = rts.buildStructure(base, 0, 'tower', 5, 9);
+  const b5 = rts.buildStructure(lv5, 0, 'tower', 5, 9);
+  assert.equal(b1.ok, true);
+  assert.equal(b5.ok, true);
+  assert.ok(b5.building.maxHp > b1.building.maxHp, 'Lv 5 tower has higher maxHp');
+
+  const u1 = rts.trainSquad(base, 0, 'militia');
+  const u5 = rts.trainSquad(lv5, 0, 'militia');
+  assert.equal(u1.ok, true);
+  assert.equal(u5.ok, true);
+  assert.ok(u5.units[0].maxHp > u1.units[0].maxHp, 'Lv 5 militia has higher maxHp');
+  assert.equal(lv5.stats[0].buildingsBuilt, 1);
+  assert.equal(lv5.stats[0].unitsTrained, 2);
+});

@@ -18,6 +18,8 @@
             </div>
             <button type="button" class="rts-biome-btn" id="rtsBiomeBtn" title="Сменить биом карты">🌲 Долина</button>
             <button type="button" class="rts-biome-btn" id="rtsAiBtn" title="Стиль ИИ соперника">🤖 Имперец</button>
+            <button type="button" class="rts-biome-btn rts-meta-btn" id="rtsMetaBtn" title="Лига, Сундук и Прокачка армии">🥉 0 🏆</button>
+            <span class="rts-supply-pill" id="rtsSupplyBadge" title="Подключённые здания к Цитадели">🔗 0/0</span>
           </div>
 
           <!-- Floating Top-Center: 60-Second Interactive Tutorial Pill -->
@@ -37,6 +39,11 @@
             </div>
             <button type="button" class="rts-biome-btn rts-speed-btn" id="rtsSpeedBtn" title="Скорость боя">×1</button>
             <button type="button" class="rts-age-btn" id="rtsAgeBtn">⬆️ В Эпоху 2</button>
+          </div>
+
+          <!-- Floating Bottom-Left: Live Tactical Minimap -->
+          <div class="rts-minimap-wrap" id="rtsMinimapWrap">
+            <canvas id="rtsMinimap" width="136" height="86" aria-label="Тактическая миникарта"></canvas>
           </div>
 
           <!-- Floating Bottom-Right: Zoom & Camera Home -->
@@ -61,13 +68,32 @@
 
           <div class="rts-over" id="rtsOver" hidden>
             <div class="rts-over-card">
+              <div class="rts-over-stars" id="rtsOverStars">★★★</div>
               <h3 id="rtsOverTitle">Победа!</h3>
               <p id="rtsOverSub"></p>
+              <div class="rts-over-stats" id="rtsOverStats"></div>
               <div class="rts-over-actions">
                 <button type="button" class="cta" id="rtsRematchBtn">Новый бой</button>
                 <button type="button" class="ghostbtn" id="rtsReplayBtn">🎬 Повтор боя</button>
                 <button type="button" class="ghostbtn" id="rtsExitBtn">В меню</button>
               </div>
+            </div>
+          </div>
+
+          <div class="rts-over rts-meta-modal" id="rtsMetaModal" hidden>
+            <div class="rts-meta-card">
+              <div class="rts-meta-head">
+                <div>
+                  <h3 id="rtsMetaLeague">🥉 Бронза · 0 🏆</h3>
+                  <small id="rtsMetaSub">Побед: 0 · Боевое золото: 80 🪙</small>
+                </div>
+                <button type="button" class="iconbtn" id="rtsMetaClose" aria-label="Закрыть">✕</button>
+              </div>
+              <div class="rts-chest-row">
+                <span id="rtsChestText">🎁 Сундук побед: 0/3</span>
+                <button type="button" class="cta" id="rtsChestBtn" disabled>Открыть (+120 🪙)</button>
+              </div>
+              <div class="rts-upgrade-grid" id="rtsCardUpgrades"></div>
             </div>
           </div>
         </div>

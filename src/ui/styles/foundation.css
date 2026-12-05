@@ -107,6 +107,7 @@ html.app #scr-menu{padding-top:var(--itg,0px)}
 /* The game bar has things in the middle too, so it always starts below any camera cutout. */
 
 html.app #scr-game{padding-top:var(--it,0px)}
+html.app #scr-rts{padding:0!important}
 
 html.app .gtop{padding-top:6px}
 
@@ -138,8 +139,8 @@ html.app input,html.app textarea,html.app a,html.app [contenteditable],html.app 
 
 @supports (height:100dvh){html.web .page{height:100dvh}}
 
-/* On a computer or tablet the game stays phone-shaped in the middle of the screen. */
-
-@media (min-width:700px){html.web body{background:#0a0e1a radial-gradient(900px 600px at 50% 0%,#1d2848,transparent 70%)}
-
-  html.web .phone{max-width:min(1080px,100%);margin:0 auto;box-shadow:0 0 0 1px var(--line),0 30px 80px rgba(0,0,0,.6)}}
+/* Full-bleed landscape game viewport on all screens (phones, tablets, desktops) — no black sidebars. */
+@media (min-width:700px){
+  html.web body{background:var(--sky-bot)}
+  html.web .phone{width:100%;max-width:none;height:100%;margin:0;border-radius:0;box-shadow:none}
+}

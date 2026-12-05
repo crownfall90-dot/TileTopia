@@ -3,7 +3,11 @@ import {
   AGES, BUILDINGS, UNITS, SKILLS, AI_ARCHETYPES, GRID_W, GRID_H,
   createRtsMatch, stepRts, buildStructure, demolishBuilding, upgradeAge, trainSquad, castCommanderSkill, applyRtsCommand,
 } from './sim.js';
-import { createSpriteBank, gridToIso, screenToGrid, renderRtsFrame } from './render25d.js';
+import { createSpriteBank, gridToIso, screenToGrid, renderRtsFrame, renderRtsMinimap } from './render25d.js';
+import {
+  loadRtsMeta, saveRtsMeta, getLeagueForTrophies, recordRtsMatchResult, claimVictoryChest,
+  upgradeCard, getCardUpgradeCost, computeMatchStars, UPGRADABLE_CARDS, statMultiplierForLevel,
+} from './meta.js';
 
 const BUILD_ORDER = ['road', 'bridge', 'lumber', 'mine', 'farm', 'barracks', 'wall', 'tower', 'mortar', 'tesla'];
 const UNIT_ORDER = ['militia', 'saboteur', 'knight', 'engineer', 'golem'];
@@ -58,6 +62,7 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
   let hudTick = 0;
   let simSpeed = 1;
   let replayState = null;
+  let meta = loadRtsMeta();
 
   const TUT_STEPS = [
     'Постройте Лесопилку 🪓 рядом с лесом',
@@ -104,6 +109,9 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     speedBtn: root.querySelector('#rtsSpeedBtn'),
     biomeBtn: root.querySelector('#rtsBiomeBtn'),
     aiBtn: root.querySelector('#rtsAiBtn'),
+    metaBtn: root.querySelector('#rtsMetaBtn'),
+    supplyBadge: root.querySelector('#rtsSupplyBadge'),
+    minimap: root.querySelector('#rtsMinimap'),
     zoomInBtn: root.querySelector('#rtsZoomIn'),
     zoomOutBtn: root.querySelector('#rtsZoomOut'),
     tutBanner: root.querySelector('#rtsTutBanner'),
@@ -114,14 +122,61 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     cards: root.querySelector('#rtsCards'),
     tabs: [...root.querySelectorAll('[data-rts-tab]')],
     over: root.querySelector('#rtsOver'),
+    overStars: root.querySelector('#rtsOverStars'),
     overTitle: root.querySelector('#rtsOverTitle'),
     overSub: root.querySelector('#rtsOverSub'),
+    overStats: root.querySelector('#rtsOverStats'),
     rematchBtn: root.querySelector('#rtsRematchBtn'),
     replayBtn: root.querySelector('#rtsReplayBtn'),
     exitBtn: root.querySelector('#rtsExitBtn'),
+    metaModal: root.querySelector('#rtsMetaModal'),
+    metaLeague: root.querySelector('#rtsMetaLeague'),
+    metaSub: root.querySelector('#rtsMetaSub'),
+    chestText: root.querySelector('#rtsChestText'),
+    chestBtn: root.querySelector('#rtsChestBtn'),
+    cardUpgrades: root.querySelector('#rtsCardUpgrades'),
+    metaClose: root.querySelector('#rtsMetaClose'),
     backBtn: root.querySelector('#rtsBackBtn'),
     homeBtn: root.querySelector('#rtsHomeBtn'),
   };
+  const minimapCtx = els.minimap ? els.minimap.getContext('2d') : null;
+
+  function syncMetaHud() {
+    const lg = getLeagueForTrophies(meta.trophies);
+    if (els.metaBtn) {
+      els.metaBtn.textContent = `${lg.icon} ${meta.trophies} 🏆${meta.chestWins >= 3 ? ' 🎁' : ''}`;
+    }
+    if (els.metaLeague) {
+      els.metaLeague.textContent = `${lg.icon} ${lg.name} · ${meta.trophies} 🏆${lg.nextMin ? ` / ${lg.nextMin}` : ''}`;
+    }
+    if (els.metaSub) {
+      els.metaSub.textContent = `Побед: ${meta.wins} · Поражений: ${meta.losses} · Золото: ${meta.gold} 🪙`;
+    }
+    if (els.chestText) {
+      els.chestText.textContent = meta.chestWins >= 3 ? '🎁 Сундук побед готов!' : `🎁 Сундук побед: ${meta.chestWins}/3 побед`;
+    }
+    if (els.chestBtn) {
+      els.chestBtn.disabled = meta.chestWins < 3;
+    }
+    if (els.cardUpgrades) {
+      els.cardUpgrades.innerHTML = UPGRADABLE_CARDS.map(id => {
+        const spec = UNITS[id] || BUILDINGS[id];
+        const lv = meta.cards[id] || 1;
+        const cost = getCardUpgradeCost(lv);
+        const bonusPct = Math.round((statMultiplierForLevel(lv) - 1) * 100);
+        const thumb = UNIT_THUMBS[id] || BUILD_THUMBS[id];
+        return `<div class="rts-upg-card">
+          <div class="rts-upg-top">
+            ${thumb ? `<img src="${thumb}" alt="">` : `<span>${spec.icon}</span>`}
+            <div><b>${spec.name}</b><small>Ур. ${lv}/5 · +${bonusPct}%</small></div>
+          </div>
+          <button type="button" class="rts-upg-btn" data-upg-card="${id}" ${cost === null || meta.gold < cost ? 'disabled' : ''}>
+            ${cost === null ? 'МАКС' : `⬆️ ${cost} 🪙`}
+          </button>
+        </div>`;
+      }).join('');
+    }
+  }
 
   function syncSpeedBtn() {
     if (!els.speedBtn) return;
@@ -248,18 +303,40 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
       }
     }
 
+    if (els.supplyBadge) {
+      const myB = state.buildings.filter(b => b.hp > 0 && b.owner === 0 && b.kind !== 'road' && b.kind !== 'bridge' && b.kind !== 'wall');
+      const sup = myB.filter(b => b.supplied).length;
+      els.supplyBadge.textContent = `🔗 ${sup}/${myB.length}`;
+      els.supplyBadge.classList.toggle('warn', sup < myB.length);
+    }
+
     if (state.winner !== null && els.over && els.over.hidden) {
       els.over.hidden = false;
       const won = state.winner === 0;
+      const st0 = state.stats?.[0] || { buildingsBuilt: 0, cartsDelivered: 0, unitsTrained: 0, enemyDestroyed: 0 };
+      const stars = computeMatchStars({ winner: state.winner, enemyBuildingsDestroyed: st0.enemyDestroyed, playerAge: me.age });
+      if (els.overStars) {
+        els.overStars.textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+      }
       els.overTitle.textContent = state.winner === 'draw' ? 'Боевая ничья!' : won ? 'Победа! Цитадель взята!' : 'Поражение';
-      els.overSub.textContent = replayState
-        ? 'Повтор боя завершён!'
-        : won
-          ? 'Ваши живые артерии снабжения обеспечили решающий штурм! +35 🪙'
-          : 'Соперник прорвал оборону вашей Цитадели. Попробуйте перерезать его мосты диверсантами!';
+      if (replayState) {
+        els.overSub.textContent = 'Повтор боя завершён!';
+        if (els.overStats) els.overStats.innerHTML = '';
+      } else {
+        const res = recordRtsMatchResult(meta, { winner: state.winner, stars });
+        meta = saveRtsMeta(res.meta);
+        syncMetaHud();
+        const deltaStr = res.trophyDelta >= 0 ? `+${res.trophyDelta}` : `${res.trophyDelta}`;
+        els.overSub.textContent = won
+          ? `Живые артерии обеспечили штурм! ${deltaStr} 🏆 · +${res.goldEarned} 🪙${res.chestReady ? ' · 🎁 Сундук готов!' : ''}`
+          : `${deltaStr} 🏆 · +${res.goldEarned} 🪙 · Перерезайте мосты врага диверсантами!`;
+        if (els.overStats) {
+          els.overStats.innerHTML = `<span>🛒 Обозы: <b>${st0.cartsDelivered}</b></span><span>🏗️ Стройки: <b>${st0.buildingsBuilt}</b></span><span>⚔️ Отряды: <b>${st0.unitsTrained}</b></span><span>💥 Снесено: <b>${st0.enemyDestroyed}</b></span>`;
+        }
+      }
       if (els.replayBtn) els.replayBtn.hidden = !(state.commandLog && state.commandLog.length > 0) && !replayState;
       renderTutBanner();
-      if (!replayState && typeof onMatchEnd === 'function') onMatchEnd({ winner: state.winner });
+      if (!replayState && typeof onMatchEnd === 'function') onMatchEnd({ winner: state.winner, stars, meta });
       playSfx(won ? 'big' : 'turn');
     }
   }
@@ -505,6 +582,52 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
       startNewMatch({ biome: BIOMES[biomeIdx].id, aiArchetype: a.id });
     };
   }
+  if (els.metaBtn && els.metaModal) {
+    els.metaBtn.onclick = () => {
+      syncMetaHud();
+      els.metaModal.hidden = false;
+    };
+  }
+  if (els.metaClose && els.metaModal) {
+    els.metaClose.onclick = () => { els.metaModal.hidden = true; };
+  }
+  if (els.chestBtn) {
+    els.chestBtn.onclick = () => {
+      const res = claimVictoryChest(meta);
+      if (!res.ok) return;
+      meta = saveRtsMeta(res.meta);
+      syncMetaHud();
+      playSfx('big');
+      setHint(`🎁 Сундук открыт: +${res.goldBonus} 🪙${res.bonusCard ? ` и карта ${(UNITS[res.bonusCard] || BUILDINGS[res.bonusCard]).name} улучшена!` : '!'}`);
+    };
+  }
+  if (els.cardUpgrades) {
+    els.cardUpgrades.addEventListener('click', e => {
+      const btn = e.target.closest('[data-upg-card]');
+      if (!btn) return;
+      const res = upgradeCard(meta, btn.dataset.upgCard);
+      if (!res.ok) return;
+      meta = saveRtsMeta(res.meta);
+      if (state) state.cardLevels = { ...meta.cards };
+      syncMetaHud();
+      playSfx('score');
+    });
+  }
+  if (els.minimap) {
+    let mmDrag = false;
+    const panToMinimap = e => {
+      const rect = els.minimap.getBoundingClientRect();
+      const gx = Math.max(0, Math.min(GRID_W - 1, ((e.clientX - rect.left) / rect.width) * GRID_W));
+      const gy = Math.max(0, Math.min(GRID_H - 1, ((e.clientY - rect.top) / rect.height) * GRID_H));
+      const iso = gridToIso(gx, gy);
+      uiState.cam.x = -iso.x;
+      uiState.cam.y = -iso.y;
+    };
+    els.minimap.addEventListener('pointerdown', e => { mmDrag = true; els.minimap.setPointerCapture?.(e.pointerId); panToMinimap(e); });
+    els.minimap.addEventListener('pointermove', e => { if (mmDrag) panToMinimap(e); });
+    els.minimap.addEventListener('pointerup', () => { mmDrag = false; });
+    els.minimap.addEventListener('pointercancel', () => { mmDrag = false; });
+  }
   if (els.rematchBtn) els.rematchBtn.onclick = () => startNewMatch({ biome: BIOMES[biomeIdx].id, aiArchetype: AI_MODES[aiIdx].id });
   const handleExit = () => {
     stop();
@@ -532,6 +655,9 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
       accum -= 0.05;
     }
     renderRtsFrame(ctx, canvas, state, uiState, images);
+    if (minimapCtx && els.minimap) {
+      renderRtsMinimap(minimapCtx, els.minimap, state, uiState.cam, canvas.clientWidth, canvas.clientHeight);
+    }
     if (++hudTick % 6 === 0) {
       updateTopHud();
       renderDeckCards();
@@ -546,8 +672,11 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     syncSpeedBtn();
     const biomeId = opts.biome || BIOMES[biomeIdx].id;
     const archId = opts.aiArchetype || AI_MODES[aiIdx].id;
-    state = createRtsMatch({ seed: Date.now() & 0x7fffffff, biome: biomeId, aiArchetype: archId, ...opts });
+    meta = loadRtsMeta();
+    syncMetaHud();
+    state = createRtsMatch({ seed: Date.now() & 0x7fffffff, biome: biomeId, aiArchetype: archId, cardLevels: meta.cards, ...opts });
     if (els.over) els.over.hidden = true;
+    if (els.metaModal) els.metaModal.hidden = true;
     uiState.tab = 'build';
     uiState.selectedBuild = 'lumber';
     uiState.selectedSkill = null;

@@ -134,7 +134,7 @@ export function inBounds(x, y) {
 /**
  * Generates a balanced 1v1 island/valley map with river crossings, forests, and ore mountains.
  */
-export function createRtsMatch({ seed = 'arteries-1v1', biome = 'valley', vsBot = true, difficulty = 'normal', aiArchetype = 'imperial', recordCommands = true } = {}) {
+export function createRtsMatch({ seed = 'arteries-1v1', biome = 'valley', vsBot = true, difficulty = 'normal', aiArchetype = 'imperial', recordCommands = true, cardLevels = {} } = {}) {
   const sNum = typeof seed === 'number' ? seed : hash(String(seed));
   const rnd = rng(sNum);
   const terrain = Array.from({ length: GRID_H }, () => Array(GRID_W).fill('grass'));
@@ -215,6 +215,11 @@ export function createRtsMatch({ seed = 'arteries-1v1', biome = 'valley', vsBot 
     effects: [], // smoke clouds, explosions, floating loot text
     commandLog: [],
     recordCommands,
+    cardLevels: { ...cardLevels },
+    stats: [
+      { buildingsBuilt: 0, cartsDelivered: 0, unitsTrained: 0, enemyDestroyed: 0 },
+      { buildingsBuilt: 0, cartsDelivered: 0, unitsTrained: 0, enemyDestroyed: 0 },
+    ],
   };
 
   // Place starting Citadels + starter roads & initial bridges at crossings
@@ -286,16 +291,24 @@ export function canPlaceBuilding(state, owner, kindId, x, y) {
   return { ok: true };
 }
 
+function cardLevelMult(state, owner, kindId) {
+  if (owner !== 0 || !state.cardLevels) return 1;
+  const lv = Math.max(1, Math.min(5, Number(state.cardLevels[kindId]) || 1));
+  return 1 + (lv - 1) * 0.08;
+}
+
 function placeBuildingInternal(state, owner, kindId, x, y) {
   const spec = BUILDINGS[kindId];
   const age = state.players[owner]?.age || 1;
   const hpMult = kindId === 'citadel' ? 1 : (1 + (age - 1) * 0.25);
-  const maxHp = Math.round(spec.hp * hpMult);
+  const lvlMult = cardLevelMult(state, owner, kindId);
+  const maxHp = Math.round(spec.hp * hpMult * lvlMult);
   const b = {
     id: state.nextId++,
     owner,
     kind: kindId,
     age,
+    lvlMult,
     x,
     y,
     hp: maxHp,
@@ -325,6 +338,7 @@ export function buildStructure(state, owner, kindId, x, y) {
 
   const b = placeBuildingInternal(state, owner, kindId, x, y);
   recomputeAllSupply(state);
+  if (state.stats?.[owner]) state.stats[owner].buildingsBuilt += 1;
   state.effects.push({ kind: 'build', x, y, ttl: 0.55, maxTtl: 0.55 });
   logCmd(state, owner, 'build', { kindId, x, y });
   return { ok: true, building: b };
@@ -411,21 +425,25 @@ export function trainSquad(state, owner, unitId) {
   pl.gold -= spec.cost.gold;
 
   const spawned = [];
+  const lvlMult = cardLevelMult(state, owner, unitId);
+  const unitMaxHp = Math.round(spec.hp * lvlMult);
   for (let i = 0; i < spec.count; i++) {
     const offset = (i - (spec.count - 1) / 2) * 0.42;
     const u = {
       id: state.nextId++,
       owner,
       kind: unitId,
+      lvlMult,
       x: spawner.x + (owner === 0 ? 0.55 : -0.55),
       y: spawner.y + offset,
-      hp: spec.hp,
-      maxHp: spec.hp,
+      hp: unitMaxHp,
+      maxHp: unitMaxHp,
       cd: 0,
     };
     state.units.push(u);
     spawned.push(u);
   }
+  if (state.stats?.[owner]) state.stats[owner].unitsTrained += spec.count;
   logCmd(state, owner, 'train', { unitId });
   return { ok: true, units: spawned };
 }
@@ -610,6 +628,7 @@ function cleanupDeadBuildings(state) {
     }
     state.effects.push({ kind: 'boom', x: b.x, y: b.y, ttl: 0.65, maxTtl: 0.65 });
     const killer = 1 - b.owner;
+    if (b.kind !== 'road' && state.stats?.[killer]) state.stats[killer].enemyDestroyed += 1;
     state.players[killer].energy = Math.min(state.players[killer].maxEnergy, state.players[killer].energy + 8);
     if (b.kind === 'citadel' && state.winner === null) {
       state.winner = killer;
@@ -709,7 +728,7 @@ export function stepRts(state, dt = TICK_DT) {
             .slice(0, spec.chain);
           if (targets.length > 0) {
             b.fireCd = spec.cooldown / (b.supplied ? 1.0 : 0.55);
-            const dmgEach = Math.round(spec.dmg * supplyMult * ageMult);
+            const dmgEach = Math.round(spec.dmg * supplyMult * ageMult * (b.lvlMult || 1));
             for (const tgt of targets) {
               tgt.hp -= dmgEach;
               state.effects.push({ kind: 'lightning', x: b.x, y: b.y, tx: tgt.x, ty: tgt.y, ttl: 0.25, maxTtl: 0.25 });
@@ -728,7 +747,7 @@ export function stepRts(state, dt = TICK_DT) {
               tx: target.x,
               ty: target.y,
               targetId: target.id,
-              dmg: Math.round(spec.dmg * supplyMult * ageMult),
+              dmg: Math.round(spec.dmg * supplyMult * ageMult * (b.lvlMult || 1)),
               splash: spec.splash || 0,
               progress: 0,
               speed: b.kind === 'mortar' ? 1.9 : 3.8,
@@ -759,6 +778,7 @@ export function stepRts(state, dt = TICK_DT) {
     if (c.hp <= 0) continue;
     if (c.seg >= c.path.length - 1) {
       state.players[c.owner][c.res] += c.amount;
+      if (state.stats?.[c.owner]) state.stats[c.owner].cartsDelivered += 1;
       state.effects.push({
         kind: 'loot', x: c.x, y: c.y,
         text: `+${c.amount}`, color: c.res === 'gold' ? '#fbbf24' : c.res === 'ore' ? '#93c5fd' : '#86efac',
@@ -820,8 +840,9 @@ export function stepRts(state, dt = TICK_DT) {
         if (d <= spec.range + 0.35) {
           if (u.cd <= 0) {
             u.cd = spec.cd;
-            damaged.hp = Math.min(damaged.maxHp, damaged.hp + spec.healRate);
-            state.effects.push({ kind: 'loot', x: damaged.x, y: damaged.y, text: `+${spec.healRate}🔧`, color: '#4ade80', ttl: 0.7, maxTtl: 0.7 });
+            const healAmt = Math.round(spec.healRate * (u.lvlMult || 1));
+            damaged.hp = Math.min(damaged.maxHp, damaged.hp + healAmt);
+            state.effects.push({ kind: 'loot', x: damaged.x, y: damaged.y, text: `+${healAmt}🔧`, color: '#4ade80', ttl: 0.7, maxTtl: 0.7 });
           }
         } else {
           stepTowards(state, u, damaged.x, damaged.y, spec.speed, dt);
@@ -866,7 +887,7 @@ export function stepRts(state, dt = TICK_DT) {
       if (bestUDist <= spec.range) {
         if (u.cd <= 0) {
           u.cd = spec.cd;
-          bestUnit.hp -= spec.dmg;
+          bestUnit.hp -= Math.round(spec.dmg * (u.lvlMult || 1));
         }
       } else {
         stepTowards(state, u, bestUnit.x, bestUnit.y, spec.speed, dt);
@@ -896,7 +917,7 @@ export function stepRts(state, dt = TICK_DT) {
       if (dist <= spec.range + 0.35) {
         if (u.cd <= 0) {
           u.cd = spec.cd;
-          let dmg = spec.dmg;
+          let dmg = spec.dmg * (u.lvlMult || 1);
           if (spec.roadBonus && (bestBldg.kind === 'road' || bestBldg.kind === 'bridge')) dmg *= spec.roadBonus;
           if (spec.bldgBonus) dmg *= spec.bldgBonus;
           bestBldg.hp -= Math.round(dmg);

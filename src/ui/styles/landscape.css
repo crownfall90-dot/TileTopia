@@ -26,7 +26,7 @@
   /* 2. Main Menu: 2-Column Clash-Style Base Showcase + Action Panel */
   html body #scr-menu {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(300px, 420px);
+    grid-template-columns: minmax(0, 1.35fr) minmax(320px, 460px);
     grid-template-rows: auto 1fr;
     align-items: center;
     padding-bottom: max(10px, var(--ib, 0px));
@@ -81,9 +81,10 @@
   html body #scr-rules .scroll > *,
   html body #scr-items .scroll > *,
   html body #scr-inbox .scroll > * {
-    max-width: 900px;
+    max-width: 1400px;
     width: 100%;
     margin-inline: auto;
+    padding-inline: clamp(8px, 2vw, 24px);
   }
 
   html body #scr-shop .daily-shop-grid {

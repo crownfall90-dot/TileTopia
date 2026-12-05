@@ -46,6 +46,12 @@ if [ "$target" = web ]; then
     cp -r app/src/main/assets/rts "$site/rts"
     cp -r app/src/main/assets/rts "$site/staging/rts"
   fi
+  if [ -d web/wasm ]; then
+    mkdir -p app/src/main/assets/wasm "$site/wasm" "$site/staging/wasm"
+    cp -r web/wasm/. app/src/main/assets/wasm/
+    cp -r web/wasm/. "$site/wasm/"
+    cp -r web/wasm/. "$site/staging/wasm/"
+  fi
   cp -r web/icons "$site/icons"
   cp -r web/icons "$site/staging/icons"
   cp web/manifest.webmanifest "$site/"

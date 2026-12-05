@@ -35,11 +35,19 @@ function initMenuHub() {
 }
 
 let rtsCtrl = null;
+function refreshRtsBannerMeta() {
+  const rtsSub = $('#btnLaunchArteries .mrb-tx small');
+  if (!rtsSub || !PG.rts?.loadRtsMeta || !PG.rts?.getLeagueForTrophies) return;
+  const m = PG.rts.loadRtsMeta();
+  const lg = PG.rts.getLeagueForTrophies(m.trophies);
+  rtsSub.textContent = `${lg.icon} ${lg.name} · ${m.trophies} 🏆 · Строй базу и штурмуй в 3 эпохах!`;
+}
+
 function launchArteriesMatch() {
   if (!rtsCtrl && PG.rts && PG.rts.mountRtsController) {
     rtsCtrl = PG.rts.mountRtsController({
       root: $('#scr-rts'),
-      onExit: () => show('menu'),
+      onExit: () => { refreshRtsBannerMeta(); show('menu'); },
       onSound: kind => {
         if (typeof beep === 'function') beep(kind);
         if (typeof haptic === 'function') haptic(kind === 'big' || kind === 'win' ? 'warning' : 'light');
@@ -49,6 +57,7 @@ function launchArteriesMatch() {
           giveCoins('tiles', 35);
           saveWallet();
         }
+        refreshRtsBannerMeta();
       },
     });
   }
@@ -58,6 +67,7 @@ function launchArteriesMatch() {
 
 const rtsBannerBtn = $('#btnLaunchArteries');
 if (rtsBannerBtn) rtsBannerBtn.onclick = launchArteriesMatch;
+refreshRtsBannerMeta();
 
 function initModeSheet() {
   PG.ui.bindModeSheet({

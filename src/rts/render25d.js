@@ -538,3 +538,60 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
 
   ctx.restore();
 }
+
+export function renderRtsMinimap(ctx, canvas, state, cam, mainW, mainH) {
+  if (!ctx || !canvas || !state) return;
+  const w = canvas.width;
+  const h = canvas.height;
+  const cw = w / GRID_W;
+  const ch = h / GRID_H;
+  const pal = BIOME_PALETTES[state.biome] || BIOME_PALETTES.valley;
+
+  ctx.clearRect(0, 0, w, h);
+  for (let gy = 0; gy < GRID_H; gy++) {
+    for (let gx = 0; gx < GRID_W; gx++) {
+      const t = state.terrain[gy][gx];
+      ctx.fillStyle = t === 'water' ? pal.water
+        : t === 'forest' ? pal.forestBase
+        : t === 'mountain' ? pal.mountainBase
+        : t === 'sand' ? pal.sandA
+        : pal.grassB;
+      ctx.fillRect(gx * cw, gy * ch, Math.ceil(cw), Math.ceil(ch));
+    }
+  }
+
+  for (const b of state.buildings) {
+    if (b.hp <= 0) continue;
+    if (b.kind === 'road' || b.kind === 'bridge') {
+      ctx.fillStyle = b.supplied ? '#fbbf24' : '#94a3b8';
+      ctx.fillRect(b.x * cw + 1, b.y * ch + 1, Math.max(2, cw - 2), Math.max(2, ch - 2));
+    } else {
+      ctx.fillStyle = b.owner === 0 ? '#3b82f6' : '#ef4444';
+      const pad = b.kind === 'citadel' ? 0 : 0.6;
+      ctx.fillRect(b.x * cw + pad, b.y * ch + pad, Math.max(3, cw - pad * 2), Math.max(3, ch - pad * 2));
+    }
+  }
+
+  for (const u of state.units) {
+    if (u.hp <= 0) continue;
+    ctx.fillStyle = u.owner === 0 ? '#bae6fd' : '#fecaca';
+    ctx.fillRect(u.x * cw - 1, u.y * ch - 1, 2.5, 2.5);
+  }
+
+  // Camera viewport indicator
+  if (cam && mainW > 0 && mainH > 0) {
+    const tl = screenToGrid(0, 0, cam, mainW, mainH);
+    const br = screenToGrid(mainW, mainH, cam, mainW, mainH);
+    const minX = Math.max(0, Math.min(GRID_W, tl.gx));
+    const minY = Math.max(0, Math.min(GRID_H, tl.gy));
+    const maxX = Math.max(0, Math.min(GRID_W, br.gx));
+    const maxY = Math.max(0, Math.min(GRID_H, br.gy));
+    const rx = Math.min(minX, maxX) * cw;
+    const ry = Math.min(minY, maxY) * ch;
+    const rw = Math.max(6, Math.abs(maxX - minX) * cw);
+    const rh = Math.max(4, Math.abs(maxY - minY) * ch);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(rx, ry, rw, rh);
+  }
+}

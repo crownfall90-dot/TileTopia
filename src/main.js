@@ -57,6 +57,7 @@ import * as tutorial from './game/tutorial.js';
 import * as rtsSim from './rts/sim.js';
 import * as rtsRender from './rts/render25d.js';
 import * as rtsUi from './rts/ui.js';
+import * as rtsMeta from './rts/meta.js';
 
 export const engine = {rng, hash, TYPES, normEdge, rareName, deckList, isRareTile, board, scoring, bots, hex, square, world: worldEngine, hybrid};
 
@@ -68,4 +69,4 @@ export const app = {web, update, telegram, splash};
 export const account = {google, sync, auth};
 export const ui = {icons, shop, progress: progressUi, owner, feedback, hud, results, setup: setupUi, menu: gameMenu, inbox, playerCard, consent, preferences, escape, bindModeSheet};
 export const game = {...stateGame, camera, world, turns, timers, tutorial};
-export const rts = {...rtsSim, ...rtsRender, ...rtsUi};
+export const rts = {...rtsSim, ...rtsRender, ...rtsUi, ...rtsMeta};

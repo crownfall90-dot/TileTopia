@@ -1,6 +1,8 @@
 /* ---------- Living Arteries 1v1 RTS (#scr-rts) — Clash-style Landscape HUD ---------- */
 .rts-screen {
-  position: relative;
+  position: absolute;
+  inset: 0;
+  padding: 0 !important;
   width: 100%;
   height: 100%;
   background: #0b2239;
@@ -369,6 +371,146 @@
     top: 44px;
     max-width: 86vw;
   }
+}
+
+.rts-supply-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.22);
+  border: 1px solid rgba(52, 211, 153, 0.55);
+  color: #a7f3d0;
+  font: 700 11px var(--f-body);
+  white-space: nowrap;
+}
+.rts-supply-pill.warn {
+  background: rgba(245, 158, 11, 0.25);
+  border-color: rgba(251, 191, 36, 0.75);
+  color: #fde68a;
+}
+
+.rts-meta-btn {
+  border-color: rgba(251, 191, 36, 0.5);
+  color: #fde68a;
+}
+
+.rts-minimap-wrap {
+  position: absolute;
+  left: max(10px, var(--il, env(safe-area-inset-left, 0px)));
+  bottom: max(10px, var(--ib, env(safe-area-inset-bottom, 0px)));
+  z-index: 6;
+  padding: 4px;
+  border-radius: 10px;
+  background: rgba(10, 18, 36, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(6px);
+}
+#rtsMinimap {
+  display: block;
+  width: 136px;
+  height: 86px;
+  border-radius: 6px;
+  cursor: pointer;
+  touch-action: none;
+}
+@media (max-width: 740px) {
+  .rts-minimap-wrap { display: none; }
+}
+
+.rts-over-stars {
+  font-size: 24px;
+  letter-spacing: 4px;
+  color: #fbbf24;
+  margin-bottom: 4px;
+  text-shadow: 0 2px 10px rgba(251, 191, 36, 0.45);
+}
+.rts-over-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 11px;
+  color: #cbd5e1;
+}
+.rts-over-stats b { color: #f8fafc; }
+
+.rts-meta-card {
+  max-width: 640px;
+  width: min(94vw, 640px);
+  max-height: 86vh;
+  overflow-y: auto;
+  background: linear-gradient(180deg, #16223b, #0e172a);
+  border: 1.5px solid rgba(242, 184, 75, 0.5);
+  border-radius: 18px;
+  padding: 14px 16px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65);
+}
+.rts-meta-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.rts-meta-head h3 { margin: 0; font: 800 17px var(--f-display); color: #fde68a; }
+.rts-meta-head small { color: #cbd5e1; font-size: 12px; }
+.rts-chest-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  color: #fef3c7;
+  font: 700 12px var(--f-body);
+}
+.rts-upgrade-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 640px) {
+  .rts-upgrade-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.rts-upg-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.rts-upg-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.rts-upg-top img { width: 28px; height: 28px; object-fit: contain; }
+.rts-upg-top b { display: block; font-size: 11px; color: #f8fafc; }
+.rts-upg-top small { font-size: 10px; color: #93c5fd; }
+.rts-upg-btn {
+  width: 100%;
+  padding: 5px 6px;
+  border-radius: 8px;
+  border: 1px solid rgba(251, 191, 36, 0.5);
+  background: rgba(245, 158, 11, 0.24);
+  color: #fef08a;
+  font: 800 11px var(--f-body);
+  cursor: pointer;
+}
+.rts-upg-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 /* Home screen Living Arteries featured launch banner */
