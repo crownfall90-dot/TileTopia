@@ -1,0 +1,72 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+test('RTS Living Arteries: terrain harvesting, BFS road supply, and bridge sabotage', async () => {
+  const rts = await import('../src/rts/sim.js');
+  const state = rts.createRtsMatch({ seed: 4242, vsBot: false });
+
+  assert.equal(state.players.length, 2);
+  const c0 = state.buildings.find(b => b.owner === 0 && b.kind === 'citadel');
+  assert.ok(c0 && c0.supplied);
+
+  // Lumber mill requires adjacent forest
+  assert.equal(rts.canPlaceBuilding(state, 0, 'lumber', 5, 6).ok, false);
+  // (2, 3) is adjacent to forest at (1, 3) and (1, 2)
+  assert.equal(rts.canPlaceBuilding(state, 0, 'lumber', 2, 3).ok, true);
+
+  const built = rts.buildStructure(state, 0, 'lumber', 2, 3);
+  assert.equal(built.ok, true);
+  assert.equal(built.building.supplied, false, 'Not connected to Citadel road yet');
+
+  // Connect (2,3) -> (3,3)..(3,8) down to starter road (3,9)
+  state.players[0].wood = 500;
+  for (let y = 3; y <= 8; y++) {
+    assert.equal(rts.buildStructure(state, 0, 'road', 3, y).ok, true);
+  }
+  assert.equal(built.building.supplied, true, 'Connected to Citadel via road chain!');
+
+  // Advance simulation so Lumber Mill dispatches a physical supply cart!
+  for (let i = 0; i < 60; i++) rts.stepRts(state, 0.05);
+  assert.ok(state.carts.length >= 1, 'Extractor dispatched physical supply cart');
+
+  // Sever road at (3, 6) -> Lumber Mill immediately loses supply!
+  const midRoad = rts.getBuildingAt(state, 3, 6);
+  midRoad.hp = 0;
+  rts.stepRts(state, 0.05);
+  const stillThere = state.buildings.find(b => b.id === built.building.id);
+  rts.recomputeAllSupply(state);
+  assert.equal(stillThere.supplied, false);
+});
+
+test('RTS Living Arteries: Age I->II->III evolution, squad training, Commander skills, and AI opponent', async () => {
+  const rts = await import('../src/rts/sim.js');
+  const state = rts.createRtsMatch({ seed: 777, vsBot: true });
+  const me = state.players[0];
+  me.wood = 900;
+  me.ore = 900;
+  me.gold = 900;
+  me.energy = 100;
+
+  // Knight is locked in Age 1
+  assert.equal(rts.trainSquad(state, 0, 'knight').reason, 'locked_age');
+
+  // Upgrade to Age 2 & Age 3
+  assert.equal(rts.upgradeAge(state, 0).age, 2);
+  assert.equal(rts.trainSquad(state, 0, 'knight').ok, true);
+  assert.equal(rts.upgradeAge(state, 0).age, 3);
+  assert.equal(rts.trainSquad(state, 0, 'golem').ok, true);
+
+  // Cast Commander Flare & Barrage
+  assert.equal(rts.castCommanderSkill(state, 0, 'flare', 10, 10).ok, true);
+  assert.ok(me.flare);
+
+  const foeCitadel = state.buildings.find(b => b.owner === 1 && b.kind === 'citadel');
+  const hpBefore = foeCitadel.hp;
+  assert.equal(rts.castCommanderSkill(state, 0, 'barrage', foeCitadel.x, foeCitadel.y).ok, true);
+  assert.ok(foeCitadel.hp < hpBefore);
+
+  // Step 8 seconds so AI Commander builds economy and trains units
+  for (let i = 0; i < 160; i++) rts.stepRts(state, 0.05);
+  const aiBldgs = state.buildings.filter(b => b.owner === 1);
+  assert.ok(aiBldgs.length > 5, 'AI Commander actively expands base');
+});

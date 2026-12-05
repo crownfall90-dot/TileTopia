@@ -5,7 +5,7 @@
 > **Тестовая среда (Staging):** отдельный пакет `app.crownfall.tiletopia.test`, авто-публикация в `staging-latest`.
 > **Тесты:** набор v300 включает проверки запуска Android, браузерные сценарии и 24 эталонные партии. Для браузерных проверок установи Playwright Chromium и предварительно выполни `npm run build` (создаёт `build/bundle/pg.js`).
 > **Ветка аудита (`fix/audit-security-bugs`):** включает аудит безопасности и исправления багов (экранирование HTML, исправление экономики/сети/staging-гейта, защита обновлений Android/SW/Telegram, ужесточение CI и правил Firebase + тесты `tests/security-audit-2026-12.test.cjs`).
-> **Свежая передача контекста:** [журнал выпуска](docs/coordination/HANDOFF.md), [план развития архитектуры](docs/ENGINEERING-ROADMAP.md) и [пакет Google Play](docs/product/PLAY-RELEASE.md).
+> **Свежая передача контекста:** [**ROADMAP перехода на стратегию «Живые Артерии» (1v1 RTS)**](docs/ROADMAP-RTS-OVERHAUL.md), [геймдизайн и правила](docs/GAME-DESIGN-LIVING-ARTERIES.md), [журнал выпуска](docs/coordination/HANDOFF.md), [план развития архитектуры](docs/ENGINEERING-ROADMAP.md) и [пакет Google Play](docs/product/PLAY-RELEASE.md).
 > **Правило выпуска:** сразу после любого проверенного исправления необходимо выпустить обновление с этим исправлением (пересобрать `wrap-web.sh`, прогнать тесты, закоммитить, запушить в `main` и запустить `Promote to Production`).
 
 ---

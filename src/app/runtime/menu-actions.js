@@ -34,6 +34,27 @@ function initMenuHub() {
   };
 }
 
+let rtsCtrl = null;
+function launchArteriesMatch() {
+  if (!rtsCtrl && PG.rts && PG.rts.mountRtsController) {
+    rtsCtrl = PG.rts.mountRtsController({
+      root: $('#scr-rts'),
+      onExit: () => show('menu'),
+      onMatchEnd: ({ winner }) => {
+        if (winner === 0 && typeof giveCoins === 'function') {
+          giveCoins('tiles', 35);
+          saveWallet();
+        }
+      },
+    });
+  }
+  show('rts');
+  rtsCtrl?.startNewMatch();
+}
+
+const rtsBannerBtn = $('#btnLaunchArteries');
+if (rtsBannerBtn) rtsBannerBtn.onclick = launchArteriesMatch;
+
 function initModeSheet() {
   PG.ui.bindModeSheet({
     backdrop: $('#modeSheetBackdrop'),
@@ -44,6 +65,7 @@ function initModeSheet() {
     reducedMotion: RM,
     onSelect: mode => { wallet.playMode = mode; saveWallet(); },
     onPlay: mode => {
+      if (mode === 'arteries') return launchArteriesMatch();
       if (mode === 'world') {
         Object.assign(setup.rules, MODES.classic.set, {mode: 'classic', world: true});
         return openSetup('bots');

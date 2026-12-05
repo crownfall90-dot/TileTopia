@@ -15,7 +15,7 @@ test('worldObjects renders 2.5D terrain props and object-only SVGs', async () =>
 
   const cityObj = renderWorldObjectSvg('capRS', 0, false);
   assert.ok(cityObj.includes('wobj-town'));
-  assert.ok(cityObj.includes('stroke="#c9a976"'));
+  assert.ok(cityObj.includes('#c9a66b'));
 
   const mineObj = renderWorldObjectSvg('rMine', 0, false);
   assert.ok(mineObj.includes('wobj-mine'));

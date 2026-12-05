@@ -42,6 +42,10 @@ if [ "$target" = web ]; then
     cp -r app/src/main/assets/hex "$site/hex"
     cp -r app/src/main/assets/hex "$site/staging/hex"
   fi
+  if [ -d app/src/main/assets/rts ]; then              # Living Arteries 3D Forma+Blender sprites
+    cp -r app/src/main/assets/rts "$site/rts"
+    cp -r app/src/main/assets/rts "$site/staging/rts"
+  fi
   cp -r web/icons "$site/icons"
   cp -r web/icons "$site/staging/icons"
   cp web/manifest.webmanifest "$site/"

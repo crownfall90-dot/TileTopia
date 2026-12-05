@@ -1,0 +1,334 @@
+// Interactive controller & tactical HUD for "Living Arteries" (Живые Артерии 1v1 RTS).
+import {
+  AGES, BUILDINGS, UNITS, SKILLS, GRID_W, GRID_H,
+  createRtsMatch, stepRts, buildStructure, upgradeAge, trainSquad, castCommanderSkill,
+} from './sim.js';
+import { createSpriteBank, gridToIso, screenToGrid, renderRtsFrame } from './render25d.js';
+
+const BUILD_ORDER = ['road', 'bridge', 'lumber', 'mine', 'farm', 'barracks', 'tower', 'mortar'];
+const UNIT_ORDER = ['militia', 'saboteur', 'knight', 'golem'];
+const SKILL_ORDER = ['flare', 'smoke', 'barrage'];
+
+function fmtCost(cost) {
+  const parts = [];
+  if (cost.wood) parts.push(`🌲${cost.wood}`);
+  if (cost.ore) parts.push(`⛏️${cost.ore}`);
+  if (cost.gold) parts.push(`🪙${cost.gold}`);
+  return parts.join(' ');
+}
+
+function fmtTime(sec) {
+  const rem = Math.max(0, Math.ceil(sec));
+  const m = Math.floor(rem / 60);
+  const s = rem % 60;
+  return `${m}:${s < 10 ? '0' : ''}${s}`;
+}
+
+export function mountRtsController({ root, onExit, onMatchEnd } = {}) {
+  if (!root) return null;
+  const canvas = root.querySelector('#rtsCanvas');
+  const ctx = canvas.getContext('2d');
+  const images = createSpriteBank('rts/');
+
+  let state = null;
+  let rafId = 0;
+  let lastTs = 0;
+  let accum = 0;
+  let hudTick = 0;
+
+  const uiState = {
+    tab: 'build', // 'build' | 'units' | 'skills'
+    selectedBuild: 'lumber',
+    selectedSkill: null,
+    cam: { x: 0, y: 0, zoom: 0.92 },
+  };
+
+  const els = {
+    wood: root.querySelector('#rtsWood'),
+    ore: root.querySelector('#rtsOre'),
+    gold: root.querySelector('#rtsGold'),
+    energy: root.querySelector('#rtsEnergy'),
+    timer: root.querySelector('#rtsTimer'),
+    myHp: root.querySelector('#rtsMyHp'),
+    foeHp: root.querySelector('#rtsFoeHp'),
+    ageBtn: root.querySelector('#rtsAgeBtn'),
+    hint: root.querySelector('#rtsHint'),
+    cards: root.querySelector('#rtsCards'),
+    tabs: [...root.querySelectorAll('[data-rts-tab]')],
+    over: root.querySelector('#rtsOver'),
+    overTitle: root.querySelector('#rtsOverTitle'),
+    overSub: root.querySelector('#rtsOverSub'),
+    rematchBtn: root.querySelector('#rtsRematchBtn'),
+    exitBtn: root.querySelector('#rtsExitBtn'),
+    backBtn: root.querySelector('#rtsBackBtn'),
+    homeBtn: root.querySelector('#rtsHomeBtn'),
+  };
+
+  function centerOnPlayerCitadel() {
+    const cit = state?.buildings.find(b => b.owner === 0 && b.kind === 'citadel');
+    const gx = cit ? cit.x + 3 : GRID_W * 0.45;
+    const gy = cit ? cit.y - 2 : GRID_H * 0.55;
+    const iso = gridToIso(gx, gy);
+    uiState.cam.x = -iso.x;
+    uiState.cam.y = -iso.y;
+    uiState.cam.zoom = (window.innerWidth || 400) < 460 ? 0.78 : 0.96;
+  }
+
+  function setHint(msg) {
+    if (els.hint) els.hint.textContent = msg;
+  }
+
+  function renderDeckCards() {
+    if (!state || !els.cards) return;
+    const me = state.players[0];
+    els.tabs.forEach(t => t.classList.toggle('active', t.dataset.rtsTab === uiState.tab));
+
+    if (uiState.tab === 'build') {
+      els.cards.innerHTML = BUILD_ORDER.map(id => {
+        const b = BUILDINGS[id];
+        const locked = me.age < b.minAge;
+        const canAfford = me.wood >= b.cost.wood && me.ore >= b.cost.ore && me.gold >= b.cost.gold;
+        const active = uiState.selectedBuild === id;
+        return `<button type="button" class="rts-card${active ? ' sel' : ''}${locked || !canAfford ? ' dim' : ''}" data-build="${id}" ${locked ? 'disabled' : ''}>
+          <span class="rc-ic">${b.icon}</span>
+          <b class="rc-nm">${b.name}</b>
+          <small class="rc-cost">${locked ? `Эпоха ${b.minAge}` : fmtCost(b.cost)}</small>
+        </button>`;
+      }).join('');
+    } else if (uiState.tab === 'units') {
+      els.cards.innerHTML = UNIT_ORDER.map(id => {
+        const u = UNITS[id];
+        const locked = me.age < u.minAge;
+        const canAfford = me.wood >= u.cost.wood && me.ore >= u.cost.ore && me.gold >= u.cost.gold;
+        return `<button type="button" class="rts-card${locked || !canAfford ? ' dim' : ''}" data-unit="${id}" ${locked ? 'disabled' : ''}>
+          <span class="rc-ic">${u.icon}</span>
+          <b class="rc-nm">${u.name} ×${u.count}</b>
+          <small class="rc-cost">${locked ? `Эпоха ${u.minAge}` : fmtCost(u.cost)}</small>
+        </button>`;
+      }).join('');
+    } else {
+      els.cards.innerHTML = SKILL_ORDER.map(id => {
+        const s = SKILLS[id];
+        const active = uiState.selectedSkill === id;
+        const canAfford = me.energy >= s.energy;
+        return `<button type="button" class="rts-card${active ? ' sel' : ''}${!canAfford ? ' dim' : ''}" data-skill="${id}">
+          <span class="rc-ic">${s.icon}</span>
+          <b class="rc-nm">${s.name}</b>
+          <small class="rc-cost">⚡${s.energy}</small>
+        </button>`;
+      }).join('');
+    }
+  }
+
+  function updateTopHud() {
+    if (!state) return;
+    const me = state.players[0];
+    els.wood.textContent = Math.floor(me.wood);
+    els.ore.textContent = Math.floor(me.ore);
+    els.gold.textContent = Math.floor(me.gold);
+    els.energy.textContent = Math.floor(me.energy);
+
+    const left = state.maxTime - state.time;
+    els.timer.textContent = state.suddenDeath ? '⚡ ШТУРМ!' : fmtTime(left);
+
+    const c0 = state.buildings.find(b => b.owner === 0 && b.kind === 'citadel');
+    const c1 = state.buildings.find(b => b.owner === 1 && b.kind === 'citadel');
+    if (els.myHp) els.myHp.style.width = `${c0 ? Math.max(0, (c0.hp / c0.maxHp) * 100) : 0}%`;
+    if (els.foeHp) els.foeHp.style.width = `${c1 ? Math.max(0, (c1.hp / c1.maxHp) * 100) : 0}%`;
+
+    const ageSpec = AGES[me.age];
+    if (els.ageBtn) {
+      if (!ageSpec.nextCost) {
+        els.ageBtn.disabled = true;
+        els.ageBtn.textContent = '⚙️ Эпоха III (Макс)';
+      } else {
+        const c = ageSpec.nextCost;
+        const ok = me.wood >= c.wood && me.ore >= c.ore && me.gold >= c.gold;
+        els.ageBtn.disabled = !ok;
+        els.ageBtn.textContent = `⬆️ В Эпоху ${me.age + 1} (${fmtCost(c)})`;
+      }
+    }
+
+    if (state.winner !== null && els.over && els.over.hidden) {
+      els.over.hidden = false;
+      const won = state.winner === 0;
+      els.overTitle.textContent = state.winner === 'draw' ? 'Боевая ничья!' : won ? 'Победа! Цитадель взята!' : 'Поражение';
+      els.overSub.textContent = won
+        ? 'Ваши живые артерии снабжения обеспечили решающий штурм! +35 🪙'
+        : 'Соперник прорвал оборону вашей Цитадели. Попробуйте перерезать его мосты диверсантами!';
+      if (typeof onMatchEnd === 'function') onMatchEnd({ winner: state.winner });
+    }
+  }
+
+  // Pointer pan, wheel zoom, & tap-to-build / tap-to-cast
+  let drag = null;
+  canvas.addEventListener('pointerdown', e => {
+    canvas.setPointerCapture?.(e.pointerId);
+    drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, cx: uiState.cam.x, cy: uiState.cam.y, moved: false };
+  });
+
+  canvas.addEventListener('pointermove', e => {
+    if (!drag || drag.id !== e.pointerId) return;
+    const dx = e.clientX - drag.sx;
+    const dy = e.clientY - drag.sy;
+    if (Math.hypot(dx, dy) > 7) drag.moved = true;
+    if (drag.moved) {
+      uiState.cam.x = drag.cx + dx / uiState.cam.zoom;
+      uiState.cam.y = drag.cy + dy / uiState.cam.zoom;
+    }
+  });
+
+  canvas.addEventListener('pointerup', e => {
+    if (!drag || drag.id !== e.pointerId) return;
+    const wasTap = !drag.moved;
+    drag = null;
+    if (!wasTap || !state || state.winner !== null) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const { gx, gy } = screenToGrid(e.clientX - rect.left, e.clientY - rect.top, uiState.cam, rect.width, rect.height);
+    const tx = Math.round(gx);
+    const ty = Math.round(gy);
+
+    if (uiState.tab === 'skills' && uiState.selectedSkill) {
+      const res = castCommanderSkill(state, 0, uiState.selectedSkill, gx, gy);
+      if (res.ok) {
+        setHint(`Приказ «${SKILLS[uiState.selectedSkill].name}» выполнен!`);
+        uiState.selectedSkill = null;
+        renderDeckCards();
+      } else {
+        setHint('Недостаточно энергии штаба ⚡');
+      }
+      return;
+    }
+
+    if (uiState.tab === 'build' && uiState.selectedBuild) {
+      const res = buildStructure(state, 0, uiState.selectedBuild, tx, ty);
+      if (res.ok) {
+        const b = BUILDINGS[uiState.selectedBuild];
+        setHint(b.harvest && !res.building.supplied
+          ? `${b.name} построена! Протяните к ней дорогу 🛤️ от Цитадели для обозов!`
+          : `${b.name} построена!`);
+        renderDeckCards();
+      } else {
+        const reasons = {
+          need_forest: 'Лесопилку нужно ставить рядом с лесом 🌲',
+          need_mountain: 'Рудник ставится вплотную к горам ⛏️',
+          need_water: 'Мост строится только на клетках реки 🌊',
+          no_resources: 'Не хватает ресурсов для постройки',
+          occupied: 'Клетка уже занята',
+          too_far: 'Стройте на своём берегу или рядом со своими дорогами',
+          blocked_terrain: 'Здесь нельзя строить (вода/скалы/чаща)',
+        };
+        setHint(reasons[res.reason] || 'Сюда нельзя поставить объект');
+      }
+    }
+  });
+
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.12 : 0.89;
+    uiState.cam.zoom = Math.max(0.55, Math.min(2.1, uiState.cam.zoom * factor));
+  }, { passive: false });
+
+  els.tabs.forEach(btn => {
+    btn.onclick = () => {
+      uiState.tab = btn.dataset.rtsTab;
+      if (uiState.tab !== 'build') uiState.selectedBuild = null;
+      else if (!uiState.selectedBuild) uiState.selectedBuild = 'road';
+      if (uiState.tab !== 'skills') uiState.selectedSkill = null;
+      renderDeckCards();
+      setHint(
+        uiState.tab === 'build'
+          ? 'Выберите здание и нажмите на подсвеченную зелёную клетку карты'
+          : uiState.tab === 'units'
+            ? 'Нажмите на отряд для немедленной отправки из Казарм / Цитадели'
+            : 'Выберите приказ штаба и укажите точку удара/манёвра на карте'
+      );
+    };
+  });
+
+  els.cards?.addEventListener('click', e => {
+    const btn = e.target.closest('button');
+    if (!btn || !state) return;
+    if (btn.dataset.build) {
+      uiState.selectedBuild = uiState.selectedBuild === btn.dataset.build ? null : btn.dataset.build;
+      if (uiState.selectedBuild) setHint(BUILDINGS[uiState.selectedBuild].desc);
+      renderDeckCards();
+    } else if (btn.dataset.unit) {
+      const res = trainSquad(state, 0, btn.dataset.unit);
+      if (res.ok) {
+        setHint(`Отряд «${UNITS[btn.dataset.unit].name}» выступил в поход!`);
+        renderDeckCards();
+      } else {
+        setHint('Не хватает ресурсов на отряд');
+      }
+    } else if (btn.dataset.skill) {
+      uiState.selectedSkill = uiState.selectedSkill === btn.dataset.skill ? null : btn.dataset.skill;
+      if (uiState.selectedSkill) setHint(`${SKILLS[uiState.selectedSkill].desc} — нажмите на карту!`);
+      renderDeckCards();
+    }
+  });
+
+  if (els.ageBtn) {
+    els.ageBtn.onclick = () => {
+      if (!state) return;
+      const res = upgradeAge(state, 0);
+      if (res.ok) {
+        setHint(`Переход завершён: ${AGES[res.age].name}! Открыты новые войска и технологии!`);
+        renderDeckCards();
+        updateTopHud();
+      }
+    };
+  }
+
+  if (els.homeBtn) els.homeBtn.onclick = centerOnPlayerCitadel;
+  if (els.rematchBtn) els.rematchBtn.onclick = () => startNewMatch();
+  const handleExit = () => {
+    stop();
+    if (typeof onExit === 'function') onExit();
+  };
+  if (els.exitBtn) els.exitBtn.onclick = handleExit;
+  if (els.backBtn) els.backBtn.onclick = handleExit;
+
+  function frame(ts) {
+    if (!state) return;
+    if (!lastTs) lastTs = ts;
+    const elapsed = Math.min(0.15, (ts - lastTs) / 1000);
+    lastTs = ts;
+    accum += elapsed;
+    while (accum >= 0.05) {
+      stepRts(state, 0.05);
+      accum -= 0.05;
+    }
+    renderRtsFrame(ctx, canvas, state, uiState, images);
+    if (++hudTick % 6 === 0) {
+      updateTopHud();
+      renderDeckCards();
+    }
+    rafId = requestAnimationFrame(frame);
+  }
+
+  function startNewMatch(opts = {}) {
+    cancelAnimationFrame(rafId);
+    state = createRtsMatch({ seed: Date.now() & 0x7fffffff, ...opts });
+    if (els.over) els.over.hidden = true;
+    uiState.tab = 'build';
+    uiState.selectedBuild = 'lumber';
+    uiState.selectedSkill = null;
+    centerOnPlayerCitadel();
+    renderDeckCards();
+    updateTopHud();
+    setHint('Постройте Лесопилку у леса 🌲, Рудник у гор ⛏️ и соедините их Дорогой 🛤️ с Цитаделью!');
+    lastTs = 0;
+    accum = 0;
+    rafId = requestAnimationFrame(frame);
+  }
+
+  function stop() {
+    cancelAnimationFrame(rafId);
+    rafId = 0;
+    state = null;
+  }
+
+  return { startNewMatch, stop, getState: () => state };
+}

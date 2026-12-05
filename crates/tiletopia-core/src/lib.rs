@@ -2,6 +2,7 @@
 
 pub mod grid;
 pub mod rng;
+pub mod rts;
 pub mod world;
 
 use wasm_bindgen::prelude::*;
@@ -37,4 +38,13 @@ pub fn can_place_on_terrain(tile_type: &str, terrain: &str) -> bool {
 #[wasm_bindgen]
 pub fn terrain_score_bonus(tile_type: &str, terrain: &str) -> i32 {
     core_terrain_bonus(tile_type, TerrainKind::from_str_lossy(terrain))
+}
+
+#[wasm_bindgen]
+pub fn compute_supplied_ids_json(buildings_json: &str, owner: u8) -> String {
+    let Ok(list) = serde_json::from_str::<Vec<rts::RtsBuilding>>(buildings_json) else {
+        return "[]".to_string();
+    };
+    let ids: Vec<u32> = rts::compute_supplied_building_ids(&list, owner).into_iter().collect();
+    serde_json::to_string(&ids).unwrap_or_else(|_| "[]".to_string())
 }

@@ -1,4 +1,4 @@
-const labels = {online: 'Онлайн', lobby: 'С друзьями', bots: 'С ботами', local: 'На одном устройстве', world: 'Живой мир (тест)'};
+const labels = {arteries: 'Живые Артерии 1v1', online: 'Онлайн', lobby: 'С друзьями', bots: 'С ботами', local: 'На одном устройстве', world: 'Живой мир (тест)'};
 
 export function bindModeSheet({backdrop, opener, closeButton, playButton, initial, onSelect, onPlay, reducedMotion}) {
   const choices = [...backdrop.querySelectorAll('[data-mode-action]')];
