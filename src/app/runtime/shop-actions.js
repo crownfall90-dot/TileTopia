@@ -4,25 +4,6 @@ const escShopText = v => (PG.ui && PG.ui.escape && PG.ui.escape.escapeHtml)
   ? PG.ui.escape.escapeHtml(v)
   : String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-function showStallCategoryModal(info) {
-  const old = document.getElementById('stallHintModal'); if (old) old.remove();
-  const m = document.createElement('div');
-  m.id = 'stallHintModal';
-  m.className = 'over stall-hint-modal';
-  m.style.position = 'fixed';
-  m.innerHTML = '<div class="ocard stall-hint-card">'
-    + '<div class="shm-head"><div class="shm-icon">' + (info.icon || 'ℹ️') + '</div><h3>' + escShopText(info.title) + '</h3></div>'
-    + '<div class="shm-body">'
-    + '<div class="shm-row"><b>Что это такое:</b><p>' + escShopText(info.what) + '</p></div>'
-    + '<div class="shm-row"><b>Где увидят:</b><p>' + escShopText(info.where) + '</p></div>'
-    + '</div>'
-    + '<button class="cta wide shm-btn" id="shmClose">Понятно</button>'
-    + '</div>';
-  document.body.append(m);
-  const close = () => { m.classList.add('fading'); setTimeout(() => m.remove(), 160); };
-  m.onclick = e => { if (e.target === m || e.target.closest('#shmClose')) close(); };
-}
-
 function showShopItemModal(kind, key, name, price) {
   const old = document.getElementById('shopItemModal');
   if (old) old.remove();
@@ -174,68 +155,7 @@ function showShopItemModal(kind, key, name, price) {
 }
 
 (function initDailyShop() {
-  const STALL_CAT_INFO = {
-    'stall-avatars': {
-      icon: '🖼️',
-      title: 'Прилавок картинок профиля',
-      what: 'Аватарки, уникальные прямоугольные баннеры и новые формы обрамления аватара.',
-      where: 'В главном меню, окне профиля и карточке игрока для всех соперников.'
-    },
-    'stall-figures': {
-      icon: '♟️',
-      title: 'Прилавок резных фигурок',
-      what: 'Уникальные фигурки персонажей (миплы), которыми вы совершаете ходы и занимаете владения.',
-      where: 'На игровом столе во время партий и на пьедестале в карточке профиля.'
-    },
-    'stall-frames': {
-      icon: '👑',
-      title: 'Прилавок благородных рамок',
-      what: 'Художественные золотые, серебряные, резные и мистические оправы для аватара.',
-      where: 'Вокруг вашего аватара в меню, профиле, чате и за игровым столом.'
-    },
-    'stall-statuses': {
-      icon: '📜',
-      title: 'Прилавок почётных статусов',
-      what: 'Благородные титулы и почётные звания, подчёркивающие ваш опыт и характер.',
-      where: 'Под вашим именем в главном меню, профиле и списке игроков в лобби.'
-    },
-    'stall-emotes': {
-      icon: '🎭',
-      title: 'Прилавок живых эмоций',
-      what: 'Быстрые анимированные реакции для живого выражения эмоций в партии.',
-      where: 'В круговом меню реакций во время онлайн и локальных партий.'
-    },
-    'stall-phrases': {
-      icon: '💬',
-      title: 'Прилавок крылатых фраз',
-      what: 'Тактические реплики и остроумные цитаты для общения с соперниками.',
-      where: 'В быстром чате во время партии над вашим аватаром.'
-    }
-  };
-
   document.addEventListener('click', e => {
-    const hintBtn = e.target.closest('[data-stall-hint], .stall-hint-btn');
-    if (hintBtn) {
-      e.preventDefault();
-      e.stopPropagation();
-      let cat = hintBtn.dataset.stallHint || '';
-      if (!cat) {
-        const stallEl = hintBtn.closest('.shop-stall');
-        if (stallEl) {
-          const match = stallEl.className.match(/stall-[a-z]+/);
-          if (match) cat = match[0];
-        }
-      }
-      const info = STALL_CAT_INFO[cat] || {
-        icon: 'ℹ️',
-        title: 'О прилавке',
-        what: 'Уникальные предметы для украшения профиля и игрового стола.',
-        where: 'В вашем профиле и во время партий.'
-      };
-      showStallCategoryModal(info);
-      return;
-    }
-
     const buyBtn = e.target.closest('[data-daily-buy]');
     if (buyBtn) {
       const parts = buyBtn.dataset.dailyBuy.split('|');

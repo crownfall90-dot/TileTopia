@@ -217,7 +217,7 @@ test('ui/progress: ringSvg, renderMasteryGrid, renderBuildingStats', async () =>
   assert.ok(achHtml.includes('В процессе'));
   assert.ok(achHtml.includes('tier-1'));
 
-  // Separate shop stalls showcase (5 stalls: figures, frames, statuses, emotes, phrases)
+  // Daily selection across the shop catalogue.
   const {renderShopStallsShowcase, getStallUnownedItems} = await import('../src/ui/shop.js');
   const unownedSample = [
     {key: '1', price: 10}, {key: '2', price: 20}, {key: '3', price: 30},
@@ -244,11 +244,9 @@ test('ui/progress: ringSvg, renderMasteryGrid, renderBuildingStats', async () =>
     date: new Date('2026-11-07T12:00:00Z')
   });
 
-  assert.ok(stallsHtml.includes('Прилавок фигурок'));
-  assert.ok(stallsHtml.includes('Прилавок рамок'));
-  assert.ok(stallsHtml.includes('Прилавок статусов'));
-  assert.ok(stallsHtml.includes('Прилавок эмодзи'));
-  assert.ok(stallsHtml.includes('Прилавок фраз'));
+  for (const name of ['Баннеры', 'Аватары', 'Фигурки', 'Рамки', 'Статусы', 'Реакции', 'Фразы']) {
+    assert.ok(stallsHtml.includes(`<h3 class="stall-title">${name}</h3>`));
+  }
   assert.ok(stallsHtml.includes('fig-pedestal-wrap'));
   assert.ok(stallsHtml.includes('stall-3x2'));
 });
