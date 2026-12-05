@@ -13,7 +13,7 @@ on:
         default: ''
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: staging-${{ github.ref }}
@@ -28,6 +28,7 @@ jobs:
       status: ${{ steps.verify.outputs.status }}
       expected: ${{ steps.verify.outputs.expected }}
       actual: ${{ steps.verify.outputs.actual }}
+      version: ${{ steps.ver.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,6 +38,7 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: Prepare signing key
+        if: github.event_name != 'pull_request'
         env:
           SIGNING_PASSPHRASE: ${{ secrets.SIGNING_PASSPHRASE || secrets.BACKUP_PASSPHRASE }}
         run: if [ -f scripts/ci/signing-key.sh ]; then bash scripts/ci/signing-key.sh; fi
@@ -69,23 +71,24 @@ jobs:
             TEST-BUILD.txt
           if-no-files-found: error
           retention-days: 14
-      - name: Publish test pre-release for testers
+      - name: Prepare test pre-release assets
         if: github.event_name != 'pull_request'
         env:
-          GH_TOKEN: ${{ github.token }}
           CODE: ${{ steps.ver.outputs.code }}
           VERSION: ${{ steps.ver.outputs.version }}
           OTA_SIGNING_KEY: ${{ secrets.OTA_SIGNING_KEY }}
         run: |
           python3 -c 'import json,os; c=int(os.environ["CODE"]); v=os.environ["VERSION"]; r=os.environ["GITHUB_REPOSITORY"]; json.dump({"code": c, "version": v, "mandatory": False, "notes": "Тестовая сборка " + v, "url": "https://github.com/%s/releases/download/staging-latest/Tiletopia-Test-%s.apk" % (r, v), "cert": os.environ["SIGNING_CERT_SHA256"]}, open("latest-staging.json", "w", encoding="utf-8"), ensure_ascii=False)'
           python3 scripts/ci/make-web-ota.py "$CODE" staging-latest web-staging
-          gh release delete staging-latest --yes || true
-          gh release create staging-latest \
-            "Tiletopia-Test-${{ steps.ver.outputs.version }}.apk" \
-            latest-staging.json $(ls web-staging.html web-staging.json 2>/dev/null) \
-            --title "Tiletopia Test (${{ steps.ver.outputs.version }})" \
-            --notes "Тестовая сборка (отдельное приложение «Tiletopia Test»). Устанавливается рядом с боевой версией, не заменяет её. Пакет: app.crownfall.tiletopia.test. Версия: ${{ steps.ver.outputs.version }}" \
-            --prerelease
+          mkdir -p staging-release-assets
+          cp "Tiletopia-Test-${{ steps.ver.outputs.version }}.apk" latest-staging.json staging-release-assets/
+          cp web-staging.html web-staging.json staging-release-assets/ 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: staging-release-assets
+          path: staging-release-assets/
+          retention-days: 1
       - name: Upload public diagnostics even on verification failure
         if: always()
         uses: actions/upload-artifact@v4
@@ -99,4 +102,29 @@ jobs:
         shell: bash
         run: |
           if [ -n "${STAGING_KEYSTORE_FILE:-}" ]; then rm -f -- "$STAGING_KEYSTORE_FILE"; fi
+
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: staging-release-assets
+          path: staging-release-assets
+      - name: Publish test pre-release for testers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          cd staging-release-assets
+          gh release delete staging-latest --yes || true
+          gh release create staging-latest \
+            "Tiletopia-Test-${VERSION}.apk" \
+            latest-staging.json $(ls web-staging.html web-staging.json 2>/dev/null) \
+            --title "Tiletopia Test (${VERSION})" \
+            --notes "Тестовая сборка (отдельное приложение «Tiletopia Test»). Устанавливается рядом с боевой версией, не заменяет её. Пакет: app.crownfall.tiletopia.test. Версия: ${VERSION}" \
+            --prerelease
 

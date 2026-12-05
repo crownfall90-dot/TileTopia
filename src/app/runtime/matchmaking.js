@@ -27,14 +27,17 @@ async function quickMatch(create) {
       if (!v || typeof v.m !== 'string') return;
       let m; try { m = JSON.parse(v.m); } catch (_) { return; }
       if (!/^[A-Z0-9]{5}$/.test(m.code || '')) return;
-      if (m.t === 'close') me.closed.add(m.code);
+      if (m.t === 'close') {
+        const sk = me.seeks.get(m.code);
+        if (!sk || !sk.uid || !v.u || v.u === sk.uid) me.closed.add(m.code);
+      }
       // any waiting room counts, whatever its mode and size: the room keeps its own rules
       if (m.t === 'seek' && m.id !== myId) {
         const ts = Number(v.ts);
         if (!Number.isFinite(ts) || ts <= 0) return;
         const previous = me.seeks.get(m.code);
         const firstTs = Math.min(ts, previous?.firstTs ?? ts);
-        if (!previous || ts >= previous.ts) me.seeks.set(m.code, {ts, firstTs, n: +m.n || 1, want: Math.min(5, Math.max(2, +m.want || 2))});
+        if (!previous || ts >= previous.ts) me.seeks.set(m.code, {ts, firstTs, uid: v.u || '', n: +m.n || 1, want: Math.min(5, Math.max(2, +m.want || 2))});
         else previous.firstTs = firstTs;
       }
     };
@@ -92,7 +95,7 @@ function matchTick(me) {
   // We knocked but the room's creator never let us in (closed the app, or the room is full).
   if (!net.host && Date.now() - net.since * 1000 > 9000 && !seats.some(x => x.owner === myId)) return matchSkip(net.code);
   // Guest waiting alone or with unresponsive host for >= 10s: skip to own room
-  if (!net.host && Date.now() - net.since * 1000 >= FILL_SECS * 1000 && seats.length < matchRoomSize(me)) return matchSkip(net.code);
+  if (!net.host && Date.now() - net.since * 1000 >= (FILL_SECS + 10) * 1000 && seats.length < matchRoomSize(me)) return matchSkip(net.code);
 
   // H-5: if no human opponent found within ~10 seconds, auto-fill remaining seats with bots so player doesn't wait in empty room
   if (net.host && !me.startAt && sec >= FILL_SECS && seats.length < me.want) {

@@ -368,8 +368,11 @@ async function endGame(reason) {
   const title = reason === 'draw' ? 'Ничья' : escHtml(winTitle(top, true));
   const sub = reason === 'draw' ? 'Все игроки согласились на ничью' : reason === 'resign' ? 'Соперники сдались' : `${+top.score || 0} очков · стопка закончилась`;
   lastGold = gold;
-  const myPlace = meIdx >= 0 ? order.findIndex(x => x.i === meIdx) : -1, won = reason !== 'draw' && myPlace === 0;
-  const medal = reason === 'draw' ? '🤝' : myPlace < 0 ? '🏁' : ['🥇', '🥈', '🥉', '4️⃣', '5️⃣'][myPlace];
+  const myPlace = meIdx >= 0 ? order.findIndex(x => x.i === meIdx) : -1;
+  const tiedTop = meIdx >= 0 && reason !== 'resign' && top && !players[meIdx].resigned && players[meIdx].score === top.score;
+  const won = reason !== 'draw' && (myPlace === 0 || tiedTop);
+  const displayPlace = tiedTop ? 0 : myPlace;
+  const medal = reason === 'draw' ? '🤝' : displayPlace < 0 ? '🏁' : ['🥇', '🥈', '🥉', '4️⃣', '5️⃣'][displayPlace];
   const rows = order.slice(0, 5).map((p, k) => `<li class="${p.i === meIdx ? 'me' : ''}" style="--c:${safeHex(p.col)};--d:${k * 90}ms"><span class="n">${k + 1}</span><i></i><b>${escHtml(p.name)}</b><span class="v">${+p.score || 0}</span></li>`).join('');
   const myCol = (players[meIdx] && players[meIdx].col) || wallet.color || '#f2b84b';
   const confetti = won ? `<div class="confetti">${Array.from({length: 22}, (_, k) => `<span style="left:${(k * 4.6 + (k % 3) * 3) % 100}%;--dl:${(k % 7) * 120}ms;--cc:${[myCol, '#f2b84b', '#ffffff', myCol, '#ffd75e'][k % 5]}"></span>`).join('')}</div>` : '';

@@ -48,6 +48,11 @@ function setPlayerBlocked(uid, name, blocked) {
   } catch (_) { toastAny('Не удалось сохранить блокировку на устройстве'); return false; }
   if (blocked) {
     friends = friends.filter(f => f.uid !== uid);
+    if (registered()) {
+      const me = myUid();
+      fbDel(`friends/${me}/${uid}`).catch(() => {});
+      fbDel(`friends/${uid}/${me}`).catch(() => {});
+    }
     for (const k of [uid + '_f', uid + '_r']) {
       if (inbox[k]) { delete inbox[k]; fbDel('inbox/' + myUid() + '/' + k).catch(() => {}); }
     }
@@ -173,6 +178,7 @@ async function addFriend(uid, name, via) {
   if (isPlayerBlocked(uid)) return toastAny('Игрок заблокирован');
   if (friends.length >= FRIEND_MAX) return toastAny('Друзей уже ' + FRIEND_MAX);
   if (!registered()) return show('friends');
+  const wasFriend = isFriend(uid);
   try {
     const p = await fbGet('presence/' + uid).catch(() => null), n = clean(name) || clean(p && p.n) || 'Игрок';
     if (myUid() !== me || isPlayerBlocked(uid)) return;
@@ -183,7 +189,7 @@ async function addFriend(uid, name, via) {
     toastAny(via ? `Приглашение принято: ${n}` : `Заявка отправлена: ${n}`); beep('tap'); track(via ? 'friend_invite_accept' : 'friend_request');
     await loadFriends(); renderFriends();
   } catch (e) {
-    fbDel(`friends/${me}/${uid}`);
+    if (!wasFriend) fbDel(`friends/${me}/${uid}`).catch(() => {});
     toastAny(/401/.test(e.message) ? 'Этот игрок ещё не сохранил профиль — дружить можно только с сохранёнными' : 'Не получилось — проверьте интернет');
   }
 }
@@ -211,7 +217,14 @@ function declineInvite(key) {
   fbPut(`inbox/${from}/${myUid()}_r`, {k: 'no', code: String(x.code || ''), n: profileName(), t: {'.sv': 'timestamp'}}).catch(() => {});
 }
 function dropInbox(key) { delete inbox[key]; fbDel(`inbox/${myUid()}/${key}`); renderFriends(); friendsDot(); updateNotifBadge(); if (!$('#scr-inbox').hidden) renderInbox(); }
-async function removeFriend(uid) { await fbDel(`friends/${myUid()}/${uid}`); friends = friends.filter(f => f.uid !== uid); renderFriends(); }
+async function removeFriend(uid) {
+  const me = myUid();
+  try { await fbDel(`friends/${me}/${uid}`); }
+  catch (_) { return toastAny('Не получилось — проверьте интернет'); }
+  fbDel(`friends/${uid}/${me}`).catch(() => {});
+  friends = friends.filter(f => f.uid !== uid);
+  renderFriends(); friendsDot();
+}
 // A room to invite into: the current one, or a new private room (a search for opponents is dropped).
 function ensureRoom() {
   if (mm) stopMatch(false);
@@ -226,11 +239,13 @@ async function inviteFriend(uid, targetName) {
   if (!uid || !name) return;
   const wait = INVITE_GAP - (Date.now() - (inviteAt[uid] || 0));
   if (wait > 0) return toastAny(`Приглашать можно раз в 5 секунд — подождите ${Math.ceil(wait / 1000)} с`);
-  inviteAt[uid] = Date.now();
   if (mm) { if (!net) return toastAny('Секунду — комната создаётся'); } else ensureRoom();
   track('friend_invite');
   const room = net, me = myUid();
-  try { await fbPut(`inbox/${uid}/${me}_r`, {k: 'r', code: room.code, n: profileName(), t: {'.sv': 'timestamp'}}); }
+  try {
+    await fbPut(`inbox/${uid}/${me}_r`, {k: 'r', code: room.code, n: profileName(), t: {'.sv': 'timestamp'}});
+    inviteAt[uid] = Date.now();
+  }
   catch (_) { return toastAny('Не получилось — проверьте интернет'); }
   if (net !== room || myUid() !== me || isPlayerBlocked(uid)) return;
   toastAny(`Приглашение отправлено: ${name}`);

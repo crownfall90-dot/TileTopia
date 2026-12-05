@@ -34,6 +34,9 @@ def get_token():
     return ("secret", secret) if secret else ("", "")
 
 
+_FETCH_ERROR = object()
+
+
 def fetch_node(node, token):
     kind, value = token
     url = f"{DB_URL.rstrip('/')}/{node}.json"
@@ -50,7 +53,7 @@ def fetch_node(node, token):
             return json.loads(resp.read().decode("utf-8"))
     except Exception as e:
         print(f"[error] failed to fetch node '{node}': {e}", file=sys.stderr)
-        return None
+        return _FETCH_ERROR
 
 
 def run_backup():
@@ -78,9 +81,9 @@ def run_backup():
     for node in nodes:
         print(f"  Fetching /{node}...")
         data = fetch_node(node, token)
-        if data is not None:
+        if data is not _FETCH_ERROR:
             dump[node] = data
-            count = len(data) if isinstance(data, (dict, list)) else 1
+            count = len(data) if isinstance(data, (dict, list)) else (0 if data is None else 1)
             print(f"  ✓ /{node}: {count} records")
         else:
             failed.append(node)

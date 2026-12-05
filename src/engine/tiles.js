@@ -44,7 +44,7 @@ export const isRareTile = type => !!(TYPES[type] && TYPES[type].rare);
 
 /** The cards of one stack for these rules, in TYPES order (shuffled by the caller). */
 export function deckList(rules) {
-  const d = [], k = rules.mode === 'epic' ? 2 : 1;
+  const d = [], k = (rules.mode === 'epic' || (rules.deck && rules.deck > 68)) ? 2 : 1;
   for (const id in TYPES) {
     const t = TYPES[id];
     if (!rules.rivers && t.e.includes('w')) continue;

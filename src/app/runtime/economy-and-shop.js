@@ -281,13 +281,14 @@ function payout(reason) {
   const place = ranked().findIndex(p => p.i === meIdx);
   if (players[meIdx].resigned) { saveWallet(); const rw = gameDone(Math.max(0, place), players[meIdx].score); return {delta: 0, text: 'Вы сдались — награды за место нет', rw}; }
   const tied = ranked().findIndex(p => !p.resigned && p.score === players[meIdx].score);
-  let delta = PLACE_GOLD[Math.max(0, reason === 'resign' ? place : tied)];
+  const effectivePlace = Math.max(0, reason === 'resign' ? place : tied);
+  let delta = PLACE_GOLD[effectivePlace];
   let doubled = false;
   if (delta > 0 && wallet.boosts.double > 0) { wallet.boosts.double--; delta *= 2; doubled = true; }
   wallet.gold = Math.max(0, wallet.gold + delta); saveWallet();
   if (delta > 0) beep('coin');
-  const rw = gameDone(Math.max(0, reason === 'resign' ? place : tied), players[meIdx].score);
-  const where = ['1-е', '2-е', '3-е', '4-е', '5-е'][Math.max(0, tied)];
+  const rw = gameDone(effectivePlace, players[meIdx].score);
+  const where = ['1-е', '2-е', '3-е', '4-е', '5-е'][effectivePlace];
   return {delta, text: `${where} место: ${delta > 0 ? '+' : delta < 0 ? '−' : ''}${Math.abs(delta)} тайлов${doubled ? ' (двойное!)' : ''}`, rw};
 }
 

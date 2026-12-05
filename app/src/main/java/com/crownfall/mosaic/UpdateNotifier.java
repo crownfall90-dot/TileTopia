@@ -1,9 +1,9 @@
 package com.crownfall.mosaic;
 
-import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import androidx.core.app.NotificationCompat;
 import android.app.job.JobInfo;
 import android.app.job.JobParameters;
 import android.app.job.JobScheduler;
@@ -82,12 +82,12 @@ public class UpdateNotifier extends JobService {
         PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE);
         String text = "Доступно новое обновление";
-        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CHANNEL) : new Notification.Builder(c);
+        NotificationCompat.Builder b = new NotificationCompat.Builder(c, CHANNEL);
         try {
         nm.notify(1, b.setSmallIcon(R.drawable.ic_stat_update)
                 .setContentTitle("Вышло обновление Tiletopia" + (version == null || version.isEmpty() ? "" : " " + version))
                 .setContentText(text)
-                .setStyle(new Notification.BigTextStyle().bigText(text))
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .build());
@@ -110,11 +110,11 @@ public class UpdateNotifier extends JobService {
             }
             PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE);
-            Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, "news") : new Notification.Builder(c);
+            NotificationCompat.Builder b = new NotificationCompat.Builder(c, "news");
             nm.notify((int) (System.currentTimeMillis() / 1000), b.setSmallIcon(R.drawable.ic_stat_update)
                     .setContentTitle(title)
                     .setContentText(body)
-                    .setStyle(new Notification.BigTextStyle().bigText(body))
+                    .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
                     .setContentIntent(open)
                     .setAutoCancel(true)
                     .build());

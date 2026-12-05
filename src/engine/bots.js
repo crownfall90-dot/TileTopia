@@ -63,6 +63,19 @@ export function botsFor(geo) {
         else s -= 5 + worth * 1.2 + (c.complete ? 8 : 0);
       }
       tiles.delete(key(t.x, t.y));
+      // Surrounding an owned/friendly monastery (fort) brings +1 point per neighbor (+completion bonus).
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (dx === 0 && dy === 0) continue;
+          const fn = tiles.get(key(m.x + dx, m.y + dy));
+          if (!fn) continue;
+          const fg = groupsOf(fn).find(x => x.kind === 'f');
+          if (!fg) continue;
+          const fc = component(tiles, meeples, fn, fg);
+          if (fc.meeples.some(x => x.p === p)) s += (persona === 'monk' ? 5 : 2.2) * sharp;
+          else if (!fc.meeples.length && persona === 'monk') s += 2;
+        }
+      }
       s += neighbours(tiles, m) * .15;
       if (s > bs) { bs = s; best = m; }
     }
@@ -141,11 +154,7 @@ export function botsFor(geo) {
     for (const o of opts) {
       const c = component(tiles, meeples, o.t, o.g);
       if (c.meeples.length) continue;
-      if (o.done) {
-        const v = featurePoints(tiles, c, false) + 12;
-        if (v > bs) { bs = v; best = o; }
-        continue;
-      }
+      if (o.done) continue;
       const n = c.tiles.length;
       let v = c.kind === 'c' ? n * 2 + 2 : c.kind === 'r' ? n + 1 : 5;
       if (c.complete) v += 4;

@@ -276,54 +276,5 @@ function renderTasks() {
   if (ptab !== 'road') { ptab = 'road'; setTimeout(() => toggleRoadQuestsSheet(true)); }
   document.querySelectorAll('#ptabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.pt === ptab));
   ptabsDot();
-  const el = $('#ptab');
-  if (ptab === 'road') renderProgressRoad();
-  else if (ptab === 'rewards') {
-    questsWeekly();
-    el.innerHTML = (typeof PG !== 'undefined' && PG.ui && PG.ui.progress && PG.ui.progress.renderRewardsTabHtml)
-      ? PG.ui.progress.renderRewardsTabHtml({
-          progQuests: PROG.q || [],
-          questDefs: QUESTS,
-          canReroll: PROG.qre !== PROG.day,
-          progWeekly: PROG.wq || [],
-          weeklyDefs: WEEKLY_ALL,
-          weeklyChestGold: WEEKLY_CHEST_GOLD || 100,
-          weeklyChestClaimed: !!PROG.wchest,
-          achDefs: ACH,
-          progAch: PROG.ach || {},
-          progStats: PROG.st || {},
-          progLvl: PROG.lvl || 1,
-          rewardReady: rewardReady()
-        })
-      : (() => {
-          const rank = (done, got) => got ? 2 : done ? 0 : 1;
-          const qDone = q => q.n >= QUESTS.find(x => x.id === q.id).n;
-          const qRows = [...PROG.q].sort((a, b) => rank(qDone(a), a.got) - rank(qDone(b), b.got)).map(q => {
-            const Q = QUESTS.find(x => x.id === q.id), done = q.n >= Q.n;
-            return `<div class="quest${q.got ? ' got' : done ? ' done' : ''}"><span class="qi">${Q.ic}</span><span class="qt"><b>${Q.t}</b><div class="xpbar"><i style="width:${100 * q.n / Q.n}%"></i></div><small>${q.n} / ${Q.n} · <i class="coin"></i> ${Q.g}</small></span>${q.got ? '<span class="pill">Получено</span>' : done ? `<button class="chip pri" data-claimq="${q.id}">Забрать</button>` : ''}</div>`;
-          }).join('');
-          const aRows = [...ACH].sort((a, b) => rank(a.ok(PROG.st, PROG.lvl), PROG.ach[a.id] === 'got') - rank(b.ok(PROG.st, PROG.lvl), PROG.ach[b.id] === 'got')).map(a => {
-            const ok = a.ok(PROG.st, PROG.lvl), got = PROG.ach[a.id] === 'got';
-            return `<div class="quest${got ? ' got' : ok ? ' done' : ' lock'}"><span class="qi">${a.ic}</span><span class="qt"><b>${a.t}</b><small>${a.d} · <i class="coin"></i> ${a.g}</small></span>${got ? '<span class="pill">Получено</span>' : ok ? `<button class="chip pri" data-claima="${a.id}">Забрать</button>` : ''}</div>`;
-          }).join('');
-          const wqDone = q => { const WQ = WEEKLY_ALL.find(x => x.id === q.id); return WQ && q.n >= WQ.n; };
-          const wqList = PROG.wq || [];
-          const wqRows = [...wqList].sort((a, b) => rank(wqDone(a), a.got) - rank(wqDone(b), b.got)).map(q => {
-            const WQ = WEEKLY_ALL.find(x => x.id === q.id) || {ic: '🎯', t: 'Цель', n: 1, g: 10};
-            const done = q.n >= WQ.n;
-            return `<div class="quest${q.got ? ' got' : done ? ' done' : ''}"><span class="qi">${WQ.ic}</span><span class="qt"><b>${WQ.t}</b><div class="xpbar"><i style="width:${Math.min(100, 100 * q.n / WQ.n)}%"></i></div><small>${q.n} / ${WQ.n} · <i class="coin"></i> ${WQ.g}</small></span>${q.got ? '<span class="pill">Получено</span>' : done ? `<button class="chip pri" data-claimwq="${q.id}">Забрать</button>` : ''}</div>`;
-          }).join('');
-          const allWqGot = wqList.length > 0 && wqList.every(q => q.got);
-          const chestClaimed = !!PROG.wchest;
-          const chestRow = `<div class="quest weekly-chest${chestClaimed ? ' got' : allWqGot ? ' done' : ''}"><span class="qi">🎁</span><span class="qt"><b>Большой сундук недели</b><small>${chestClaimed ? 'Сундук недели открыт' : allWqGot ? 'Все цели недели достигнуты!' : 'Выполните все ${wqList.length} цели недели'} · <i class="coin"></i> ${WEEKLY_CHEST_GOLD || 100}</small></span>${chestClaimed ? '<span class="pill">Получено</span>' : allWqGot ? '<button class="chip pri" data-claimwchest="1">Забрать +100</button>' : '<span class="pill lock">Заперт</span>'}</div>`;
-          const wqGot = wqList.filter(q => q.got).length;
-
-          const qGot = PROG.q.filter(q => q.got).length, aGot = ACH.filter(a => PROG.ach[a.id] === 'got').length;
-          const nearQ = PROG.q.filter(q => !q.got).map(q => ({q, Q: QUESTS.find(x => x.id === q.id)})).filter(x => x.Q).sort((a, b) => (a.Q.n - a.q.n) / a.Q.n - (b.Q.n - b.q.n) / b.Q.n)[0];
-          const goalLine = rewardReady() ? '<div class="goalline ready">🎁 Есть награды: заберите их ниже</div>' : nearQ ? `<div class="goalline">🎯 Ближайшая цель: <b>${nearQ.Q.t}</b> · ${nearQ.q.n}/${nearQ.Q.n}</div>` : '<div class="goalline">✅ Все задания на сегодня выполнены</div>';
-          return `${goalLine}<div class="h3 sec">Задания на сегодня<em>${qGot} / ${PROG.q.length}</em></div>${qRows}<div class="h3 sec">Недельные цели<em>${wqGot} / ${wqList.length}</em></div>${wqRows}${chestRow}<div class="h3 sec">Достижения<em>${aGot} / ${ACH.length}</em></div>${aRows}`;
-        })();
-  } else if (ptab === 'rewards') { renderProgressRoad(); toggleRoadQuestsSheet(true); }
-  else if (ptab === 'hist') renderHistory(el);
-  else { ptab = 'road'; renderProgressRoad(); }
+  renderProgressRoad();
 }

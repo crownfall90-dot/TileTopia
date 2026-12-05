@@ -138,11 +138,11 @@ export function shapes(id) {
 
 /** The cards of one stack for these rules, in TYPES order (shuffled by the caller). */
 export function deckList(rules) {
-  const d = [];
+  const d = [], k = rules.deck && rules.deck > 71 ? 2 : 1;
   for (const id in TYPES) {
     const t = TYPES[id];
     if (!rules.rivers && t.e.includes('w')) continue;
-    for (let i = 0; i < t.n; i++) d.push(id);
+    for (let i = 0; i < t.n * k; i++) d.push(id);
   }
   return d;
 }

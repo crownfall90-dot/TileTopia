@@ -70,7 +70,7 @@ final class ContentUpdater {
                 if (!next.renameTo(cur) || !nextMeta.renameTo(curMeta)) { clear(); return null; }
             }
             File page = new File(dir, "index.html"), meta = new File(dir, "index.json");
-            if (PUBLIC_KEY.isEmpty() || !page.exists() || !meta.exists()) return null;
+            if ("play".equals(BuildConfig.FLAVOR) || PUBLIC_KEY.isEmpty() || !page.exists() || !meta.exists()) return null;
             JSONObject m = new JSONObject(read(meta));
             int code = m.getInt("code");
             if (code <= BuildConfig.VERSION_CODE || m.getInt("minApp") > BuildConfig.VERSION_CODE || code == prefs.getInt("bad", -1)) { clear(); return null; }
@@ -106,7 +106,7 @@ final class ContentUpdater {
 
     /** Looks for a newer page and downloads it for the next start (background thread). */
     void checkInBackground() {
-        if (PUBLIC_KEY.isEmpty()) return;
+        if ("play".equals(BuildConfig.FLAVOR) || PUBLIC_KEY.isEmpty()) return;
         new Thread(() -> {
             try {
                 JSONObject m = new JSONObject(new String(get(manifestUrl(), 64 * 1024), StandardCharsets.UTF_8));

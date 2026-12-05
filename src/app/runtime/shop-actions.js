@@ -23,59 +23,6 @@ function showStallCategoryModal(info) {
   m.onclick = e => { if (e.target === m || e.target.closest('#shmClose')) close(); };
 }
 
-function handleShopCardAction(kind, key, name, price, cardEl) {
-  // Check banner requirement
-  const isBannerPic = (kind === 'av' && key && key.startsWith('banner:')) || kind === 'banner';
-  if (isBannerPic && !AV.owns(wallet, 'shape', 'rect')) {
-    toastAny('Недоступно: сначала откройте форму баннера', 'bad');
-    return;
-  }
-  if (!COINS.canPay(wallet, price)) {
-    toastAny(COINS.lackText(wallet, price));
-    return;
-  }
-  // Direct clean confirmation dialog
-  confirmBox('Купить «' + clean(name) + '» за ' + COINS.priceText(price) + '?', 'Купить', () => {
-    if (!COINS.canPay(wallet, price)) return toastAny(COINS.lackText(wallet, price));
-    if (kind === 'emote' || kind === 'phrase') {
-      buyReaction(kind, key);
-    } else if (kind === 'av') {
-      const parts = key.split(':');
-      buyAvatarItem(parts[0], parts[1]);
-    } else if (kind === 'fig') {
-      const f = FIGS[key];
-      COINS.pay(wallet, price);
-      wallet.owned.push(key);
-      beep('coin');
-      pickFig(key);
-      toastAny('Фигурка «' + (f ? f.name : key) + '» — ваша!');
-    } else if (kind === 'frame') {
-      const f = FRAMES[key];
-      COINS.pay(wallet, price);
-      wallet.frames = [...(wallet.frames || []), key];
-      wallet.frame = key;
-      beep('coin');
-      saveWallet(); syncPublicProfile();
-      renderShop();
-      renderMenuProfile();
-      toastAny('Рамка «' + (f ? f.name : key) + '» — ваша!');
-    } else if (kind === 'status') {
-      const st = PG.state.status.SHOP_STATUSES.find(s => s.id === key);
-      const stName = st ? st.text : key;
-      const fullKey = 'sh:' + key;
-      COINS.pay(wallet, price);
-      wallet.statuses = [...(wallet.statuses || []), fullKey];
-      wallet.statusKey = fullKey;
-      wallet.status = stName;
-      beep('coin');
-      saveWallet(); syncPublicProfile();
-      renderShop();
-      renderMenuProfile();
-      toastAny('Статус «' + stName + '» надет!');
-    }
-  });
-}
-
 function showShopItemModal(kind, key, name, price) {
   const old = document.getElementById('shopItemModal');
   if (old) old.remove();
