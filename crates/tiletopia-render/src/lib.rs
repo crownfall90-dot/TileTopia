@@ -62,3 +62,126 @@ mod wasm_bridge {
         }
     }
 }
+
+#[cfg(target_os = "android")]
+mod android_jni {
+    use super::TileTopiaRenderer;
+    use jni::objects::{JClass, JObject, JString};
+    use jni::sys::{jint, jlong};
+    use jni::JNIEnv;
+    use ndk::native_window::NativeWindow;
+    use raw_window_handle::{
+        AndroidDisplayHandle, AndroidNdkWindowHandle, DisplayHandle, HasDisplayHandle,
+        HasWindowHandle, RawDisplayHandle, RawWindowHandle, WindowHandle,
+    };
+    use std::ptr::NonNull;
+    use tiletopia_core::world::WorldMap;
+
+    struct AndroidSurfaceTarget {
+        window: NativeWindow,
+    }
+
+    impl HasWindowHandle for AndroidSurfaceTarget {
+        fn window_handle(&self) -> Result<WindowHandle<'_>, raw_window_handle::HandleError> {
+            let ptr = NonNull::new(self.window.ptr().as_ptr() as *mut std::ffi::c_void)
+                .ok_or(raw_window_handle::HandleError::Unavailable)?;
+            let handle = AndroidNdkWindowHandle::new(ptr);
+            Ok(unsafe { WindowHandle::borrow_raw(RawWindowHandle::AndroidNdk(handle)) })
+        }
+    }
+
+    impl HasDisplayHandle for AndroidSurfaceTarget {
+        fn display_handle(&self) -> Result<DisplayHandle<'_>, raw_window_handle::HandleError> {
+            Ok(unsafe { DisplayHandle::borrow_raw(RawDisplayHandle::Android(AndroidDisplayHandle::new())) })
+        }
+    }
+
+    #[no_mangle]
+    pub unsafe extern "system" fn Java_com_crownfall_mosaic_RustRenderer_nativeInit(
+        env: JNIEnv,
+        _class: JClass,
+        surface: JObject,
+        width: jint,
+        height: jint,
+    ) -> jlong {
+        let Some(window) = NativeWindow::from_surface(env.get_raw(), surface.as_raw()) else {
+            return 0;
+        };
+        let target = Box::new(AndroidSurfaceTarget { window });
+        let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
+            backends: wgpu::Backends::VULKAN | wgpu::Backends::GL,
+            ..Default::default()
+        });
+        let surface_res = instance.create_surface(wgpu::SurfaceTarget::Window(target));
+        let Ok(wgpu_surface) = surface_res else {
+            return 0;
+        };
+        match pollster::block_on(TileTopiaRenderer::from_surface(
+            &instance,
+            wgpu_surface,
+            width.max(1) as u32,
+            height.max(1) as u32,
+        )) {
+            Ok(renderer) => Box::into_raw(Box::new(renderer)) as jlong,
+            Err(_) => 0,
+        }
+    }
+
+    #[no_mangle]
+    pub unsafe extern "system" fn Java_com_crownfall_mosaic_RustRenderer_nativeResize(
+        _env: JNIEnv,
+        _class: JClass,
+        handle: jlong,
+        width: jint,
+        height: jint,
+    ) {
+        if handle == 0 {
+            return;
+        }
+        let renderer = &mut *(handle as *mut TileTopiaRenderer);
+        renderer.resize(width.max(1) as u32, height.max(1) as u32);
+    }
+
+    #[no_mangle]
+    pub unsafe extern "system" fn Java_com_crownfall_mosaic_RustRenderer_nativeSetWorldJson(
+        mut env: JNIEnv,
+        _class: JClass,
+        handle: jlong,
+        world_json: JString,
+    ) {
+        if handle == 0 {
+            return;
+        }
+        let Ok(json) = env.get_string(&world_json) else {
+            return;
+        };
+        if let Ok(world) = serde_json::from_str::<WorldMap>(&json.to_string_lossy()) {
+            let renderer = &mut *(handle as *mut TileTopiaRenderer);
+            renderer.set_world(&world);
+        }
+    }
+
+    #[no_mangle]
+    pub unsafe extern "system" fn Java_com_crownfall_mosaic_RustRenderer_nativeRender(
+        _env: JNIEnv,
+        _class: JClass,
+        handle: jlong,
+    ) {
+        if handle == 0 {
+            return;
+        }
+        let renderer = &mut *(handle as *mut TileTopiaRenderer);
+        let _ = renderer.render();
+    }
+
+    #[no_mangle]
+    pub unsafe extern "system" fn Java_com_crownfall_mosaic_RustRenderer_nativeDestroy(
+        _env: JNIEnv,
+        _class: JClass,
+        handle: jlong,
+    ) {
+        if handle != 0 {
+            drop(Box::from_raw(handle as *mut TileTopiaRenderer));
+        }
+    }
+}

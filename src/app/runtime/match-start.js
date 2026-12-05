@@ -58,11 +58,14 @@ function startGame(cfg, replay = []) {
   ownershipDialog.close();
   ownershipMarkers.clear();
   world.innerHTML = '';
-  if (cfg.rules && cfg.rules.world && cfg.rules.mode !== 'hex' && PG.engine && PG.engine.world && PG.engine.world.generateWorld) {
-    const wSize = PG.engine.world.worldSizeForDeck ? PG.engine.world.worldSizeForDeck(cfg.deck.length) : 9;
-    worldMap = PG.engine.world.generateWorld({ seed: cfg.seed, locId, size: wSize });
+  const worldApi = PG.engine && (PG.engine.hybrid || PG.engine.world);
+  if (cfg.rules && cfg.rules.world && cfg.rules.mode !== 'hex' && worldApi && worldApi.generateWorld) {
+    const wSize = worldApi.worldSizeForDeck ? worldApi.worldSizeForDeck(cfg.deck.length) : 9;
+    worldMap = worldApi.generateWorld({ seed: cfg.seed, locId, size: wSize });
     world.classList.add('has-world');
     const frag = document.createDocumentFragment();
+    const renderProps = PG.render && PG.render.worldObjects && PG.render.worldObjects.renderTerrainPropsSvg;
+    let idx = 0;
     for (const cell of worldMap.cells.values()) {
       const cEl = document.createElement('div');
       cEl.className = 'wcell';
@@ -70,6 +73,8 @@ function startGame(cfg, replay = []) {
       cEl.dataset.loc = locId;
       cEl.style.left = (cell.x * T - T / 2) + 'px';
       cEl.style.top = (cell.y * T - T / 2) + 'px';
+      if (renderProps) cEl.innerHTML = renderProps(cell.biome, idx + Math.abs(cell.x * 3 + cell.y * 5));
+      idx++;
       frag.append(cEl);
     }
     world.append(frag);

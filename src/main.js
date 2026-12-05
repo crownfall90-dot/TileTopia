@@ -20,6 +20,7 @@ import * as usage from './state/usage.js';
 import * as coins from './state/coins.js';
 import * as avatars from './state/avatars.js';
 import {createArt} from './render/art.js';
+import * as worldObjects from './render/worldObjects.js';
 import {createFirebase} from './net/firebase.js';
 import * as friends from './net/friends.js';
 import * as presence from './net/presence.js';
@@ -58,7 +59,7 @@ export const engine = {rng, hash, TYPES, normEdge, rareName, deckList, isRareTil
 
 export const audio = {createSound};
 export const state = {walletSig, loadWallet, storeWallet, progress, catalog, config, status, save, reactions, usage, coins, avatars};
-export const render = {createArt};
+export const render = {createArt, worldObjects};
 export const net = {createFirebase, friends, presence, rooms, matchmaking};
 export const app = {web, update, telegram, splash};
 export const account = {google, sync, auth};

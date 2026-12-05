@@ -47,13 +47,20 @@ function tileEl(t) {
   }
   const el = document.createElement('div');
   el.className = 'tile' + (worldMap ? ' wobj' : '');
+  let asBridge = false;
   if (worldMap && PG.engine && PG.engine.world) {
     const wc = worldMap.cells.get(key(t.x, t.y));
-    if (wc && PG.engine.world.canPlaceOnTerrain(wc, t.type).asBridge) el.classList.add('as-bridge');
+    asBridge = !!(wc && PG.engine.world.canPlaceOnTerrain(wc, t.type).asBridge);
+    if (asBridge) el.classList.add('as-bridge');
   }
   el.style.left = (t.x * T - T / 2) + 'px'; el.style.top = (t.y * T - T / 2) + 'px';
-  el.innerHTML = `<i class="sd n"></i><i class="sd e"></i><i class="sd s"></i><i class="sd w"></i><div class="face t-${t.type}" style="--r:${t.r * 90}deg"></div>`;
-  applyCliffGeometry(el, t);
+  const renderObj = worldMap && PG.render && PG.render.worldObjects && PG.render.worldObjects.renderWorldObjectSvg;
+  if (renderObj) {
+    el.innerHTML = `<i class="sd n"></i><i class="sd e"></i><i class="sd s"></i><i class="sd w"></i><div class="face">${renderObj(t.type, t.r, asBridge)}</div>`;
+  } else {
+    el.innerHTML = `<i class="sd n"></i><i class="sd e"></i><i class="sd s"></i><i class="sd w"></i><div class="face t-${t.type}" style="--r:${t.r * 90}deg"></div>`;
+    applyCliffGeometry(el, t);
+  }
   return el;
 }
 // Walls between two pieces are never seen: drop them, so only the outline of the kingdom has
