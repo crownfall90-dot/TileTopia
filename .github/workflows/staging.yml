@@ -120,8 +120,8 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           cd staging-release-assets
-          gh release delete staging-latest --yes || true
-          gh release create staging-latest \
+          gh release delete staging-latest --repo "$GITHUB_REPOSITORY" --yes || true
+          gh release create staging-latest --repo "$GITHUB_REPOSITORY" \
             "Tiletopia-Test-${VERSION}.apk" \
             latest-staging.json $(ls web-staging.html web-staging.json 2>/dev/null) \
             --title "Tiletopia Test (${VERSION})" \
