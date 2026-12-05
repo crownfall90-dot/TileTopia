@@ -120,7 +120,7 @@ html body #profile .pctop .pwho em.fst {
   font-style: normal;
 }
 
-html body #scr-profile .pchips span {
+html body #scr-profile .pchips > span {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 16px;

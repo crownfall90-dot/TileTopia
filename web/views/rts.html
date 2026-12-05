@@ -1,31 +1,50 @@
       <section class="screen rts-screen" id="scr-rts" hidden>
-        <div class="rts-top">
-          <div class="rts-top-row">
-            <button type="button" class="iconbtn" id="rtsBackBtn" aria-label="Выйти в меню">←</button>
+        <div class="rts-viewport">
+          <canvas id="rtsCanvas" aria-label="Поле боя Живые Артерии"></canvas>
+
+          <!-- Floating Top-Left: Back, Citadel HP & Match Timer -->
+          <div class="rts-hud-tl">
+            <button type="button" class="iconbtn rts-back" id="rtsBackBtn" aria-label="Выйти в меню">←</button>
+            <div class="rts-hq-box">
+              <div class="rts-hq-pill me">
+                <small>Вы</small>
+                <div class="rts-hp-track"><i id="rtsMyHp" style="width:100%"></i></div>
+              </div>
+              <div class="rts-clock" id="rtsTimer">4:00</div>
+              <div class="rts-hq-pill foe">
+                <small>Враг</small>
+                <div class="rts-hp-track"><i id="rtsFoeHp" style="width:100%"></i></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Floating Top-Right: Clash-style Resources & Age Upgrade -->
+          <div class="rts-hud-tr">
             <div class="rts-res-strip">
               <span title="Дерево (Лесопилки у леса)">🌲 <b id="rtsWood">150</b></span>
               <span title="Руда (Рудники у гор)">⛏️ <b id="rtsOre">90</b></span>
               <span title="Золото (Мельницы и торговля)">🪙 <b id="rtsGold">120</b></span>
               <span class="rts-en" title="Энергия приказов штаба">⚡ <b id="rtsEnergy">35</b></span>
             </div>
-            <div class="rts-clock" id="rtsTimer">4:00</div>
-          </div>
-          <div class="rts-bars-row">
-            <div class="rts-hq-pill me">
-              <small>Ваша Цитадель</small>
-              <div class="rts-hp-track"><i id="rtsMyHp" style="width:100%"></i></div>
-            </div>
             <button type="button" class="rts-age-btn" id="rtsAgeBtn">⬆️ В Эпоху 2</button>
-            <div class="rts-hq-pill foe">
-              <small>Враг</small>
-              <div class="rts-hp-track"><i id="rtsFoeHp" style="width:100%"></i></div>
+          </div>
+
+          <!-- Floating Bottom-Right: Camera Home -->
+          <button type="button" class="rts-fab-home" id="rtsHomeBtn" title="К своей Цитадели" aria-label="К своей Цитадели">🏰</button>
+
+          <!-- Floating Bottom-Center Clash Dock -->
+          <div class="rts-tray">
+            <div class="rts-hint" id="rtsHint">Стройте добычу у леса и гор, соединяйте дорогами с Цитаделью!</div>
+            <div class="rts-dock-row">
+              <div class="rts-tabs" role="tablist">
+                <button type="button" class="active" data-rts-tab="build">🏗️ Строить</button>
+                <button type="button" data-rts-tab="units">⚔️ Войска</button>
+                <button type="button" data-rts-tab="skills">🎯 Приказы</button>
+              </div>
+              <div class="rts-cards" id="rtsCards"></div>
             </div>
           </div>
-        </div>
 
-        <div class="rts-viewport">
-          <canvas id="rtsCanvas" aria-label="Поле боя Живые Артерии"></canvas>
-          <button type="button" class="rts-fab-home" id="rtsHomeBtn" title="К своей Цитадели" aria-label="К своей Цитадели">🏰</button>
           <div class="rts-over" id="rtsOver" hidden>
             <div class="rts-over-card">
               <h3 id="rtsOverTitle">Победа!</h3>
@@ -36,15 +55,5 @@
               </div>
             </div>
           </div>
-        </div>
-
-        <div class="rts-tray">
-          <div class="rts-hint" id="rtsHint">Стройте добычу у леса и гор, соединяйте дорогами с Цитаделью!</div>
-          <div class="rts-tabs" role="tablist">
-            <button type="button" class="active" data-rts-tab="build">🏗️ Строить</button>
-            <button type="button" data-rts-tab="units">⚔️ Войска</button>
-            <button type="button" data-rts-tab="skills">🎯 Приказы штаба</button>
-          </div>
-          <div class="rts-cards" id="rtsCards"></div>
         </div>
       </section>

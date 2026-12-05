@@ -9,6 +9,23 @@ const BUILD_ORDER = ['road', 'bridge', 'lumber', 'mine', 'farm', 'barracks', 'to
 const UNIT_ORDER = ['militia', 'saboteur', 'knight', 'golem'];
 const SKILL_ORDER = ['flare', 'smoke', 'barrage'];
 
+const BUILD_THUMBS = {
+  bridge: 'rts/bridge.webp',
+  lumber: 'rts/lumber.webp',
+  mine: 'rts/mine.webp',
+  farm: 'rts/farm.webp',
+  barracks: 'rts/barracks.webp',
+  tower: 'rts/tower_1.webp',
+  mortar: 'rts/mortar_3.webp',
+};
+
+const UNIT_THUMBS = {
+  militia: 'rts/unit_militia.webp',
+  saboteur: 'rts/unit_saboteur.webp',
+  knight: 'rts/unit_knight.webp',
+  golem: 'rts/unit_golem.webp',
+};
+
 function fmtCost(cost) {
   const parts = [];
   if (cost.wood) parts.push(`🌲${cost.wood}`);
@@ -65,13 +82,15 @@ export function mountRtsController({ root, onExit, onMatchEnd } = {}) {
   };
 
   function centerOnPlayerCitadel() {
-    const cit = state?.buildings.find(b => b.owner === 0 && b.kind === 'citadel');
-    const gx = cit ? cit.x + 3 : GRID_W * 0.45;
-    const gy = cit ? cit.y - 2 : GRID_H * 0.55;
+    const cw = canvas.clientWidth || window.innerWidth || 800;
+    const ch = canvas.clientHeight || window.innerHeight || 420;
+    const isLandscape = cw > ch;
+    const gx = isLandscape ? GRID_W * 0.44 : GRID_W * 0.34;
+    const gy = isLandscape ? GRID_H * 0.48 : GRID_H * 0.62;
     const iso = gridToIso(gx, gy);
     uiState.cam.x = -iso.x;
-    uiState.cam.y = -iso.y;
-    uiState.cam.zoom = (window.innerWidth || 400) < 460 ? 0.78 : 0.96;
+    uiState.cam.y = -iso.y - (isLandscape ? 16 : 0);
+    uiState.cam.zoom = isLandscape ? Math.max(0.68, Math.min(1.05, cw / 1180)) : 0.78;
   }
 
   function setHint(msg) {
@@ -89,8 +108,10 @@ export function mountRtsController({ root, onExit, onMatchEnd } = {}) {
         const locked = me.age < b.minAge;
         const canAfford = me.wood >= b.cost.wood && me.ore >= b.cost.ore && me.gold >= b.cost.gold;
         const active = uiState.selectedBuild === id;
+        const thumbSrc = id === 'tower' && me.age >= 2 ? 'rts/tower_2.webp' : BUILD_THUMBS[id];
+        const media = thumbSrc ? `<img class="rc-thumb" src="${thumbSrc}" alt="">` : `<span class="rc-ic">${b.icon}</span>`;
         return `<button type="button" class="rts-card${active ? ' sel' : ''}${locked || !canAfford ? ' dim' : ''}" data-build="${id}" ${locked ? 'disabled' : ''}>
-          <span class="rc-ic">${b.icon}</span>
+          ${media}
           <b class="rc-nm">${b.name}</b>
           <small class="rc-cost">${locked ? `Эпоха ${b.minAge}` : fmtCost(b.cost)}</small>
         </button>`;
@@ -100,8 +121,10 @@ export function mountRtsController({ root, onExit, onMatchEnd } = {}) {
         const u = UNITS[id];
         const locked = me.age < u.minAge;
         const canAfford = me.wood >= u.cost.wood && me.ore >= u.cost.ore && me.gold >= u.cost.gold;
+        const thumbSrc = UNIT_THUMBS[id];
+        const media = thumbSrc ? `<img class="rc-thumb" src="${thumbSrc}" alt="">` : `<span class="rc-ic">${u.icon}</span>`;
         return `<button type="button" class="rts-card${locked || !canAfford ? ' dim' : ''}" data-unit="${id}" ${locked ? 'disabled' : ''}>
-          <span class="rc-ic">${u.icon}</span>
+          ${media}
           <b class="rc-nm">${u.name} ×${u.count}</b>
           <small class="rc-cost">${locked ? `Эпоха ${u.minAge}` : fmtCost(u.cost)}</small>
         </button>`;
