@@ -45,9 +45,7 @@ function initModeSheet() {
     onSelect: mode => { wallet.playMode = mode; saveWallet(); },
     onPlay: mode => {
       if (mode === 'world') {
-        setup.rules.world = true;
-        if (setup.rules.mode === 'hex') setup.rules.mode = 'classic';
-        saveSetup();
+        Object.assign(setup.rules, MODES.classic.set, {mode: 'classic', world: true});
         return openSetup('bots');
       }
       return mode === 'lobby' ? show('lobby') : openSetup(mode);

@@ -105,3 +105,17 @@ test('public appearance keeps the same hero and clears removed cosmetics from ol
   assert.equal(publicLook(updated).picSrc, 'figs/queen.webp');
   assert.equal(publicLook(updated).bannerSrc, '');
 });
+
+test('equipping a banner preserves a square avatar on both banner states', async () => {
+  const {wear, equipped, publicLook} = await import('../src/state/avatars.js');
+  const {renderProfileHeroHtml} = await import('../src/ui/playerCard.js');
+  const wallet = {avShape: 'square', avShapes: ['square', 'rect'], banners: ['meadow']};
+  const hero = () => renderProfileHeroHtml(publicLook(equipped(wallet)));
+  const original = hero();
+  wear(wallet, 'shape', 'rect');
+  wear(wallet, 'banner', 'meadow');
+  assert.match(hero(), /with-art/);
+  assert.match(hero(), /pl-v2-av sh-square/);
+  wear(wallet, 'banner', '');
+  assert.equal(hero(), original);
+});

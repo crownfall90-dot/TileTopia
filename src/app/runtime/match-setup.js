@@ -201,6 +201,7 @@ document.addEventListener('click', e => {
   }
   if (!m || m.disabled) return;
   setup.rules.mode = m.dataset.setmode; Object.assign(setup.rules, MODES[setup.rules.mode].set);
+  if (setup.rules.mode === 'hex') setup.rules.world = false;
   saveSetup(); renderRules();
   if (net && net.host && net.lobby && !net.gameId) publishLobby(net.lobby.seats);
 });

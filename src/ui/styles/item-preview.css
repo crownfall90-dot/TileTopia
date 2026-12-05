@@ -1,6 +1,8 @@
 /* Shop Item Details Modal */
 .stall-modal-card {
   max-width: 360px;
+  max-height: 100%;
+  overflow: auto;
   width: calc(100% - 24px);
   padding: 22px 20px 20px;
   border-radius: 22px;
@@ -19,15 +21,19 @@
   align-items: center;
   justify-content: center;
   position: relative;
-  min-height: 72px;
-  padding-top: 4px;
+  padding-top: 26px;
 }
 
 .stall-modal-preview {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
+  gap: 8px;
+  width: 100%;
 }
+
+.stall-modal-preview .pl-hero-banner { width: 100%; margin: 0; }
+.stall-modal-emote { font-size: 40px; line-height: 1.15; }
 
 .stall-modal-fig-art img {
   width: 72px;
@@ -64,15 +70,6 @@
   line-height: 1.2;
 }
 
-.stall-modal-badge {
-  display: inline-block;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: rgba(255, 215, 0, 0.14);
-  border: 1px solid rgba(255, 215, 0, 0.3);
-  color: #ffd875;
-  font: 700 11.5px var(--f-body);
-}
 
 .stall-modal-details {
   display: flex;
@@ -85,18 +82,7 @@
   text-align: left;
 }
 
-.stall-modal-block {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
 
-.stall-modal-lbl {
-  font: 700 11.5px var(--f-display);
-  color: #ffd875;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
 
 .stall-modal-txt {
   margin: 0;
@@ -118,9 +104,10 @@
   justify-content: center !important;
   gap: 8px !important;
   width: 100% !important;
-  height: 48px !important;
-  padding: 0 16px !important;
-  white-space: nowrap !important;
+  min-height: 48px;
+  height: auto !important;
+  padding: 8px 12px !important;
+  white-space: normal !important;
   font: 800 15px var(--f-display) !important;
   border-radius: 14px !important;
   box-sizing: border-box !important;
@@ -140,44 +127,4 @@
 
 .stall-modal-buy-btn:active {
   transform: scale(0.97);
-}
-
-.stall-modal-buy-btn.poor {
-  background: rgba(60, 40, 25, 0.6) !important;
-  border-color: rgba(120, 80, 50, 0.4) !important;
-  color: var(--muted) !important;
-  box-shadow: none !important;
-  text-shadow: none !important;
-}
-
-.stall-modal-buy-btn * {
-  white-space: nowrap !important;
-  color: inherit !important;
-}
-
-.stall-modal-buy-text,
-.stall-modal-buy-sep,
-.stall-modal-buy-price {
-  white-space: nowrap !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 4px !important;
-  color: inherit !important;
-}
-.stall-modal-buy-price b {
-  color: inherit !important;
-  font-weight: 800 !important;
-}
-.stall-modal-buy-price .coin {
-  width: 16px !important;
-  height: 16px !important;
-  flex: 0 0 16px !important;
-  display: inline-block !important;
-}
-.stall-modal-try-stage {
-  width: 100%;
-  margin-bottom: 10px;
-}
-.stall-modal-try-stage .pl-hero-banner {
-  margin-bottom: 0;
 }
