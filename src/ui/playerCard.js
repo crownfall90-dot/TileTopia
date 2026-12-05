@@ -30,7 +30,8 @@ export function formatPresenceDetails(pres, lead, stateTextMap = {}) {
 /** Shared public identity, including the artwork crop, on every profile surface. */
 export function renderProfileHeroHtml({
   name = 'Игрок', col = '#5b6684', frameRing = '', statusText = '', level = null,
-  avShape = 'round', picSrc = '', picPos = '50% 16%', bannerSrc = '', bannerPos = 'center',
+  avShape = 'round', avFrameShape = '', profileLayout = 'classic',
+  picSrc = '', picPos = '50% 16%', bannerSrc = '', bannerPos = 'center',
 } = {}) {
   const cleanName = String(name || 'Игрок').slice(0, 20);
   const initial = escapeHtml((cleanName[0] || '?').toUpperCase());
@@ -40,11 +41,14 @@ export function renderProfileHeroHtml({
   const avatar = art(picSrc);
   const banner = art(bannerSrc);
   const ring = String(frameRing).replace(/[;"<>]/g, '');
-  const shape = avShape === 'rect' ? ' crest' : avShape === 'square' ? ' sh-square' : ' sh-round';
+  const shape = (avFrameShape === 'round' || avFrameShape === 'square')
+    ? ' sh-' + avFrameShape
+    : (avShape === 'rect' ? ' crest' : avShape === 'square' ? ' sh-square' : ' sh-round');
+  const layout = /^(?:classic|center|split|compact)$/.test(profileLayout) ? profileLayout : 'classic';
   const statusBadge = statusText
     ? `<span class="pl-v2-status-pill"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#ffd875" stroke-width="2.5" stroke-linecap="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> <em class="fst">${escapeHtml(statusText)}</em></span>`
     : '';
-  return `<div class="pl-hero-banner${banner ? ' with-art' : ''}"${banner ? ` style="--banner-bg:url(${banner});--banner-pos:${position(bannerPos)}"` : ''}>
+  return `<div class="pl-hero-banner layout-${layout}${banner ? ' with-art' : ''}"${banner ? ` style="--banner-bg:url(${banner});--banner-pos:${position(bannerPos)}"` : ''}>
     <div class="pl-hero-shade"></div>
     <div class="pl-hero-row">
       <div class="pl-v2-av-box" style="--pl-c:${safeCol}">
@@ -81,6 +85,8 @@ export function renderPlayerCardHtml({
   achTotal = 0,
   level = null,
   avShape = 'round',
+  avFrameShape = '',
+  profileLayout = 'classic',
   picSrc = '',
   picPos = '50% 16%',
   bannerSrc = '',
@@ -174,7 +180,7 @@ export function renderPlayerCardHtml({
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
       </button>
 
-      ${renderProfileHeroHtml({name, col, frameRing, statusText, level, avShape, picSrc, picPos, bannerSrc, bannerPos})}
+      ${renderProfileHeroHtml({name, col, frameRing, statusText, level, avShape, avFrameShape, profileLayout, picSrc, picPos, bannerSrc, bannerPos})}
       <div class="pl-v2-presence-row">${onlinePill}</div>
 
       <!-- Quick Stats 3-tile Grid (SVG icons, no standard emojis) -->

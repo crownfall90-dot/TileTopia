@@ -65,8 +65,13 @@ function openBannerFitting(initialId, initialKind = 'banner') {
 
     const scrollTop = modal.querySelector('.bf-modal-card')?.scrollTop || 0;
     const galleryScroll = modal.querySelector('.bf-banner-grid')?.scrollTop || 0;
+    const activeLayout = (AV.PROFILE_LAYOUTS && AV.PROFILE_LAYOUTS[wallet.profileLayout]) ? wallet.profileLayout : 'classic';
+    const activeFrameShape = (wallet.avFrameShape === 'square' || wallet.avFrameShape === 'round') ? wallet.avFrameShape : 'round';
+    const previewFrameShape = curKind === 'shape'
+      ? (curId === 'square' ? 'square' : 'round')
+      : activeFrameShape;
     const stageHtml = PG.ui.playerCard.renderProfileHeroHtml({
-      ...AV.publicLook({av: previewPicId, sh: previewShape, bn: previewBannerId}),
+      ...AV.publicLook({av: previewPicId, sh: previewShape, bn: previewBannerId, fsh: previewFrameShape, ly: activeLayout}),
       name, col, frameRing: ring, statusText: myStatus(), level: PROG.lvl
     });
 
@@ -132,6 +137,38 @@ function openBannerFitting(initialId, initialKind = 'banner') {
       }).join('');
     }
 
+    const priceSubHtml = isEquipped
+      ? 'Надето сейчас'
+      : isOwned
+        ? 'В коллекции · можно надеть'
+        : itemEarn
+          ? `Награда: ${itemEarn}`
+          : `Стоимость: ${COINS.priceTag(itemPrice)}`;
+
+    const layouts = Object.entries(AV.PROFILE_LAYOUTS || {
+      classic: {name: 'Классический'},
+      center: {name: 'По центру'},
+      split: {name: 'Визитка'},
+      compact: {name: 'Компакт'}
+    });
+    const variantsHtml = `
+      <div class="bf-variants-bar">
+        <div class="bf-var-row">
+          <span class="bf-var-lbl">Вид профиля</span>
+          <div class="bf-var-chips">
+            ${layouts.map(([id, l]) => `<button class="chip${activeLayout === id ? ' pri' : ''}" data-layout="${id}" type="button" aria-pressed="${activeLayout === id}">${l.name}</button>`).join('')}
+          </div>
+        </div>
+        <div class="bf-var-row">
+          <span class="bf-var-lbl">Рамка иконки</span>
+          <div class="bf-var-chips">
+            <button class="chip${activeFrameShape === 'round' ? ' pri' : ''}" data-fshape="round" type="button" aria-pressed="${activeFrameShape === 'round'}">Круглая</button>
+            <button class="chip${activeFrameShape === 'square' ? ' pri' : ''}" data-fshape="square" type="button" aria-pressed="${activeFrameShape === 'square'}">Квадратная</button>
+          </div>
+        </div>
+      </div>
+    `;
+
     // Action button
     let actionBtnHtml = '';
     if (isEquipped) {
@@ -141,7 +178,7 @@ function openBannerFitting(initialId, initialKind = 'banner') {
     } else if (itemEarn) {
       actionBtnHtml = `<button class="ghostbtn bf-action-btn" disabled>🔒 ${itemEarn}</button>`;
     } else if (curKind === 'banner' && !AV.owns(wallet, 'shape', 'rect')) {
-      actionBtnHtml = `<button class="cta wide bf-action-btn lock" id="bfNeedShapeBtn">Открыть форму баннера (2500 🪙)</button>`;
+      actionBtnHtml = `<button class="cta wide bf-action-btn lock" id="bfNeedShapeBtn">Открыть баннеры (${COINS.priceTag(AV.SHAPES.rect.price)}) · этот ${COINS.priceTag(itemPrice)}</button>`;
     } else {
       actionBtnHtml = `<button class="cta wide bf-action-btn${!canAfford ? ' poor' : ''}" id="bfBuyBtn" ${!canAfford ? 'disabled' : ''}>Купить за ${COINS.priceTag(itemPrice)} и надеть</button>`;
     }
@@ -151,7 +188,8 @@ function openBannerFitting(initialId, initialKind = 'banner') {
         <div class="bf-top">
           <div class="bf-title-row">
             <div class="bf-title-wrap">
-              <h3 class="bf-title">Примерка: ${itemName || 'Предмет'}</h3>
+              <h3 class="bf-title">${itemName || 'Предмет'}</h3>
+              <p class="bf-sub">${priceSubHtml}</p>
             </div>
             <button class="iconbtn bf-close" id="bfCloseBtn" aria-label="Закрыть">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M18 6L6 18M6 6l12 12"/></svg>
@@ -161,6 +199,7 @@ function openBannerFitting(initialId, initialKind = 'banner') {
         </div>
 
         <div class="bf-stage">${stageHtml}</div>
+        ${variantsHtml}
 
         <div class="bf-carousel-wrap">
           <div class="bf-cat-tabs" style="display:flex;gap:6px;margin-bottom:8px;overflow-x:auto">
@@ -184,6 +223,24 @@ function openBannerFitting(initialId, initialKind = 'banner') {
     modal.querySelector('.bf-modal-card').scrollTop = scrollTop;
     const gallery = modal.querySelector('.bf-banner-grid');
     if (gallery) gallery.scrollTop = galleryScroll;
+
+    modal.querySelectorAll('[data-layout]').forEach(b => {
+      b.onclick = () => {
+        wallet.profileLayout = b.dataset.layout;
+        saveWallet(); syncPublicProfile(); renderProfile(); renderMenuProfile();
+        beep('tap');
+        render();
+      };
+    });
+
+    modal.querySelectorAll('[data-fshape]').forEach(b => {
+      b.onclick = () => {
+        wallet.avFrameShape = b.dataset.fshape === 'square' ? 'square' : 'round';
+        saveWallet(); syncPublicProfile(); renderProfile(); renderMenuProfile();
+        beep('tap');
+        render();
+      };
+    });
 
     modal.querySelectorAll('[data-cat]').forEach(b => {
       b.onclick = () => {

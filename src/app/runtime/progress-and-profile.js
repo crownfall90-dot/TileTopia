@@ -118,6 +118,7 @@ function renderMenuProfile() {
   // The plate says who you are and how far to the next level, in words: «Уровень 3», «120 / 200 опыта», a bar.
   const lk = AV.look(wallet);
   const isBannerShape = (wallet.avShape === 'rect');
+  const avFrameCls = isBannerShape && wallet.avFrameShape === 'square' ? ' sh-square' : '';
   const curBanner = isBannerShape && wallet.banner && AV.BANNERS[wallet.banner] && AV.owns(wallet, 'banner', wallet.banner) ? AV.BANNERS[wallet.banner] : null;
   el.classList.toggle('has-banner', isBannerShape && !!curBanner);
   if (isBannerShape && curBanner) {
@@ -127,7 +128,7 @@ function renderMenuProfile() {
     el.style.removeProperty('--banner-bg');
     el.style.removeProperty('--banner-pos');
   }
-  el.innerHTML = `<div class="mprof-shade"></div><span class="av${myRing() ? ' fr' : ''}${lk.cls}" style="--c:${wallet.color};${myRing() ? `--fr:${myRing()};` : ''}${lk.style}">${(name[0] || '?').toUpperCase()}</span>`
+  el.innerHTML = `<div class="mprof-shade"></div><span class="av${myRing() ? ' fr' : ''}${lk.cls}${avFrameCls}" style="--c:${wallet.color};${myRing() ? `--fr:${myRing()};` : ''}${lk.style}">${(name[0] || '?').toUpperCase()}</span>`
     + `<span class="mpi"><b>${name}</b><span class="mpl"><em>Уровень ${PROG.lvl}</em><small>${PROG.xp} / ${need} опыта</small></span>`
     + `<i class="mxp" role="progressbar" aria-valuemin="0" aria-valuemax="${need}" aria-valuenow="${PROG.xp}" aria-label="Опыт до уровня ${PROG.lvl + 1}"><i style="width:${pct.toFixed(1)}%"></i></i></span>`;
   fitNick(el.querySelector('.mpi b'));
@@ -154,7 +155,8 @@ function renderProfile() {
     const pct = Math.max(0, Math.min(100, 100 * PROG.xp / need));
     const achGot = ACH.filter(a => PROG.ach[a.id] === 'got').length;
     const hero = PG.ui.playerCard.renderProfileHeroHtml({
-      ...appearance, name, col: wallet.color, frameRing: myRing(), statusText: myStatus(), level: PROG.lvl
+      ...appearance, name, col: wallet.color, frameRing: myRing(), statusText: myStatus(), level: PROG.lvl,
+      avFrameShape: wallet.avFrameShape || '', profileLayout: wallet.profileLayout || 'classic'
     });
 
     profEl.innerHTML = `

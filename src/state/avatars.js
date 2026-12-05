@@ -10,6 +10,12 @@ export const SHAPES = {
   square: {name: 'Квадратная', price: 800},
   rect: {name: 'Баннер', price: 2500},
 };
+export const PROFILE_LAYOUTS = {
+  classic: {name: 'Классический'},
+  center: {name: 'По центру'},
+  split: {name: 'Визитка'},
+  compact: {name: 'Компакт'},
+};
 const P = (name, src, price, pos) => ({name, src, price, pos});
 /** Portraits: for the round and the square avatar. */
 export const PICS = {
@@ -45,10 +51,14 @@ export const ownsShape = (w, s) => owns(w, 'shape', s);
 /** Canonical appearance sent to other players. Empty ids explicitly clear a picture. */
 export function equipped(w) {
   const sh = has(SHAPES, w.avShape) && owns(w, 'shape', w.avShape) ? w.avShape : 'round';
+  const fsh = (w.avFrameShape === 'round' || w.avFrameShape === 'square') ? w.avFrameShape : '';
+  const ly = has(PROFILE_LAYOUTS, w.profileLayout) ? w.profileLayout : 'classic';
   return {
     sh,
     av: has(PICS, w.avatar) && owns(w, 'pic', w.avatar) ? w.avatar : '',
     bn: sh === 'rect' && has(BANNERS, w.banner) && owns(w, 'banner', w.banner) ? w.banner : '',
+    ...(fsh ? {fsh} : {}),
+    ...(ly !== 'classic' ? {ly} : {}),
   };
 }
 
@@ -57,15 +67,17 @@ export function publicSnapshot(...records) {
 }
 
 export function fromPublic(pres, lead) {
-  const {av = '', sh = 'round', bn = ''} = publicSnapshot(lead, pres);
-  return {av, sh, bn};
+  const {av = '', sh = 'round', bn = '', fsh = '', ly = 'classic'} = publicSnapshot(lead, pres);
+  return {av, sh, bn, fsh, ly};
 }
 
-export function publicLook({av, sh, bn}) {
+export function publicLook({av, sh, bn, fsh = '', ly = 'classic'}) {
   const shape = has(SHAPES, sh) ? sh : 'round';
   const pic = has(PICS, av) ? PICS[av] : null;
   const banner = shape === 'rect' && has(BANNERS, bn) ? BANNERS[bn] : null;
-  return {avShape: shape, picSrc: pic?.src || '', picPos: pic?.pos,
+  const avFrameShape = (fsh === 'round' || fsh === 'square') ? fsh : '';
+  const profileLayout = has(PROFILE_LAYOUTS, ly) ? ly : 'classic';
+  return {avShape: shape, avFrameShape, profileLayout, picSrc: pic?.src || '', picPos: pic?.pos,
     bannerSrc: banner?.src || '', bannerPos: banner?.pos};
 }
 

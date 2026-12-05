@@ -450,6 +450,13 @@ html body #scr-profile #profile .prof-banner-btn:active {
 .bf-banner-grid .bf-thumb{aspect-ratio:16 / 9;height:auto}
 .bf-banner-grid .bf-thumb img{display:block;width:100%;height:100%;object-fit:cover}
 .bf-stage > .pl-hero-banner{width:100%;margin-bottom:0}
+.bf-stage > .pl-hero-banner.with-art{min-height:112px;aspect-ratio:auto}
+.bf-sub .coin{width:13px;height:13px;vertical-align:-2px;margin-right:2px}
+.bf-variants-bar{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:14px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08)}
+.bf-var-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.bf-var-lbl{font:700 11px var(--f-body);color:#9aa6c8;text-transform:uppercase;letter-spacing:0.03em}
+.bf-var-chips{display:flex;gap:5px;flex-wrap:wrap}
+.bf-var-chips .chip{padding:5px 9px;font-size:11.5px}
 
 .bf-card {
   flex: 0 0 105px;
@@ -508,9 +515,17 @@ html body #scr-profile #profile .prof-banner-btn:active {
   color: #fff;
 }
 .bf-tag.pr {
-  background: rgba(0, 0, 0, 0.75);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: rgba(0, 0, 0, 0.8);
   color: #ffd875;
-  border: 1px solid rgba(242, 184, 75, 0.5);
+  border: 1px solid rgba(242, 184, 75, 0.55);
+}
+.bf-tag .coin {
+  width: 11px;
+  height: 11px;
+  flex: 0 0 11px;
 }
 
 .bf-name {
