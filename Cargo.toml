@@ -9,7 +9,6 @@ resolver = "2"
 version = "1.0.0"
 edition = "2021"
 authors = ["crownfall <crownfall90@gmail.com>"]
-license = "Proprietary"
 
 [profile.release]
 opt-level = "z"

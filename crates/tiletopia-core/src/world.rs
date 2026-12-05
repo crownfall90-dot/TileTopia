@@ -316,7 +316,7 @@ mod tests {
     #[test]
     fn generate_world_keeps_center_buildable() {
         for biome in ["village", "city", "siberia", "jungle", "desert"] {
-            let w = generate_world(biome, 30, 12345);
+            let w = generate_world(biome, 50, 12345);
             assert_eq!(w.size, 9);
             assert_eq!(w.cells.len(), 81);
             let center = w.cells.get("0,0").expect("center cell");
