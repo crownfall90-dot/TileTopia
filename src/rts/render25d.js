@@ -139,7 +139,15 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
   ctx.fillRect(0, 0, cw, ch);
 
   const cam = uiState.cam;
-  ctx.translate(cw * 0.5, ch * 0.5);
+  let shakeX = 0, shakeY = 0;
+  for (const ef of state.effects) {
+    if ((ef.kind === 'barrage' || ef.kind === 'boom') && ef.ttl > 0 && ef.maxTtl > 0) {
+      const amp = (ef.ttl / ef.maxTtl) * (ef.kind === 'barrage' ? 4.5 : 2.2);
+      shakeX += (Math.random() - 0.5) * 2 * amp;
+      shakeY += (Math.random() - 0.5) * 2 * amp;
+    }
+  }
+  ctx.translate(cw * 0.5 + shakeX, ch * 0.5 + shakeY);
   ctx.scale(cam.zoom, cam.zoom);
   ctx.translate(cam.x, cam.y);
 
@@ -349,8 +357,10 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
         ctx.stroke();
       }
 
-      const size = b.kind === 'citadel' ? 88 : b.kind === 'bridge' ? 66 : 68;
-      drawSpriteOrFallback(ctx, images, spriteKeyForBuilding(b), p.x, p.y + 8, size, col);
+      const buildEf = state.effects.find(ef => ef.kind === 'build' && ef.x === b.x && ef.y === b.y && ef.ttl > 0 && ef.maxTtl > 0);
+      const popScale = buildEf ? (0.55 + 0.45 * (1 - buildEf.ttl / buildEf.maxTtl)) : 1.0;
+      const baseSize = b.kind === 'citadel' ? 88 : b.kind === 'bridge' ? 66 : 68;
+      drawSpriteOrFallback(ctx, images, spriteKeyForBuilding(b), p.x, p.y + 8, baseSize * popScale, col);
 
       // HP Bar (always visible on Citadels or damaged structures)
       if (b.kind === 'citadel' || b.hp < b.maxHp) {
@@ -398,6 +408,45 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
         ctx.fillRect(p.x - bw * 0.5, p.y - 26, bw * (u.hp / u.maxHp), 3.5);
       }
     }
+  }
+
+  // 6b. Ghost Building Preview + Supply Artery Connection Line on hover
+  if (uiState.selectedBuild && uiState.hoverCell) {
+    const hx = uiState.hoverCell.x, hy = uiState.hoverCell.y;
+    const hp = gridToIso(hx, hy);
+    const valid = canPlaceBuilding(state, 0, uiState.selectedBuild, hx, hy).ok;
+
+    ctx.save();
+    drawDiamond(ctx, hp.x, hp.y, TILE_W - 2, TILE_H - 2);
+    ctx.fillStyle = valid ? 'rgba(74, 222, 128, 0.32)' : 'rgba(248, 113, 113, 0.34)';
+    ctx.fill();
+    ctx.strokeStyle = valid ? '#4ade80' : '#f87171';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    if (valid) {
+      for (const [dx, dy] of DIRS4) {
+        const nb = getBuildingAt(state, hx + dx, hy + dy);
+        if (nb && nb.owner === 0 && nb.supplied && (nb.kind === 'citadel' || nb.kind === 'road' || nb.kind === 'bridge')) {
+          const np = gridToIso(nb.x, nb.y);
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 3;
+          ctx.setLineDash([6, 5]);
+          ctx.beginPath();
+          ctx.moveTo(hp.x, hp.y);
+          ctx.lineTo(np.x, np.y);
+          ctx.stroke();
+          break;
+        }
+      }
+    }
+
+    const previewKey = spriteKeyForBuilding({ kind: uiState.selectedBuild, age: state.players[0]?.age || 1 });
+    if (previewKey) {
+      ctx.globalAlpha = valid ? 0.65 : 0.35;
+      drawSpriteOrFallback(ctx, images, previewKey, hp.x, hp.y + 8, 68, '#4ade80');
+    }
+    ctx.restore();
   }
 
   // 7. Projectiles (Arrows, Bolts, Parabolic Mortar Shells)

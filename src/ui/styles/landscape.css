@@ -1,0 +1,131 @@
+/* ==================== Landscape-First Full-App UI (Clash / Boom Beach Style) ==================== */
+@media (orientation: landscape), (min-width: 640px) {
+  /* 1. Left Vertical Floating Navigation Rail instead of bottom bar */
+  html body .hasnav .bnav {
+    left: max(8px, var(--il, 0px));
+    right: auto;
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+    width: 72px;
+    grid-auto-flow: row;
+    grid-auto-columns: unset;
+    gap: 6px;
+    padding: 6px;
+    border-radius: 20px;
+  }
+  html body .hasnav .bnav button {
+    padding: 8px 4px;
+    font-size: 10px;
+  }
+  html body .hasnav .screen:not(#scr-rts):not(#scr-game) {
+    padding-left: calc(88px + var(--il, 0px));
+    padding-right: max(14px, var(--ir, 0px));
+  }
+
+  /* 2. Main Menu: 2-Column Clash-Style Base Showcase + Action Panel */
+  html body #scr-menu {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 420px);
+    grid-template-rows: auto 1fr;
+    align-items: center;
+    padding-bottom: max(10px, var(--ib, 0px));
+  }
+  html body #scr-menu .mtop {
+    grid-column: 1 / -1;
+    padding: 8px 14px 4px;
+  }
+  html body #scr-menu .hero {
+    margin-top: 0;
+    height: 100%;
+    min-height: 200px;
+  }
+  html body #scr-menu .mbody {
+    margin: 0;
+    max-width: none;
+    padding: 6px 14px;
+    gap: 8px;
+  }
+  html body #scr-menu .logo {
+    font-size: 26px;
+    margin: 0 0 2px;
+  }
+
+  /* 3. Shop (#scr-shop): Wide 4-column Daily Showcase & Auto-fill Item Grids */
+  html body #scr-shop .scroll,
+  html body #scr-profile .scroll,
+  html body #scr-progress .scroll,
+  html body #scr-friends .scroll,
+  html body #scr-lobby .scroll,
+  html body #scr-setup .scroll,
+  html body #scr-settings .scroll,
+  html body #scr-rating .scroll,
+  html body #scr-history .scroll,
+  html body #scr-achievements .scroll,
+  html body #scr-rules .scroll,
+  html body #scr-items .scroll,
+  html body #scr-inbox .scroll {
+    padding-bottom: max(18px, var(--ib, 0px));
+  }
+
+  html body #scr-shop .scroll > *,
+  html body #scr-profile .scroll > *,
+  html body #scr-progress .scroll > *,
+  html body #scr-friends .scroll > *,
+  html body #scr-lobby .scroll > *,
+  html body #scr-setup .scroll > *,
+  html body #scr-settings .scroll > *,
+  html body #scr-rating .scroll > *,
+  html body #scr-history .scroll > *,
+  html body #scr-achievements .scroll > *,
+  html body #scr-rules .scroll > *,
+  html body #scr-items .scroll > *,
+  html body #scr-inbox .scroll > * {
+    max-width: 900px;
+    width: 100%;
+    margin-inline: auto;
+  }
+
+  html body #scr-shop .daily-shop-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  html body #scr-shop .figgrid,
+  html body #scr-shop .frgrid,
+  html body #scr-shop .locgrid,
+  html body #scr-shop .banner-grid,
+  html body #scr-items .figgrid,
+  html body #scr-items .frgrid,
+  html body #scr-items .locgrid {
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  }
+
+  /* 4. Profile, Progress, Achievements & Settings: Wide Multi-Column Grids */
+  html body #scr-profile .mgrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  html body #scr-settings .setgroup,
+  html body #scr-achievements .achgrid,
+  html body #scr-progress .qlist {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  /* 5. Mode Sheet & Dialogs (.ocard, .newprof): Wide & Scroll-Safe */
+  html body .mode-sheet {
+    max-width: 680px;
+    margin: auto;
+    border-radius: 24px;
+  }
+  html body .sheet-modes-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  html body .ocard,
+  html body .newprof {
+    max-width: min(500px, 88vw);
+    max-height: 88dvh;
+    overflow-y: auto;
+  }
+}
