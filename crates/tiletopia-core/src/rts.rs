@@ -2,7 +2,8 @@
 //! Computes deterministic road supply-graph connectivity, building terrain rules,
 //! and Age I-III stats shared between WASM and native builds.
 
-use std::collections::{HashSet, VecDeque};
+use std::cmp::Ordering;
+use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -25,8 +26,10 @@ pub enum BuildingKind {
     Mine,
     Farm,
     Barracks,
+    Wall,
     Tower,
     Mortar,
+    Tesla,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -62,8 +65,10 @@ pub fn can_construct_building(
         BuildingKind::Citadel
         | BuildingKind::Farm
         | BuildingKind::Barracks
+        | BuildingKind::Wall
         | BuildingKind::Tower
-        | BuildingKind::Mortar => matches!(cell_terrain, RtsTerrain::Grass | RtsTerrain::Sand),
+        | BuildingKind::Mortar
+        | BuildingKind::Tesla => matches!(cell_terrain, RtsTerrain::Grass | RtsTerrain::Sand),
     }
 }
 
@@ -137,6 +142,88 @@ pub fn defense_power_multiplier(supplied: bool, age: u8) -> f32 {
     }
 }
 
+#[derive(Copy, Clone, Eq, PartialEq)]
+struct AStarNode {
+    f_score: i32,
+    pos: (i32, i32),
+}
+
+impl Ord for AStarNode {
+    fn cmp(&self, other: &Self) -> Ordering {
+        other
+            .f_score
+            .cmp(&self.f_score)
+            .then_with(|| self.pos.cmp(&other.pos))
+    }
+}
+
+impl PartialOrd for AStarNode {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+/// Deterministic 4-connected Manhattan A* shortest path on the RTS grid.
+pub fn shortest_path_a_star<F>(
+    width: i32,
+    height: i32,
+    is_passable: F,
+    start: (i32, i32),
+    goal: (i32, i32),
+) -> Option<Vec<(i32, i32)>>
+where
+    F: Fn(i32, i32) -> bool,
+{
+    if start == goal {
+        return Some(vec![start]);
+    }
+    let mut open = BinaryHeap::new();
+    let mut came_from: HashMap<(i32, i32), (i32, i32)> = HashMap::new();
+    let mut g_score: HashMap<(i32, i32), i32> = HashMap::new();
+
+    g_score.insert(start, 0);
+    open.push(AStarNode {
+        f_score: (goal.0 - start.0).abs() + (goal.1 - start.1).abs(),
+        pos: start,
+    });
+
+    const DIRS: [(i32, i32); 4] = [(0, -1), (1, 0), (0, 1), (-1, 0)];
+    while let Some(AStarNode { pos: cur, .. }) = open.pop() {
+        if cur == goal {
+            let mut path = vec![cur];
+            let mut p = cur;
+            while let Some(&prev) = came_from.get(&p) {
+                path.push(prev);
+                p = prev;
+            }
+            path.reverse();
+            return Some(path);
+        }
+        let cur_g = *g_score.get(&cur).unwrap_or(&i32::MAX);
+        for (dx, dy) in DIRS {
+            let nx = cur.0 + dx;
+            let ny = cur.1 + dy;
+            if nx < 0 || ny < 0 || nx >= width || ny >= height {
+                continue;
+            }
+            if (nx, ny) != goal && !is_passable(nx, ny) {
+                continue;
+            }
+            let tentative_g = cur_g + 1;
+            if tentative_g < *g_score.get(&(nx, ny)).unwrap_or(&i32::MAX) {
+                came_from.insert((nx, ny), cur);
+                g_score.insert((nx, ny), tentative_g);
+                let h = (goal.0 - nx).abs() + (goal.1 - ny).abs();
+                open.push(AStarNode {
+                    f_score: tentative_g + h,
+                    pos: (nx, ny),
+                });
+            }
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -206,5 +293,21 @@ mod tests {
         assert!(!can_construct_building(BuildingKind::Bridge, RtsTerrain::Grass, false, false));
         assert!(can_construct_building(BuildingKind::Mine, RtsTerrain::Grass, false, true));
         assert!(!can_construct_building(BuildingKind::Mine, RtsTerrain::Grass, false, false));
+    }
+
+    #[test]
+    fn a_star_routes_around_river_via_bridge() {
+        // 5x3 grid with river at x=2 except bridge at (2, 2)
+        let path = shortest_path_a_star(
+            5,
+            3,
+            |x, y| x != 2 || y == 2,
+            (0, 0),
+            (4, 0),
+        )
+        .expect("bridge route exists");
+        assert!(path.contains(&(2, 2)));
+        assert_eq!(path.first(), Some(&(0, 0)));
+        assert_eq!(path.last(), Some(&(4, 0)));
     }
 }

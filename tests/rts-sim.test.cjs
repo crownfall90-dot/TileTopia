@@ -70,3 +70,45 @@ test('RTS Living Arteries: Age I->II->III evolution, squad training, Commander s
   const aiBldgs = state.buildings.filter(b => b.owner === 1);
   assert.ok(aiBldgs.length > 5, 'AI Commander actively expands base');
 });
+
+test('RTS Living Arteries: Wall, Tesla chain, Engineer repair, Heal beacon, Demolish 50% refund & AI archetypes', async () => {
+  const rts = await import('../src/rts/sim.js');
+  const state = rts.createRtsMatch({ seed: 999, vsBot: true, aiArchetype: 'engineer' });
+  const me = state.players[0];
+  me.wood = 900;
+  me.ore = 900;
+  me.gold = 900;
+  me.energy = 100;
+
+  assert.equal(rts.upgradeAge(state, 0).age, 2);
+  assert.equal(rts.upgradeAge(state, 0).age, 3);
+
+  const wallRes = rts.buildStructure(state, 0, 'wall', 5, 9);
+  assert.equal(wallRes.ok, true);
+  wallRes.building.hp -= 120;
+
+  // Train Engineer and verify it repairs damaged wall
+  const engRes = rts.trainSquad(state, 0, 'engineer');
+  assert.equal(engRes.ok, true);
+  for (let i = 0; i < 120; i++) rts.stepRts(state, 0.05);
+  assert.ok(wallRes.building.hp > wallRes.building.maxHp - 120, 'Engineer repaired damaged wall');
+
+  // Demolish refunds 50%
+  const woodBefore = me.wood;
+  const demRes = rts.demolishBuilding(state, 0, 5, 9);
+  assert.equal(demRes.ok, true);
+  assert.ok(me.wood > woodBefore);
+
+  // Tesla & Heal Beacon
+  const teslaRes = rts.buildStructure(state, 0, 'tesla', 5, 9);
+  assert.equal(teslaRes.ok, true);
+  assert.equal(rts.castCommanderSkill(state, 0, 'heal', 4, 9).ok, true);
+  assert.equal(rts.setRallyPoint(state, 0, 8, 9).ok, true);
+  assert.deepEqual(me.rally, { x: 8, y: 9 });
+
+  for (const arch of ['raider', 'imperial']) {
+    const s = rts.createRtsMatch({ seed: 101, vsBot: true, aiArchetype: arch });
+    for (let i = 0; i < 120; i++) rts.stepRts(s, 0.05);
+    assert.ok(s.buildings.filter(b => b.owner === 1).length > 4);
+  }
+});

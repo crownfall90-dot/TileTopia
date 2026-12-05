@@ -10,8 +10,9 @@ const SPRITE_NAMES = [
   'citadel_1', 'citadel_2', 'citadel_3',
   'lumber', 'mine', 'farm', 'barracks',
   'tower_1', 'tower_2', 'mortar_3', 'bridge',
+  'wall', 'tesla_3', 'ruins',
   'cart',
-  'unit_militia', 'unit_saboteur', 'unit_knight', 'unit_golem',
+  'unit_militia', 'unit_saboteur', 'unit_knight', 'unit_engineer', 'unit_golem',
   'prop_forest', 'prop_forest_snow', 'prop_mountain', 'prop_oasis',
 ];
 
@@ -87,7 +88,8 @@ function spriteKeyForBuilding(b) {
   if (b.kind === 'citadel') return `citadel_${Math.min(3, Math.max(1, b.age || 1))}`;
   if (b.kind === 'tower') return b.age >= 2 ? 'tower_2' : 'tower_1';
   if (b.kind === 'mortar') return 'mortar_3';
-  if (b.kind === 'lumber' || b.kind === 'mine' || b.kind === 'farm' || b.kind === 'barracks' || b.kind === 'bridge') {
+  if (b.kind === 'tesla') return 'tesla_3';
+  if (b.kind === 'wall' || b.kind === 'lumber' || b.kind === 'mine' || b.kind === 'farm' || b.kind === 'barracks' || b.kind === 'bridge') {
     return b.kind;
   }
   return null;
@@ -223,7 +225,7 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
       }
 
       // Build placement green highlight overlay!
-      if (uiState.selectedBuild) {
+      if (uiState.selectedBuild && uiState.selectedBuild !== '_demolish') {
         const ok = canPlaceBuilding(state, 0, uiState.selectedBuild, x, y).ok;
         if (ok) {
           drawDiamond(ctx, p.x, p.y, TILE_W - 4, TILE_H - 3);
@@ -237,13 +239,13 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
     }
   }
 
-  // 3b. Tower / Mortar Firing Range Preview Ring on hover
-  if ((uiState.selectedBuild === 'tower' || uiState.selectedBuild === 'mortar') && uiState.hoverCell) {
+  // 3b. Tower / Mortar / Tesla Firing Range Preview Ring on hover
+  if ((uiState.selectedBuild === 'tower' || uiState.selectedBuild === 'mortar' || uiState.selectedBuild === 'tesla') && uiState.hoverCell) {
     const spec = BUILDINGS[uiState.selectedBuild];
     const hp = gridToIso(uiState.hoverCell.x, uiState.hoverCell.y);
     ctx.save();
-    ctx.fillStyle = uiState.selectedBuild === 'mortar' ? 'rgba(251, 146, 60, 0.14)' : 'rgba(56, 189, 248, 0.14)';
-    ctx.strokeStyle = uiState.selectedBuild === 'mortar' ? 'rgba(251, 146, 60, 0.72)' : 'rgba(56, 189, 248, 0.72)';
+    ctx.fillStyle = uiState.selectedBuild === 'mortar' ? 'rgba(251, 146, 60, 0.14)' : uiState.selectedBuild === 'tesla' ? 'rgba(34, 211, 238, 0.16)' : 'rgba(56, 189, 248, 0.14)';
+    ctx.strokeStyle = uiState.selectedBuild === 'mortar' ? 'rgba(251, 146, 60, 0.72)' : uiState.selectedBuild === 'tesla' ? 'rgba(34, 211, 238, 0.78)' : 'rgba(56, 189, 248, 0.72)';
     ctx.lineWidth = 1.8;
     ctx.setLineDash([6, 5]);
     ctx.beginPath();
@@ -305,6 +307,14 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
       ctx.beginPath();
       ctx.ellipse(p.x, p.y, 9, 5.5, 0, 0, Math.PI * 2);
       ctx.fill();
+    }
+  }
+
+  // 4b. Shattered Ruins from destroyed buildings
+  if (Array.isArray(state.ruins)) {
+    for (const r of state.ruins) {
+      const rp = gridToIso(r.x, r.y);
+      drawSpriteOrFallback(ctx, images, 'ruins', rp.x, rp.y + 6, 56, '#475569');
     }
   }
 
@@ -372,6 +382,15 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
         ctx.fillRect(p.x - bw * 0.5 + 1, by + 1, Math.max(0, (bw - 2) * (b.hp / b.maxHp)), 3.5);
       }
 
+      // Age III Citadel rising steam puffs
+      if (b.kind === 'citadel' && b.age >= 3) {
+        const puff = (state.time * 1.4) % 1;
+        ctx.fillStyle = `rgba(226, 232, 240, ${(1 - puff) * 0.45})`;
+        ctx.beginPath();
+        ctx.arc(p.x + 12, p.y - 44 - puff * 18, 4 + puff * 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       // Unsupplied warning badge!
       if (!b.supplied && b.kind !== 'bridge' && b.kind !== 'citadel') {
         ctx.font = 'bold 13px sans-serif';
@@ -411,7 +430,7 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
   }
 
   // 6b. Ghost Building Preview + Supply Artery Connection Line on hover
-  if (uiState.selectedBuild && uiState.hoverCell) {
+  if (uiState.selectedBuild && uiState.selectedBuild !== '_demolish' && uiState.hoverCell) {
     const hx = uiState.hoverCell.x, hy = uiState.hoverCell.y;
     const hp = gridToIso(hx, hy);
     const valid = canPlaceBuilding(state, 0, uiState.selectedBuild, hx, hy).ok;
@@ -473,6 +492,23 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
       ctx.beginPath();
       ctx.ellipse(p.x, p.y - 6, ef.radius * TILE_W * 0.48, ef.radius * TILE_H * 0.52, 0, 0, Math.PI * 2);
       ctx.fill();
+    } else if (ef.kind === 'heal') {
+      ctx.fillStyle = `rgba(74, 222, 128, ${0.24 * Math.min(1, ef.ttl)})`;
+      ctx.strokeStyle = `rgba(134, 239, 172, ${0.75 * Math.min(1, ef.ttl)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, ef.radius * TILE_W * 0.46, ef.radius * TILE_H * 0.48, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (ef.kind === 'lightning') {
+      const tp = gridToIso(ef.tx, ef.ty);
+      ctx.strokeStyle = `rgba(103, 232, 249, ${alpha})`;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y - 26);
+      ctx.lineTo((p.x + tp.x) * 0.5 + (Math.random() - 0.5) * 14, (p.y + tp.y) * 0.5 - 16);
+      ctx.lineTo(tp.x, tp.y - 10);
+      ctx.stroke();
     } else if (ef.kind === 'flare') {
       ctx.strokeStyle = ef.color || '#38bdf8';
       ctx.lineWidth = 2.5;

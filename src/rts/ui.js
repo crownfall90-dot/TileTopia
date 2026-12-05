@@ -1,13 +1,13 @@
 // Interactive controller & tactical HUD for "Living Arteries" (Живые Артерии 1v1 RTS).
 import {
-  AGES, BUILDINGS, UNITS, SKILLS, GRID_W, GRID_H,
-  createRtsMatch, stepRts, buildStructure, upgradeAge, trainSquad, castCommanderSkill,
+  AGES, BUILDINGS, UNITS, SKILLS, AI_ARCHETYPES, GRID_W, GRID_H,
+  createRtsMatch, stepRts, buildStructure, demolishBuilding, upgradeAge, trainSquad, castCommanderSkill,
 } from './sim.js';
 import { createSpriteBank, gridToIso, screenToGrid, renderRtsFrame } from './render25d.js';
 
-const BUILD_ORDER = ['road', 'bridge', 'lumber', 'mine', 'farm', 'barracks', 'tower', 'mortar'];
-const UNIT_ORDER = ['militia', 'saboteur', 'knight', 'golem'];
-const SKILL_ORDER = ['flare', 'smoke', 'barrage'];
+const BUILD_ORDER = ['road', 'bridge', 'lumber', 'mine', 'farm', 'barracks', 'wall', 'tower', 'mortar', 'tesla'];
+const UNIT_ORDER = ['militia', 'saboteur', 'knight', 'engineer', 'golem'];
+const SKILL_ORDER = ['flare', 'smoke', 'heal', 'barrage'];
 
 const BUILD_THUMBS = {
   bridge: 'rts/bridge.webp',
@@ -15,14 +15,17 @@ const BUILD_THUMBS = {
   mine: 'rts/mine.webp',
   farm: 'rts/farm.webp',
   barracks: 'rts/barracks.webp',
+  wall: 'rts/wall.webp',
   tower: 'rts/tower_1.webp',
   mortar: 'rts/mortar_3.webp',
+  tesla: 'rts/tesla_3.webp',
 };
 
 const UNIT_THUMBS = {
   militia: 'rts/unit_militia.webp',
   saboteur: 'rts/unit_saboteur.webp',
   knight: 'rts/unit_knight.webp',
+  engineer: 'rts/unit_engineer.webp',
   golem: 'rts/unit_golem.webp',
 };
 
@@ -41,8 +44,9 @@ function fmtTime(sec) {
   return `${m}:${s < 10 ? '0' : ''}${s}`;
 }
 
-export function mountRtsController({ root, onExit, onMatchEnd } = {}) {
+export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
   if (!root) return null;
+  const playSfx = k => { if (typeof onSound === 'function') onSound(k); };
   const canvas = root.querySelector('#rtsCanvas');
   const ctx = canvas.getContext('2d');
   const images = createSpriteBank('rts/');
@@ -69,6 +73,13 @@ export function mountRtsController({ root, onExit, onMatchEnd } = {}) {
     cam: { x: 0, y: 0, zoom: 0.92 },
   };
 
+  const AI_MODES = [
+    { id: 'imperial', label: '🤖 Имперец' },
+    { id: 'engineer', label: '🤖 Инженер' },
+    { id: 'raider', label: '🤖 Рейдер' },
+  ];
+  let aiIdx = 0;
+
   const els = {
     wood: root.querySelector('#rtsWood'),
     ore: root.querySelector('#rtsOre'),
@@ -79,6 +90,7 @@ export function mountRtsController({ root, onExit, onMatchEnd } = {}) {
     foeHp: root.querySelector('#rtsFoeHp'),
     ageBtn: root.querySelector('#rtsAgeBtn'),
     biomeBtn: root.querySelector('#rtsBiomeBtn'),
+    aiBtn: root.querySelector('#rtsAiBtn'),
     zoomInBtn: root.querySelector('#rtsZoomIn'),
     zoomOutBtn: root.querySelector('#rtsZoomOut'),
     hint: root.querySelector('#rtsHint'),
@@ -115,7 +127,7 @@ export function mountRtsController({ root, onExit, onMatchEnd } = {}) {
     els.tabs.forEach(t => t.classList.toggle('active', t.dataset.rtsTab === uiState.tab));
 
     if (uiState.tab === 'build') {
-      els.cards.innerHTML = BUILD_ORDER.map(id => {
+      const cardsHtml = BUILD_ORDER.map(id => {
         const b = BUILDINGS[id];
         const locked = me.age < b.minAge;
         const canAfford = me.wood >= b.cost.wood && me.ore >= b.cost.ore && me.gold >= b.cost.gold;
@@ -128,6 +140,12 @@ export function mountRtsController({ root, onExit, onMatchEnd } = {}) {
           <small class="rc-cost">${locked ? `Эпоха ${b.minAge}` : fmtCost(b.cost)}</small>
         </button>`;
       }).join('');
+      const demSel = uiState.selectedBuild === '_demolish';
+      els.cards.innerHTML = cardsHtml + `<button type="button" class="rts-card${demSel ? ' sel' : ''}" data-build="_demolish">
+        <span class="rc-ic">🧨</span>
+        <b class="rc-nm">Снос</b>
+        <small class="rc-cost">+50% рес.</small>
+      </button>`;
     } else if (uiState.tab === 'units') {
       els.cards.innerHTML = UNIT_ORDER.map(id => {
         const u = UNITS[id];
@@ -192,6 +210,7 @@ export function mountRtsController({ root, onExit, onMatchEnd } = {}) {
         ? 'Ваши живые артерии снабжения обеспечили решающий штурм! +35 🪙'
         : 'Соперник прорвал оборону вашей Цитадели. Попробуйте перерезать его мосты диверсантами!';
       if (typeof onMatchEnd === 'function') onMatchEnd({ winner: state.winner });
+      playSfx(won ? 'big' : 'turn');
     }
   }
 
@@ -265,6 +284,7 @@ export function mountRtsController({ root, onExit, onMatchEnd } = {}) {
     if (uiState.tab === 'skills' && uiState.selectedSkill) {
       const res = castCommanderSkill(state, 0, uiState.selectedSkill, gx, gy);
       if (res.ok) {
+        playSfx(uiState.selectedSkill === 'barrage' ? 'big' : 'score');
         setHint(`Приказ «${SKILLS[uiState.selectedSkill].name}» выполнен!`);
         uiState.selectedSkill = null;
         renderDeckCards();
@@ -274,9 +294,22 @@ export function mountRtsController({ root, onExit, onMatchEnd } = {}) {
       return;
     }
 
+    if (uiState.tab === 'build' && uiState.selectedBuild === '_demolish') {
+      const res = demolishBuilding(state, 0, tx, ty);
+      if (res.ok) {
+        playSfx('place');
+        setHint('Постройка разобрана · возвращено 50% ресурсов');
+        renderDeckCards();
+      } else {
+        setHint('Нажмите на свою постройку (кроме Цитадели) для сноса');
+      }
+      return;
+    }
+
     if (uiState.tab === 'build' && uiState.selectedBuild) {
       const res = buildStructure(state, 0, uiState.selectedBuild, tx, ty);
       if (res.ok) {
+        playSfx('place');
         const b = BUILDINGS[uiState.selectedBuild];
         setHint(b.harvest && !res.building.supplied
           ? `${b.name} построена! Протяните к ней дорогу 🛤️ от Цитадели для обозов!`
@@ -325,11 +358,13 @@ export function mountRtsController({ root, onExit, onMatchEnd } = {}) {
     if (!btn || !state) return;
     if (btn.dataset.build) {
       uiState.selectedBuild = uiState.selectedBuild === btn.dataset.build ? null : btn.dataset.build;
-      if (uiState.selectedBuild) setHint(BUILDINGS[uiState.selectedBuild].desc);
+      if (uiState.selectedBuild === '_demolish') setHint('Нажмите на свою постройку на карте, чтобы снести и вернуть 50% ресурсов');
+      else if (uiState.selectedBuild) setHint(BUILDINGS[uiState.selectedBuild].desc);
       renderDeckCards();
     } else if (btn.dataset.unit) {
       const res = trainSquad(state, 0, btn.dataset.unit);
       if (res.ok) {
+        playSfx('meeple');
         setHint(`Отряд «${UNITS[btn.dataset.unit].name}» выступил в поход!`);
         renderDeckCards();
       } else {
@@ -347,6 +382,7 @@ export function mountRtsController({ root, onExit, onMatchEnd } = {}) {
       if (!state) return;
       const res = upgradeAge(state, 0);
       if (res.ok) {
+        playSfx('big');
         setHint(`Переход завершён: ${AGES[res.age].name}! Открыты новые войска и технологии!`);
         renderDeckCards();
         updateTopHud();
@@ -362,10 +398,18 @@ export function mountRtsController({ root, onExit, onMatchEnd } = {}) {
       biomeIdx = (biomeIdx + 1) % BIOMES.length;
       const b = BIOMES[biomeIdx];
       els.biomeBtn.textContent = b.label;
-      startNewMatch({ biome: b.id });
+      startNewMatch({ biome: b.id, aiArchetype: AI_MODES[aiIdx].id });
     };
   }
-  if (els.rematchBtn) els.rematchBtn.onclick = () => startNewMatch({ biome: BIOMES[biomeIdx].id });
+  if (els.aiBtn) {
+    els.aiBtn.onclick = () => {
+      aiIdx = (aiIdx + 1) % AI_MODES.length;
+      const a = AI_MODES[aiIdx];
+      els.aiBtn.textContent = a.label;
+      startNewMatch({ biome: BIOMES[biomeIdx].id, aiArchetype: a.id });
+    };
+  }
+  if (els.rematchBtn) els.rematchBtn.onclick = () => startNewMatch({ biome: BIOMES[biomeIdx].id, aiArchetype: AI_MODES[aiIdx].id });
   const handleExit = () => {
     stop();
     if (typeof onExit === 'function') onExit();
@@ -394,7 +438,8 @@ export function mountRtsController({ root, onExit, onMatchEnd } = {}) {
   function startNewMatch(opts = {}) {
     cancelAnimationFrame(rafId);
     const biomeId = opts.biome || BIOMES[biomeIdx].id;
-    state = createRtsMatch({ seed: Date.now() & 0x7fffffff, biome: biomeId, ...opts });
+    const archId = opts.aiArchetype || AI_MODES[aiIdx].id;
+    state = createRtsMatch({ seed: Date.now() & 0x7fffffff, biome: biomeId, aiArchetype: archId, ...opts });
     if (els.over) els.over.hidden = true;
     uiState.tab = 'build';
     uiState.selectedBuild = 'lumber';

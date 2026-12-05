@@ -40,6 +40,10 @@ function launchArteriesMatch() {
     rtsCtrl = PG.rts.mountRtsController({
       root: $('#scr-rts'),
       onExit: () => show('menu'),
+      onSound: kind => {
+        if (typeof beep === 'function') beep(kind);
+        if (typeof haptic === 'function') haptic(kind === 'big' || kind === 'win' ? 'warning' : 'light');
+      },
       onMatchEnd: ({ winner }) => {
         if (winner === 0 && typeof giveCoins === 'function') {
           giveCoins('tiles', 35);

@@ -60,6 +60,17 @@ export const BUILDINGS = {
     range: 5.6, dmg: 68, splash: 1.25, cooldown: 2.3,
     desc: 'Дальнобойный сплэш-урон (III эпоха)',
   },
+  wall: {
+    id: 'wall', name: 'Стена', icon: '🧱', minAge: 1,
+    cost: { wood: 18, ore: 15, gold: 0 }, hp: 620,
+    desc: 'Крепкое укрепление · задерживает врагов',
+  },
+  tesla: {
+    id: 'tesla', name: 'Тесла-башня', icon: '⚡', minAge: 3,
+    cost: { wood: 70, ore: 130, gold: 110 }, hp: 580,
+    range: 2.9, dmg: 44, chain: 3, cooldown: 0.85,
+    desc: 'Бьёт цепной молнией по 3 целям (III эпоха)',
+  },
   citadel: {
     id: 'citadel', name: 'Цитадель', icon: '🏰', minAge: 1,
     cost: { wood: 0, ore: 0, gold: 0 }, hp: 1400,
@@ -84,6 +95,11 @@ export const UNITS = {
     cost: { wood: 15, ore: 55, gold: 65 }, hp: 290, speed: 1.3, dmg: 32, range: 0.8, cd: 0.9,
     role: 'heavy', desc: 'Тяжёлая броня II эпохи для прорыва башен',
   },
+  engineer: {
+    id: 'engineer', name: 'Инженер', icon: '🔧', minAge: 2, count: 1,
+    cost: { wood: 30, ore: 25, gold: 45 }, hp: 160, speed: 1.65, healRate: 30, range: 0.9, cd: 0.8,
+    role: 'engineer', desc: 'Чинит повреждённые мосты, башни и Цитадель',
+  },
   golem: {
     id: 'golem', name: 'Паровой голем', icon: '🤖', minAge: 3, count: 1,
     cost: { wood: 40, ore: 110, gold: 120 }, hp: 820, speed: 0.95, dmg: 85, bldgBonus: 1.6, range: 0.95, cd: 1.25,
@@ -94,7 +110,14 @@ export const UNITS = {
 export const SKILLS = {
   flare: { id: 'flare', name: 'Маяк', icon: '🎯', energy: 25, duration: 7.0, radius: 2.5, desc: 'Все ваши войска идут к точке маяка' },
   smoke: { id: 'smoke', name: 'Дым', icon: '💨', energy: 35, duration: 6.0, radius: 2.1, desc: 'Скрывает отряды в области от огня башен' },
+  heal: { id: 'heal', name: 'Лечение', icon: '💚', energy: 35, duration: 6.0, radius: 2.2, healPerSec: 26, desc: 'Восстанавливает HP ваших отрядов в зоне' },
   barrage: { id: 'barrage', name: 'Арт-залп', icon: '💥', energy: 50, dmg: 210, radius: 1.65, desc: 'Удар артиллерии по мосту, башне или скоплению' },
+};
+
+export const AI_ARCHETYPES = {
+  engineer: 'Инженер',
+  raider: 'Рейдер',
+  imperial: 'Имперец',
 };
 
 const DIRS4 = [[0, -1], [1, 0], [0, 1], [-1, 0]];
@@ -111,7 +134,7 @@ export function inBounds(x, y) {
 /**
  * Generates a balanced 1v1 island/valley map with river crossings, forests, and ore mountains.
  */
-export function createRtsMatch({ seed = 'arteries-1v1', biome = 'valley', vsBot = true, difficulty = 'normal' } = {}) {
+export function createRtsMatch({ seed = 'arteries-1v1', biome = 'valley', vsBot = true, difficulty = 'normal', aiArchetype = 'imperial' } = {}) {
   const sNum = typeof seed === 'number' ? seed : hash(String(seed));
   const rnd = rng(sNum);
   const terrain = Array.from({ length: GRID_H }, () => Array(GRID_W).fill('grass'));
@@ -164,6 +187,7 @@ export function createRtsMatch({ seed = 'arteries-1v1', biome = 'valley', vsBot 
     biome,
     vsBot,
     difficulty,
+    aiArchetype: AI_ARCHETYPES[aiArchetype] ? aiArchetype : 'imperial',
     tick: 0,
     time: 0,
     maxTime: MATCH_DURATION,
@@ -175,15 +199,16 @@ export function createRtsMatch({ seed = 'arteries-1v1', biome = 'valley', vsBot 
       {
         id: 0, name: 'Вы', color: '#3b82f6', age: 1,
         wood: 150, ore: 90, gold: 120, energy: 35, maxEnergy: 100,
-        flare: null, aiTimer: 0,
+        flare: null, rally: null, aiTimer: 0,
       },
       {
         id: 1, name: vsBot ? 'Командир Валькор' : 'Соперник', color: '#ef4444', age: 1,
         wood: 150, ore: 90, gold: 120, energy: 35, maxEnergy: 100,
-        flare: null, aiTimer: 1.2,
+        flare: null, rally: null, aiTimer: 1.2,
       },
     ],
     buildings: [],
+    ruins: [],
     carts: [],
     units: [],
     projectiles: [],
@@ -296,6 +321,33 @@ export function buildStructure(state, owner, kindId, x, y) {
   return { ok: true, building: b };
 }
 
+export function demolishBuilding(state, owner, x, y) {
+  const b = getBuildingAt(state, x, y);
+  if (!b || b.owner !== owner) return { ok: false, reason: 'not_found' };
+  if (b.kind === 'citadel') return { ok: false, reason: 'cannot_demolish_citadel' };
+  const spec = BUILDINGS[b.kind];
+  const pl = state.players[owner];
+  const refund = {
+    wood: Math.round((spec.cost.wood || 0) * 0.5),
+    ore: Math.round((spec.cost.ore || 0) * 0.5),
+    gold: Math.round((spec.cost.gold || 0) * 0.5),
+  };
+  pl.wood += refund.wood;
+  pl.ore += refund.ore;
+  pl.gold += refund.gold;
+  b.hp = 0;
+  state.buildings = state.buildings.filter(x => x.hp > 0);
+  recomputeAllSupply(state);
+  state.effects.push({ kind: 'loot', x, y, text: 'Снос +50%', color: '#fde047', ttl: 0.9, maxTtl: 0.9 });
+  return { ok: true, refund };
+}
+
+export function setRallyPoint(state, owner, x, y) {
+  if (!inBounds(Math.round(x), Math.round(y))) return { ok: false, reason: 'out_of_bounds' };
+  state.players[owner].rally = { x: Math.round(x), y: Math.round(y) };
+  return { ok: true, rally: state.players[owner].rally };
+}
+
 export function upgradeAge(state, owner) {
   const pl = state.players[owner];
   const curAge = AGES[pl.age];
@@ -377,6 +429,8 @@ export function castCommanderSkill(state, owner, skillId, x, y) {
     state.effects.push({ kind: 'flare', x, y, radius: spec.radius, color: pl.color, ttl: spec.duration, maxTtl: spec.duration });
   } else if (skillId === 'smoke') {
     state.effects.push({ kind: 'smoke', owner, x, y, radius: spec.radius, ttl: spec.duration, maxTtl: spec.duration });
+  } else if (skillId === 'heal') {
+    state.effects.push({ kind: 'heal', owner, x, y, radius: spec.radius, healPerSec: spec.healPerSec, ttl: spec.duration, maxTtl: spec.duration });
   } else if (skillId === 'barrage') {
     state.effects.push({ kind: 'barrage', x, y, radius: spec.radius, ttl: 0.9, maxTtl: 0.9 });
     for (const u of state.units) {
@@ -536,6 +590,10 @@ function cleanupDeadBuildings(state) {
   state.buildings = state.buildings.filter(b => {
     if (b.hp > 0) return true;
     changed = true;
+    if (b.kind !== 'road' && b.kind !== 'bridge') {
+      state.ruins.push({ x: b.x, y: b.y });
+      if (state.ruins.length > 24) state.ruins.shift();
+    }
     state.effects.push({ kind: 'boom', x: b.x, y: b.y, ttl: 0.65, maxTtl: 0.65 });
     const killer = 1 - b.owner;
     state.players[killer].energy = Math.min(state.players[killer].maxEnergy, state.players[killer].energy + 8);
@@ -625,29 +683,43 @@ export function stepRts(state, dt = TICK_DT) {
       }
     }
 
-    // 3. Tower / Mortar / Citadel defensive fire (powered by road supply!)
+    // 3. Tower / Mortar / Tesla / Citadel defensive fire (powered by road supply!)
     if (spec.dmg && spec.range) {
       b.fireCd = Math.max(0, b.fireCd - dt);
       if (b.fireCd <= 0) {
-        const target = state.units.find(
-          u => u.hp > 0 && u.owner !== b.owner && !isUnitSmoked(state, u) && Math.hypot(u.x - b.x, u.y - b.y) <= spec.range
-        );
-        if (target) {
-          const supplyMult = b.supplied ? 1.0 : 0.35;
-          const ageMult = 1 + (b.age - 1) * 0.22;
-          b.fireCd = spec.cooldown / (b.supplied ? 1.0 : 0.55);
-          state.projectiles.push({
-            owner: b.owner,
-            x: b.x,
-            y: b.y,
-            tx: target.x,
-            ty: target.y,
-            targetId: target.id,
-            dmg: Math.round(spec.dmg * supplyMult * ageMult),
-            splash: spec.splash || 0,
-            progress: 0,
-            speed: b.kind === 'mortar' ? 1.9 : 3.8,
-          });
+        const supplyMult = b.supplied ? 1.0 : 0.35;
+        const ageMult = 1 + (b.age - 1) * 0.22;
+        if (spec.chain) {
+          const targets = state.units
+            .filter(u => u.hp > 0 && u.owner !== b.owner && !isUnitSmoked(state, u) && Math.hypot(u.x - b.x, u.y - b.y) <= spec.range)
+            .slice(0, spec.chain);
+          if (targets.length > 0) {
+            b.fireCd = spec.cooldown / (b.supplied ? 1.0 : 0.55);
+            const dmgEach = Math.round(spec.dmg * supplyMult * ageMult);
+            for (const tgt of targets) {
+              tgt.hp -= dmgEach;
+              state.effects.push({ kind: 'lightning', x: b.x, y: b.y, tx: tgt.x, ty: tgt.y, ttl: 0.25, maxTtl: 0.25 });
+            }
+          }
+        } else {
+          const target = state.units.find(
+            u => u.hp > 0 && u.owner !== b.owner && !isUnitSmoked(state, u) && Math.hypot(u.x - b.x, u.y - b.y) <= spec.range
+          );
+          if (target) {
+            b.fireCd = spec.cooldown / (b.supplied ? 1.0 : 0.55);
+            state.projectiles.push({
+              owner: b.owner,
+              x: b.x,
+              y: b.y,
+              tx: target.x,
+              ty: target.y,
+              targetId: target.id,
+              dmg: Math.round(spec.dmg * supplyMult * ageMult),
+              splash: spec.splash || 0,
+              progress: 0,
+              speed: b.kind === 'mortar' ? 1.9 : 3.8,
+            });
+          }
         }
       }
     }
@@ -722,6 +794,26 @@ export function stepRts(state, dt = TICK_DT) {
     if (pl.flare && Math.hypot(u.x - pl.flare.x, u.y - pl.flare.y) > 1.15) {
       stepTowards(state, u, pl.flare.x, pl.flare.y, spec.speed * 1.18, dt);
       continue;
+    }
+
+    // Engineers seek most-damaged friendly building and repair it!
+    if (spec.role === 'engineer') {
+      const damaged = state.buildings
+        .filter(b => b.hp > 0 && b.owner === u.owner && b.hp < b.maxHp)
+        .sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[0];
+      if (damaged) {
+        const d = Math.hypot(damaged.x - u.x, damaged.y - u.y);
+        if (d <= spec.range + 0.35) {
+          if (u.cd <= 0) {
+            u.cd = spec.cd;
+            damaged.hp = Math.min(damaged.maxHp, damaged.hp + spec.healRate);
+            state.effects.push({ kind: 'loot', x: damaged.x, y: damaged.y, text: `+${spec.healRate}🔧`, color: '#4ade80', ttl: 0.7, maxTtl: 0.7 });
+          }
+        } else {
+          stepTowards(state, u, damaged.x, damaged.y, spec.speed, dt);
+        }
+        continue;
+      }
     }
 
     // Saboteurs prioritize nearby enemy Supply Carts first!
@@ -805,8 +897,15 @@ export function stepRts(state, dt = TICK_DT) {
   if (anyBuildingKilled) cleanupDeadBuildings(state);
   cleanupDeadUnits(state);
 
-  // 7. Tick visual effects
+  // 7. Tick visual effects & Heal Beacon aura
   state.effects = state.effects.filter(e => {
+    if (e.kind === 'heal' && e.ttl > 0) {
+      for (const u of state.units) {
+        if (u.hp > 0 && u.owner === e.owner && Math.hypot(u.x - e.x, u.y - e.y) <= e.radius) {
+          u.hp = Math.min(u.maxHp, u.hp + (e.healPerSec || 26) * dt);
+        }
+      }
+    }
     e.ttl -= dt;
     return e.ttl > 0;
   });
@@ -870,23 +969,27 @@ function stepAiCommander(state, owner, dt) {
     return false;
   };
 
+  const arch = state.aiArchetype || 'imperial';
   if (countOf('lumber') < 1 && tryBuildNear('lumber')) return;
   if (countOf('mine') < 1 && tryBuildNear('mine')) return;
   if (countOf('farm') < 1 && tryBuildNear('farm')) return;
   if (countOf('barracks') < 1 && tryBuildNear('barracks')) return;
-  if (countOf('tower') < 1 && tryBuildNear('tower')) return;
+  if (countOf('tower') < (arch === 'engineer' ? 2 : 1) && tryBuildNear('tower')) return;
+  if (arch === 'engineer' && countOf('wall') < 2 && tryBuildNear('wall')) return;
 
   // 3. Age Evolution when affordable!
   if (ai.age < 3 && upgradeAge(state, owner).ok) return;
 
-  // 4. Extra economy & Age III Mortar
+  // 4. Extra economy & Age III defenses
   if (ai.age >= 2 && countOf('mine') < 2 && tryBuildNear('mine')) return;
   if (ai.age >= 3 && countOf('mortar') < 1 && tryBuildNear('mortar')) return;
+  if (ai.age >= 3 && arch === 'engineer' && countOf('tesla') < 1 && tryBuildNear('tesla')) return;
 
-  // 5. Train raid & assault squads
+  // 5. Train raid & assault squads per archetype
+  if (arch === 'engineer' && ai.age >= 2 && myBldgs.some(b => b.hp < b.maxHp) && trainSquad(state, owner, 'engineer').ok) return;
   if (ai.age >= 3 && trainSquad(state, owner, 'golem').ok) return;
-  if (ai.age >= 2 && Math.random() < 0.55 && trainSquad(state, owner, 'knight').ok) return;
-  if (Math.random() < 0.42 && trainSquad(state, owner, 'saboteur').ok) return;
+  if (ai.age >= 2 && Math.random() < (arch === 'imperial' ? 0.68 : 0.45) && trainSquad(state, owner, 'knight').ok) return;
+  if (Math.random() < (arch === 'raider' ? 0.65 : 0.35) && trainSquad(state, owner, 'saboteur').ok) return;
   trainSquad(state, owner, 'militia');
 
   // 6. Use Commander Barrage on player's bridge or tower when energy >= 65
