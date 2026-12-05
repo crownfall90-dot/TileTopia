@@ -140,20 +140,43 @@
   cursor: default;
 }
 
-.rts-fab-home {
+.rts-fab-col {
   position: absolute;
   right: max(12px, var(--ir, 0px));
-  bottom: max(16px, var(--ib, 0px));
-  width: 44px;
-  height: 44px;
-  border-radius: 13px;
+  bottom: max(12px, var(--ib, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  z-index: 6;
+}
+.rts-fab-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
   border: 1px solid rgba(255, 255, 255, 0.22);
   background: rgba(12, 22, 42, 0.86);
   backdrop-filter: blur(8px);
-  font-size: 20px;
+  color: #f8fafc;
+  font: 800 18px var(--f-display);
   cursor: pointer;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
-  z-index: 6;
+  display: grid;
+  place-items: center;
+}
+.rts-fab-home {
+  font-size: 18px;
+}
+.rts-biome-btn {
+  padding: 6px 10px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(12, 22, 42, 0.84);
+  backdrop-filter: blur(8px);
+  color: #e2e8f0;
+  font: 700 11px var(--f-body);
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
 }
 
 /* Floating Bottom Clash-Style Dock */

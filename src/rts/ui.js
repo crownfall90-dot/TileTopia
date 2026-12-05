@@ -53,10 +53,19 @@ export function mountRtsController({ root, onExit, onMatchEnd } = {}) {
   let accum = 0;
   let hudTick = 0;
 
+  const BIOMES = [
+    { id: 'valley', label: '🌲 Долина' },
+    { id: 'siberia', label: '❄️ Сибирь' },
+    { id: 'desert', label: '🏜️ Каньон' },
+    { id: 'jungle', label: '🌴 Джунгли' },
+  ];
+  let biomeIdx = 0;
+
   const uiState = {
     tab: 'build', // 'build' | 'units' | 'skills'
     selectedBuild: 'lumber',
     selectedSkill: null,
+    hoverCell: null,
     cam: { x: 0, y: 0, zoom: 0.92 },
   };
 
@@ -69,6 +78,9 @@ export function mountRtsController({ root, onExit, onMatchEnd } = {}) {
     myHp: root.querySelector('#rtsMyHp'),
     foeHp: root.querySelector('#rtsFoeHp'),
     ageBtn: root.querySelector('#rtsAgeBtn'),
+    biomeBtn: root.querySelector('#rtsBiomeBtn'),
+    zoomInBtn: root.querySelector('#rtsZoomIn'),
+    zoomOutBtn: root.querySelector('#rtsZoomOut'),
     hint: root.querySelector('#rtsHint'),
     cards: root.querySelector('#rtsCards'),
     tabs: [...root.querySelectorAll('[data-rts-tab]')],
@@ -183,15 +195,47 @@ export function mountRtsController({ root, onExit, onMatchEnd } = {}) {
     }
   }
 
-  // Pointer pan, wheel zoom, & tap-to-build / tap-to-cast
+  // Pointer pan, 2-finger pinch-to-zoom, hover range preview, wheel zoom, & tap-to-build / tap-to-cast
+  const pointers = new Map();
   let drag = null;
+  let pinchDist0 = 0;
+  let pinchZoom0 = 1;
+
+  function clampZoom(z) {
+    return Math.max(0.55, Math.min(2.1, z));
+  }
+
   canvas.addEventListener('pointerdown', e => {
     canvas.setPointerCapture?.(e.pointerId);
-    drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, cx: uiState.cam.x, cy: uiState.cam.y, moved: false };
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      pinchDist0 = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      pinchZoom0 = uiState.cam.zoom;
+      drag = null;
+    } else if (pointers.size === 1) {
+      drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, cx: uiState.cam.x, cy: uiState.cam.y, moved: false };
+    }
   });
 
   canvas.addEventListener('pointermove', e => {
-    if (!drag || drag.id !== e.pointerId) return;
+    if (pointers.has(e.pointerId)) {
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const dist = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      uiState.cam.zoom = clampZoom(pinchZoom0 * (dist / pinchDist0));
+      return;
+    }
+    if (!drag) {
+      const rect = canvas.getBoundingClientRect();
+      const { gx, gy } = screenToGrid(e.clientX - rect.left, e.clientY - rect.top, uiState.cam, rect.width, rect.height);
+      const hx = Math.round(gx), hy = Math.round(gy);
+      uiState.hoverCell = (hx >= 0 && hx < GRID_W && hy >= 0 && hy < GRID_H) ? { x: hx, y: hy } : null;
+      return;
+    }
+    if (drag.id !== e.pointerId) return;
     const dx = e.clientX - drag.sx;
     const dy = e.clientY - drag.sy;
     if (Math.hypot(dx, dy) > 7) drag.moved = true;
@@ -201,7 +245,13 @@ export function mountRtsController({ root, onExit, onMatchEnd } = {}) {
     }
   });
 
+  canvas.addEventListener('pointercancel', e => {
+    pointers.delete(e.pointerId);
+    if (drag && drag.id === e.pointerId) drag = null;
+  });
+
   canvas.addEventListener('pointerup', e => {
+    pointers.delete(e.pointerId);
     if (!drag || drag.id !== e.pointerId) return;
     const wasTap = !drag.moved;
     drag = null;
@@ -305,7 +355,17 @@ export function mountRtsController({ root, onExit, onMatchEnd } = {}) {
   }
 
   if (els.homeBtn) els.homeBtn.onclick = centerOnPlayerCitadel;
-  if (els.rematchBtn) els.rematchBtn.onclick = () => startNewMatch();
+  if (els.zoomInBtn) els.zoomInBtn.onclick = () => { uiState.cam.zoom = clampZoom(uiState.cam.zoom * 1.18); };
+  if (els.zoomOutBtn) els.zoomOutBtn.onclick = () => { uiState.cam.zoom = clampZoom(uiState.cam.zoom * 0.84); };
+  if (els.biomeBtn) {
+    els.biomeBtn.onclick = () => {
+      biomeIdx = (biomeIdx + 1) % BIOMES.length;
+      const b = BIOMES[biomeIdx];
+      els.biomeBtn.textContent = b.label;
+      startNewMatch({ biome: b.id });
+    };
+  }
+  if (els.rematchBtn) els.rematchBtn.onclick = () => startNewMatch({ biome: BIOMES[biomeIdx].id });
   const handleExit = () => {
     stop();
     if (typeof onExit === 'function') onExit();
@@ -333,7 +393,8 @@ export function mountRtsController({ root, onExit, onMatchEnd } = {}) {
 
   function startNewMatch(opts = {}) {
     cancelAnimationFrame(rafId);
-    state = createRtsMatch({ seed: Date.now() & 0x7fffffff, ...opts });
+    const biomeId = opts.biome || BIOMES[biomeIdx].id;
+    state = createRtsMatch({ seed: Date.now() & 0x7fffffff, biome: biomeId, ...opts });
     if (els.over) els.over.hidden = true;
     uiState.tab = 'build';
     uiState.selectedBuild = 'lumber';

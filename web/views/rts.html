@@ -2,7 +2,7 @@
         <div class="rts-viewport">
           <canvas id="rtsCanvas" aria-label="Поле боя Живые Артерии"></canvas>
 
-          <!-- Floating Top-Left: Back, Citadel HP & Match Timer -->
+          <!-- Floating Top-Left: Back, Citadel HP, Match Timer & Biome Switcher -->
           <div class="rts-hud-tl">
             <button type="button" class="iconbtn rts-back" id="rtsBackBtn" aria-label="Выйти в меню">←</button>
             <div class="rts-hq-box">
@@ -16,6 +16,7 @@
                 <div class="rts-hp-track"><i id="rtsFoeHp" style="width:100%"></i></div>
               </div>
             </div>
+            <button type="button" class="rts-biome-btn" id="rtsBiomeBtn" title="Сменить биом карты">🌲 Долина</button>
           </div>
 
           <!-- Floating Top-Right: Clash-style Resources & Age Upgrade -->
@@ -29,8 +30,12 @@
             <button type="button" class="rts-age-btn" id="rtsAgeBtn">⬆️ В Эпоху 2</button>
           </div>
 
-          <!-- Floating Bottom-Right: Camera Home -->
-          <button type="button" class="rts-fab-home" id="rtsHomeBtn" title="К своей Цитадели" aria-label="К своей Цитадели">🏰</button>
+          <!-- Floating Bottom-Right: Zoom & Camera Home -->
+          <div class="rts-fab-col">
+            <button type="button" class="rts-fab-btn" id="rtsZoomIn" title="Приблизить" aria-label="Приблизить">+</button>
+            <button type="button" class="rts-fab-btn" id="rtsZoomOut" title="Отдалить" aria-label="Отдалить">−</button>
+            <button type="button" class="rts-fab-btn rts-fab-home" id="rtsHomeBtn" title="К своей Цитадели" aria-label="К своей Цитадели">🏰</button>
+          </div>
 
           <!-- Floating Bottom-Center Clash Dock -->
           <div class="rts-tray">

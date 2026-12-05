@@ -1,7 +1,7 @@
 // 2.5D Clash/Boom-Beach style isometric Canvas renderer for "Living Arteries" (Живые Артерии).
 // Renders the beveled 3D island diorama, two-tone lawn, animated river, Forma+Blender 3D .webp sprites,
 // glowing supply arteries, rolling convoy carts, depth-sorted troops, projectiles, and Commander skills.
-import { GRID_W, GRID_H, canPlaceBuilding, getBuildingAt } from './sim.js';
+import { GRID_W, GRID_H, BUILDINGS, canPlaceBuilding, getBuildingAt } from './sim.js';
 
 export const TILE_W = 68;
 export const TILE_H = 38;
@@ -12,7 +12,43 @@ const SPRITE_NAMES = [
   'tower_1', 'tower_2', 'mortar_3', 'bridge',
   'cart',
   'unit_militia', 'unit_saboteur', 'unit_knight', 'unit_golem',
+  'prop_forest', 'prop_forest_snow', 'prop_mountain', 'prop_oasis',
 ];
+
+export const BIOME_PALETTES = {
+  valley: {
+    sky: ['#0c2d48', '#145374', '#0b2239'],
+    cliffL: '#5c4028', cliffR: '#422d1b',
+    grassA: '#6ab04c', grassB: '#60a344',
+    sandA: '#e5c67b', sandB: '#dbbd72',
+    water: '#1e81b0', forestBase: '#3b7a38', mountainBase: '#57606f',
+    forestProp: 'prop_forest',
+  },
+  siberia: {
+    sky: ['#0f2038', '#1e3a5f', '#0b1628'],
+    cliffL: '#475569', cliffR: '#334155',
+    grassA: '#dce9f7', grassB: '#cfe0f2',
+    sandA: '#b8cde0', sandB: '#a8bfd4',
+    water: '#2b6cb0', forestBase: '#4c756d', mountainBase: '#64748b',
+    forestProp: 'prop_forest_snow',
+  },
+  desert: {
+    sky: ['#3b1d0e', '#7c3f1c', '#291207'],
+    cliffL: '#78350f', cliffR: '#451a03',
+    grassA: '#e2bd6b', grassB: '#d6b05c',
+    sandA: '#ecc978', sandB: '#dfb966',
+    water: '#0284c7', forestBase: '#c2994c', mountainBase: '#92400e',
+    forestProp: 'prop_oasis',
+  },
+  jungle: {
+    sky: ['#062419', '#0d4a34', '#041810'],
+    cliffL: '#3f2e1d', cliffR: '#291d12',
+    grassA: '#3d9956', grassB: '#33874a',
+    sandA: '#a3b16c', sandB: '#919f5c',
+    water: '#0f766e', forestBase: '#1e5e32', mountainBase: '#475569',
+    forestProp: 'prop_forest',
+  },
+};
 
 const DIRS4 = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
@@ -92,11 +128,13 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
   ctx.save();
   ctx.scale(dpr, dpr);
 
+  const palette = BIOME_PALETTES[state.biome] || BIOME_PALETTES.valley;
+
   // 1. Deep sunlit ocean / Boom-Beach archipelago backdrop
   const skyGrad = ctx.createLinearGradient(0, 0, 0, ch);
-  skyGrad.addColorStop(0, '#0c2d48');
-  skyGrad.addColorStop(0.5, '#145374');
-  skyGrad.addColorStop(1, '#0b2239');
+  skyGrad.addColorStop(0, palette.sky[0]);
+  skyGrad.addColorStop(0.5, palette.sky[1]);
+  skyGrad.addColorStop(1, palette.sky[2]);
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, cw, ch);
 
@@ -122,7 +160,7 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
   ctx.fill();
 
   // Left & Right 3D earthen cliff faces
-  ctx.fillStyle = '#5c4028';
+  ctx.fillStyle = palette.cliffL;
   ctx.beginPath();
   ctx.moveTo(leftCorner.x, leftCorner.y);
   ctx.lineTo(botCorner.x, botCorner.y);
@@ -131,7 +169,7 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
   ctx.closePath();
   ctx.fill();
 
-  ctx.fillStyle = '#422d1b';
+  ctx.fillStyle = palette.cliffR;
   ctx.beginPath();
   ctx.moveTo(botCorner.x, botCorner.y);
   ctx.lineTo(rightCorner.x, rightCorner.y);
@@ -150,15 +188,15 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
 
       drawDiamond(ctx, p.x, p.y, TILE_W + 0.8, TILE_H + 0.8);
       if (t === 'grass') {
-        ctx.fillStyle = checker ? '#6ab04c' : '#60a344';
+        ctx.fillStyle = checker ? palette.grassA : palette.grassB;
       } else if (t === 'sand') {
-        ctx.fillStyle = checker ? '#e5c67b' : '#dbbd72';
+        ctx.fillStyle = checker ? palette.sandA : palette.sandB;
       } else if (t === 'water') {
-        ctx.fillStyle = '#1e81b0';
+        ctx.fillStyle = palette.water;
       } else if (t === 'forest') {
-        ctx.fillStyle = '#3b7a38';
+        ctx.fillStyle = palette.forestBase;
       } else if (t === 'mountain') {
-        ctx.fillStyle = '#57606f';
+        ctx.fillStyle = palette.mountainBase;
       }
       ctx.fill();
 
@@ -189,6 +227,22 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
         }
       }
     }
+  }
+
+  // 3b. Tower / Mortar Firing Range Preview Ring on hover
+  if ((uiState.selectedBuild === 'tower' || uiState.selectedBuild === 'mortar') && uiState.hoverCell) {
+    const spec = BUILDINGS[uiState.selectedBuild];
+    const hp = gridToIso(uiState.hoverCell.x, uiState.hoverCell.y);
+    ctx.save();
+    ctx.fillStyle = uiState.selectedBuild === 'mortar' ? 'rgba(251, 146, 60, 0.14)' : 'rgba(56, 189, 248, 0.14)';
+    ctx.strokeStyle = uiState.selectedBuild === 'mortar' ? 'rgba(251, 146, 60, 0.72)' : 'rgba(56, 189, 248, 0.72)';
+    ctx.lineWidth = 1.8;
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    ctx.ellipse(hp.x, hp.y, spec.range * TILE_W * 0.5, spec.range * TILE_H * 0.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
   }
 
   // 4. Connected Road Network & Glowing Supply Arteries (drawn flat on ground before 3D sprites!)
@@ -279,62 +333,9 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
   for (const item of drawList) {
     if (item.kind === 'terrain_prop') {
       const p = gridToIso(item.x, item.y);
-      if (item.terrain === 'forest') {
-        // Lush 2.5D layered pine cluster
-        ctx.fillStyle = 'rgba(0,0,0,0.28)';
-        ctx.beginPath(); ctx.ellipse(p.x + 2, p.y + 3, 18, 9, 0, 0, Math.PI * 2); ctx.fill();
-        for (const [ox, oy, sc] of [[-9, -2, 0.85], [9, 2, 0.92], [0, -6, 1.08]]) {
-          ctx.fillStyle = '#1e4d2b';
-          ctx.beginPath();
-          ctx.moveTo(p.x + ox, p.y + oy - 26 * sc);
-          ctx.lineTo(p.x + ox - 13 * sc, p.y + oy);
-          ctx.lineTo(p.x + ox + 13 * sc, p.y + oy);
-          ctx.closePath();
-          ctx.fill();
-          ctx.fillStyle = '#2ecc71';
-          ctx.globalAlpha = 0.35;
-          ctx.beginPath();
-          ctx.moveTo(p.x + ox, p.y + oy - 26 * sc);
-          ctx.lineTo(p.x + ox, p.y + oy);
-          ctx.lineTo(p.x + ox + 13 * sc, p.y + oy);
-          ctx.closePath();
-          ctx.fill();
-          ctx.globalAlpha = 1;
-        }
-      } else if (item.terrain === 'mountain') {
-        // Faceted 2.5D peak + golden ore vein
-        ctx.fillStyle = 'rgba(0,0,0,0.35)';
-        ctx.beginPath(); ctx.ellipse(p.x + 3, p.y + 4, 24, 12, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#4b5563';
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y - 34);
-        ctx.lineTo(p.x - 24, p.y + 6);
-        ctx.lineTo(p.x + 2, p.y + 11);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = '#6b7280';
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y - 34);
-        ctx.lineTo(p.x + 2, p.y + 11);
-        ctx.lineTo(p.x + 24, p.y + 5);
-        ctx.closePath();
-        ctx.fill();
-
-        // Snow cap & gleaming ore vein
-        ctx.fillStyle = '#f1f5f9';
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y - 34);
-        ctx.lineTo(p.x - 8, p.y - 20);
-        ctx.lineTo(p.x + 1, p.y - 17);
-        ctx.lineTo(p.x + 9, p.y - 20);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = '#fbbf24';
-        ctx.beginPath(); ctx.arc(p.x + 8, p.y - 5, 3.2, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(p.x - 7, p.y - 2, 2.4, 0, Math.PI * 2); ctx.fill();
-      }
+      const spriteKey = item.terrain === 'mountain' ? 'prop_mountain' : palette.forestProp;
+      const sz = item.terrain === 'mountain' ? 76 : 70;
+      drawSpriteOrFallback(ctx, images, spriteKey, p.x, p.y + 8, sz, '#475569');
     } else if (item.kind === 'building') {
       const b = item.b;
       const p = gridToIso(b.x, b.y);
