@@ -112,3 +112,32 @@ test('RTS Living Arteries: Wall, Tesla chain, Engineer repair, Heal beacon, Demo
     assert.ok(s.buildings.filter(b => b.owner === 1).length > 4);
   }
 });
+
+test('RTS commandLog & replayRtsMatch reproduce match state deterministically', async () => {
+  const rts = await import('../src/rts/sim.js');
+  const live = rts.createRtsMatch({ seed: 4242, biome: 'desert', vsBot: true, aiArchetype: 'imperial' });
+
+  assert.equal(rts.buildStructure(live, 0, 'lumber', 3, 2).ok, true);
+  assert.equal(rts.buildStructure(live, 0, 'road', 3, 8).ok, true);
+  for (let i = 0; i < 40; i++) rts.stepRts(live, 0.05);
+
+  assert.equal(rts.trainSquad(live, 0, 'militia').ok, true);
+  assert.equal(rts.castCommanderSkill(live, 0, 'flare', 10, 10).ok, true);
+  for (let i = 0; i < 100; i++) rts.stepRts(live, 0.05);
+
+  assert.ok(live.commandLog.length >= 4, 'commandLog recorded player and AI commands');
+
+  const replayed = rts.replayRtsMatch({
+    seed: live.seed,
+    biome: live.biome,
+    aiArchetype: live.aiArchetype,
+    commandLog: live.commandLog,
+    untilTick: live.tick,
+  });
+
+  assert.equal(replayed.tick, live.tick);
+  assert.equal(replayed.buildings.length, live.buildings.length);
+  assert.equal(replayed.players[0].wood, live.players[0].wood);
+  assert.equal(replayed.players[0].age, live.players[0].age);
+  assert.equal(replayed.winner, live.winner);
+});

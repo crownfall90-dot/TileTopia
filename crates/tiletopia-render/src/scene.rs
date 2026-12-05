@@ -26,6 +26,7 @@ pub struct InstanceData {
     pub size: [f32; 2],
     pub color: [f32; 4],
     pub kind: f32,
+    pub uv_rect: [f32; 4],
 }
 
 fn terrain_color(t: TerrainKind) -> [f32; 4] {
@@ -64,6 +65,7 @@ pub fn build_scene_instances(world: &WorldMap) -> Vec<InstanceData> {
                     size: [0.96, 0.52],
                     color: terrain_color(cell.terrain),
                     kind: 0.0,
+                    uv_rect: [0.0, 0.0, 1.0, 1.0],
                 });
             }
         }
@@ -81,6 +83,7 @@ pub fn build_scene_instances(world: &WorldMap) -> Vec<InstanceData> {
             size: [0.68, 0.34],
             color: [0.05, 0.08, 0.10, 0.36],
             kind: 1.0,
+            uv_rect: [0.0, 0.0, 1.0, 1.0],
         });
         // 2.5D object body
         ground.push(InstanceData {
@@ -88,6 +91,7 @@ pub fn build_scene_instances(world: &WorldMap) -> Vec<InstanceData> {
             size: [0.56, 0.62],
             color: object_color(obj.kind),
             kind: 2.0,
+            uv_rect: [0.0, 0.0, 1.0, 1.0],
         });
     }
 

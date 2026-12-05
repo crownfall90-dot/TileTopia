@@ -20,6 +20,13 @@
             <button type="button" class="rts-biome-btn" id="rtsAiBtn" title="Стиль ИИ соперника">🤖 Имперец</button>
           </div>
 
+          <!-- Floating Top-Center: 60-Second Interactive Tutorial Pill -->
+          <div class="rts-tut" id="rtsTutBanner" hidden>
+            <span class="rts-tut-step" id="rtsTutStep">1/4</span>
+            <span class="rts-tut-txt" id="rtsTutText"></span>
+            <button type="button" class="rts-tut-skip" id="rtsTutSkip" aria-label="Скрыть обучение">✕</button>
+          </div>
+
           <!-- Floating Top-Right: Clash-style Resources & Age Upgrade -->
           <div class="rts-hud-tr">
             <div class="rts-res-strip">
@@ -28,6 +35,7 @@
               <span title="Золото (Мельницы и торговля)">🪙 <b id="rtsGold">120</b></span>
               <span class="rts-en" title="Энергия приказов штаба">⚡ <b id="rtsEnergy">35</b></span>
             </div>
+            <button type="button" class="rts-biome-btn rts-speed-btn" id="rtsSpeedBtn" title="Скорость боя">×1</button>
             <button type="button" class="rts-age-btn" id="rtsAgeBtn">⬆️ В Эпоху 2</button>
           </div>
 
@@ -57,6 +65,7 @@
               <p id="rtsOverSub"></p>
               <div class="rts-over-actions">
                 <button type="button" class="cta" id="rtsRematchBtn">Новый бой</button>
+                <button type="button" class="ghostbtn" id="rtsReplayBtn">🎬 Повтор боя</button>
                 <button type="button" class="ghostbtn" id="rtsExitBtn">В меню</button>
               </div>
             </div>

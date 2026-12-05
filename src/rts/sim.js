@@ -134,7 +134,7 @@ export function inBounds(x, y) {
 /**
  * Generates a balanced 1v1 island/valley map with river crossings, forests, and ore mountains.
  */
-export function createRtsMatch({ seed = 'arteries-1v1', biome = 'valley', vsBot = true, difficulty = 'normal', aiArchetype = 'imperial' } = {}) {
+export function createRtsMatch({ seed = 'arteries-1v1', biome = 'valley', vsBot = true, difficulty = 'normal', aiArchetype = 'imperial', recordCommands = true } = {}) {
   const sNum = typeof seed === 'number' ? seed : hash(String(seed));
   const rnd = rng(sNum);
   const terrain = Array.from({ length: GRID_H }, () => Array(GRID_W).fill('grass'));
@@ -213,6 +213,8 @@ export function createRtsMatch({ seed = 'arteries-1v1', biome = 'valley', vsBot 
     units: [],
     projectiles: [],
     effects: [], // smoke clouds, explosions, floating loot text
+    commandLog: [],
+    recordCommands,
   };
 
   // Place starting Citadels + starter roads & initial bridges at crossings
@@ -306,6 +308,12 @@ function placeBuildingInternal(state, owner, kindId, x, y) {
   return b;
 }
 
+function logCmd(state, owner, cmd, args) {
+  if (state.recordCommands !== false && Array.isArray(state.commandLog)) {
+    state.commandLog.push({ tick: state.tick, owner, cmd, args });
+  }
+}
+
 export function buildStructure(state, owner, kindId, x, y) {
   const check = canPlaceBuilding(state, owner, kindId, x, y);
   if (!check.ok) return check;
@@ -318,6 +326,7 @@ export function buildStructure(state, owner, kindId, x, y) {
   const b = placeBuildingInternal(state, owner, kindId, x, y);
   recomputeAllSupply(state);
   state.effects.push({ kind: 'build', x, y, ttl: 0.55, maxTtl: 0.55 });
+  logCmd(state, owner, 'build', { kindId, x, y });
   return { ok: true, building: b };
 }
 
@@ -339,12 +348,14 @@ export function demolishBuilding(state, owner, x, y) {
   state.buildings = state.buildings.filter(x => x.hp > 0);
   recomputeAllSupply(state);
   state.effects.push({ kind: 'loot', x, y, text: 'Снос +50%', color: '#fde047', ttl: 0.9, maxTtl: 0.9 });
+  logCmd(state, owner, 'demolish', { x, y });
   return { ok: true, refund };
 }
 
 export function setRallyPoint(state, owner, x, y) {
   if (!inBounds(Math.round(x), Math.round(y))) return { ok: false, reason: 'out_of_bounds' };
   state.players[owner].rally = { x: Math.round(x), y: Math.round(y) };
+  logCmd(state, owner, 'rally', { x: Math.round(x), y: Math.round(y) });
   return { ok: true, rally: state.players[owner].rally };
 }
 
@@ -375,6 +386,7 @@ export function upgradeAge(state, owner) {
       b.age = pl.age;
     }
   }
+  logCmd(state, owner, 'age', {});
   return { ok: true, age: pl.age };
 }
 
@@ -414,6 +426,7 @@ export function trainSquad(state, owner, unitId) {
     state.units.push(u);
     spawned.push(u);
   }
+  logCmd(state, owner, 'train', { unitId });
   return { ok: true, units: spawned };
 }
 
@@ -448,6 +461,7 @@ export function castCommanderSkill(state, owner, skillId, x, y) {
     if (roadBroken) cleanupDeadBuildings(state);
     cleanupDeadUnits(state);
   }
+  logCmd(state, owner, 'skill', { skillId, x, y });
   return { ok: true };
 }
 
@@ -997,4 +1011,37 @@ function stepAiCommander(state, owner, dt) {
     const enemyTarget = state.buildings.find(b => b.hp > 0 && b.owner !== owner && (b.kind === 'tower' || b.kind === 'bridge' || b.kind === 'mortar'));
     if (enemyTarget) castCommanderSkill(state, owner, 'barrage', enemyTarget.x, enemyTarget.y);
   }
+}
+
+export function applyRtsCommand(state, entry) {
+  if (!state || !entry) return { ok: false, reason: 'invalid' };
+  const prevRec = state.recordCommands;
+  state.recordCommands = false;
+  try {
+    const { owner, cmd, args = {} } = entry;
+    if (cmd === 'build') return buildStructure(state, owner, args.kindId, args.x, args.y);
+    if (cmd === 'demolish') return demolishBuilding(state, owner, args.x, args.y);
+    if (cmd === 'age') return upgradeAge(state, owner);
+    if (cmd === 'train') return trainSquad(state, owner, args.unitId);
+    if (cmd === 'skill') return castCommanderSkill(state, owner, args.skillId, args.x, args.y);
+    if (cmd === 'rally') return setRallyPoint(state, owner, args.x, args.y);
+    return { ok: false, reason: 'unknown_cmd' };
+  } finally {
+    state.recordCommands = prevRec;
+  }
+}
+
+export function replayRtsMatch({ seed, biome = 'valley', aiArchetype = 'imperial', commandLog = [], untilTick = 0 } = {}) {
+  const state = createRtsMatch({ seed, biome, vsBot: false, aiArchetype, recordCommands: false });
+  let idx = 0;
+  while (idx < commandLog.length && commandLog[idx].tick <= 0) {
+    applyRtsCommand(state, commandLog[idx++]);
+  }
+  while (state.tick < untilTick && state.winner === null) {
+    stepRts(state, TICK_DT);
+    while (idx < commandLog.length && commandLog[idx].tick <= state.tick) {
+      applyRtsCommand(state, commandLog[idx++]);
+    }
+  }
+  return state;
 }

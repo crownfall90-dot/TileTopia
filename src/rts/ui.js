@@ -1,7 +1,7 @@
 // Interactive controller & tactical HUD for "Living Arteries" (Живые Артерии 1v1 RTS).
 import {
   AGES, BUILDINGS, UNITS, SKILLS, AI_ARCHETYPES, GRID_W, GRID_H,
-  createRtsMatch, stepRts, buildStructure, demolishBuilding, upgradeAge, trainSquad, castCommanderSkill,
+  createRtsMatch, stepRts, buildStructure, demolishBuilding, upgradeAge, trainSquad, castCommanderSkill, applyRtsCommand,
 } from './sim.js';
 import { createSpriteBank, gridToIso, screenToGrid, renderRtsFrame } from './render25d.js';
 
@@ -56,6 +56,18 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
   let lastTs = 0;
   let accum = 0;
   let hudTick = 0;
+  let simSpeed = 1;
+  let replayState = null;
+
+  const TUT_STEPS = [
+    'Постройте Лесопилку 🪓 рядом с лесом',
+    'Соедините её Дорогой 🛤️ с Цитаделью — поедут обозы!',
+    'Откройте «⚔️ Войска» и отправьте отряд в атаку!',
+    'Выберите «🎯 Приказы» и примените приказ на карте!',
+  ];
+  let tutStep = 0;
+  let tutDone = false;
+  try { tutDone = localStorage.getItem('rtsTutDone') === '1'; } catch {}
 
   const BIOMES = [
     { id: 'valley', label: '🌲 Долина' },
@@ -89,10 +101,15 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     myHp: root.querySelector('#rtsMyHp'),
     foeHp: root.querySelector('#rtsFoeHp'),
     ageBtn: root.querySelector('#rtsAgeBtn'),
+    speedBtn: root.querySelector('#rtsSpeedBtn'),
     biomeBtn: root.querySelector('#rtsBiomeBtn'),
     aiBtn: root.querySelector('#rtsAiBtn'),
     zoomInBtn: root.querySelector('#rtsZoomIn'),
     zoomOutBtn: root.querySelector('#rtsZoomOut'),
+    tutBanner: root.querySelector('#rtsTutBanner'),
+    tutStepEl: root.querySelector('#rtsTutStep'),
+    tutTextEl: root.querySelector('#rtsTutText'),
+    tutSkipBtn: root.querySelector('#rtsTutSkip'),
     hint: root.querySelector('#rtsHint'),
     cards: root.querySelector('#rtsCards'),
     tabs: [...root.querySelectorAll('[data-rts-tab]')],
@@ -100,10 +117,39 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     overTitle: root.querySelector('#rtsOverTitle'),
     overSub: root.querySelector('#rtsOverSub'),
     rematchBtn: root.querySelector('#rtsRematchBtn'),
+    replayBtn: root.querySelector('#rtsReplayBtn'),
     exitBtn: root.querySelector('#rtsExitBtn'),
     backBtn: root.querySelector('#rtsBackBtn'),
     homeBtn: root.querySelector('#rtsHomeBtn'),
   };
+
+  function syncSpeedBtn() {
+    if (!els.speedBtn) return;
+    els.speedBtn.textContent = `×${simSpeed}`;
+    els.speedBtn.classList.toggle('fast', simSpeed > 1);
+  }
+
+  function renderTutBanner() {
+    if (!els.tutBanner) return;
+    if (tutDone || replayState || !state || state.winner !== null) {
+      els.tutBanner.hidden = true;
+      return;
+    }
+    els.tutBanner.hidden = false;
+    if (els.tutStepEl) els.tutStepEl.textContent = `${tutStep + 1}/${TUT_STEPS.length}`;
+    if (els.tutTextEl) els.tutTextEl.textContent = TUT_STEPS[tutStep] || '';
+  }
+
+  function advanceTut(stepIndex) {
+    if (tutDone || replayState || tutStep !== stepIndex) return;
+    tutStep += 1;
+    if (tutStep >= TUT_STEPS.length) {
+      tutDone = true;
+      try { localStorage.setItem('rtsTutDone', '1'); } catch {}
+      setHint('Обучение пройдено! Развивайте Эпохи и берите Цитадель врага!');
+    }
+    renderTutBanner();
+  }
 
   function centerOnPlayerCitadel() {
     const cw = canvas.clientWidth || window.innerWidth || 800;
@@ -206,10 +252,14 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
       els.over.hidden = false;
       const won = state.winner === 0;
       els.overTitle.textContent = state.winner === 'draw' ? 'Боевая ничья!' : won ? 'Победа! Цитадель взята!' : 'Поражение';
-      els.overSub.textContent = won
-        ? 'Ваши живые артерии снабжения обеспечили решающий штурм! +35 🪙'
-        : 'Соперник прорвал оборону вашей Цитадели. Попробуйте перерезать его мосты диверсантами!';
-      if (typeof onMatchEnd === 'function') onMatchEnd({ winner: state.winner });
+      els.overSub.textContent = replayState
+        ? 'Повтор боя завершён!'
+        : won
+          ? 'Ваши живые артерии снабжения обеспечили решающий штурм! +35 🪙'
+          : 'Соперник прорвал оборону вашей Цитадели. Попробуйте перерезать его мосты диверсантами!';
+      if (els.replayBtn) els.replayBtn.hidden = !(state.commandLog && state.commandLog.length > 0) && !replayState;
+      renderTutBanner();
+      if (!replayState && typeof onMatchEnd === 'function') onMatchEnd({ winner: state.winner });
       playSfx(won ? 'big' : 'turn');
     }
   }
@@ -274,7 +324,7 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     if (!drag || drag.id !== e.pointerId) return;
     const wasTap = !drag.moved;
     drag = null;
-    if (!wasTap || !state || state.winner !== null) return;
+    if (!wasTap || !state || state.winner !== null || replayState) return;
 
     const rect = canvas.getBoundingClientRect();
     const { gx, gy } = screenToGrid(e.clientX - rect.left, e.clientY - rect.top, uiState.cam, rect.width, rect.height);
@@ -286,6 +336,7 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
       if (res.ok) {
         playSfx(uiState.selectedSkill === 'barrage' ? 'big' : 'score');
         setHint(`Приказ «${SKILLS[uiState.selectedSkill].name}» выполнен!`);
+        advanceTut(3);
         uiState.selectedSkill = null;
         renderDeckCards();
       } else {
@@ -314,6 +365,8 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
         setHint(b.harvest && !res.building.supplied
           ? `${b.name} построена! Протяните к ней дорогу 🛤️ от Цитадели для обозов!`
           : `${b.name} построена!`);
+        if (uiState.selectedBuild === 'lumber' || uiState.selectedBuild === 'mine' || uiState.selectedBuild === 'farm') advanceTut(0);
+        else if (uiState.selectedBuild === 'road' || uiState.selectedBuild === 'bridge') advanceTut(1);
         renderDeckCards();
       } else {
         const reasons = {
@@ -355,7 +408,7 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
 
   els.cards?.addEventListener('click', e => {
     const btn = e.target.closest('button');
-    if (!btn || !state) return;
+    if (!btn || !state || replayState) return;
     if (btn.dataset.build) {
       uiState.selectedBuild = uiState.selectedBuild === btn.dataset.build ? null : btn.dataset.build;
       if (uiState.selectedBuild === '_demolish') setHint('Нажмите на свою постройку на карте, чтобы снести и вернуть 50% ресурсов');
@@ -366,6 +419,7 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
       if (res.ok) {
         playSfx('meeple');
         setHint(`Отряд «${UNITS[btn.dataset.unit].name}» выступил в поход!`);
+        advanceTut(2);
         renderDeckCards();
       } else {
         setHint('Не хватает ресурсов на отряд');
@@ -379,7 +433,7 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
 
   if (els.ageBtn) {
     els.ageBtn.onclick = () => {
-      if (!state) return;
+      if (!state || replayState) return;
       const res = upgradeAge(state, 0);
       if (res.ok) {
         playSfx('big');
@@ -387,6 +441,48 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
         renderDeckCards();
         updateTopHud();
       }
+    };
+  }
+
+  if (els.speedBtn) {
+    els.speedBtn.onclick = () => {
+      simSpeed = simSpeed === 1 ? 2 : 1;
+      syncSpeedBtn();
+    };
+  }
+  if (els.tutSkipBtn) {
+    els.tutSkipBtn.onclick = () => {
+      tutDone = true;
+      try { localStorage.setItem('rtsTutDone', '1'); } catch {}
+      renderTutBanner();
+    };
+  }
+  if (els.replayBtn) {
+    els.replayBtn.onclick = () => {
+      if (!state) return;
+      const log = [...(state.commandLog || [])];
+      const seed = state.seed;
+      const biome = state.biome;
+      const aiArchetype = state.aiArchetype;
+      const endTick = state.tick;
+      cancelAnimationFrame(rafId);
+      replayState = { log, cursor: 0, endTick };
+      simSpeed = 2;
+      syncSpeedBtn();
+      state = createRtsMatch({ seed, biome, aiArchetype, vsBot: false, recordCommands: false });
+      while (replayState.cursor < replayState.log.length && replayState.log[replayState.cursor].tick <= 0) {
+        applyRtsCommand(state, replayState.log[replayState.cursor++]);
+      }
+      if (els.over) els.over.hidden = true;
+      uiState.selectedBuild = null;
+      uiState.selectedSkill = null;
+      renderTutBanner();
+      renderDeckCards();
+      updateTopHud();
+      setHint('🎬 Повтор боя (×2) — нажмите «Новый бой» или ← для выхода');
+      lastTs = 0;
+      accum = 0;
+      rafId = requestAnimationFrame(frame);
     };
   }
 
@@ -420,11 +516,19 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
   function frame(ts) {
     if (!state) return;
     if (!lastTs) lastTs = ts;
-    const elapsed = Math.min(0.15, (ts - lastTs) / 1000);
+    const elapsed = Math.min(0.15, (ts - lastTs) / 1000) * simSpeed;
     lastTs = ts;
     accum += elapsed;
     while (accum >= 0.05) {
       stepRts(state, 0.05);
+      if (replayState) {
+        while (replayState.cursor < replayState.log.length && replayState.log[replayState.cursor].tick <= state.tick) {
+          applyRtsCommand(state, replayState.log[replayState.cursor++]);
+        }
+        if (state.tick >= replayState.endTick && state.winner === null) {
+          state.winner = 'draw';
+        }
+      }
       accum -= 0.05;
     }
     renderRtsFrame(ctx, canvas, state, uiState, images);
@@ -437,6 +541,9 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
 
   function startNewMatch(opts = {}) {
     cancelAnimationFrame(rafId);
+    replayState = null;
+    simSpeed = 1;
+    syncSpeedBtn();
     const biomeId = opts.biome || BIOMES[biomeIdx].id;
     const archId = opts.aiArchetype || AI_MODES[aiIdx].id;
     state = createRtsMatch({ seed: Date.now() & 0x7fffffff, biome: biomeId, aiArchetype: archId, ...opts });
@@ -445,6 +552,7 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     uiState.selectedBuild = 'lumber';
     uiState.selectedSkill = null;
     centerOnPlayerCitadel();
+    renderTutBanner();
     renderDeckCards();
     updateTopHud();
     setHint('Постройте Лесопилку у леса 🌲, Рудник у гор ⛏️ и соедините их Дорогой 🛤️ с Цитаделью!');

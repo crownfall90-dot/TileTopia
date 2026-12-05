@@ -306,7 +306,70 @@
 }
 .rts-over-card h3 { margin: 0 0 8px; font: 800 19px var(--f-display); color: #fde68a; }
 .rts-over-card p { margin: 0 0 14px; font-size: 13px; line-height: 1.45; color: #cbd5e1; }
-.rts-over-actions { display: flex; gap: 8px; justify-content: center; }
+.rts-over-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+
+.rts-speed-btn {
+  min-width: 34px;
+  font-weight: 800;
+  color: #fde68a;
+  border-color: rgba(251, 191, 36, 0.45);
+}
+.rts-speed-btn.fast {
+  background: rgba(245, 158, 11, 0.28);
+  color: #fef08a;
+}
+
+.rts-tut {
+  position: absolute;
+  top: max(6px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(460px, 64vw);
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(12, 22, 42, 0.92);
+  border: 1.5px solid rgba(251, 191, 36, 0.7);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(8px);
+  color: #fef3c7;
+  font: 700 11px var(--f-body);
+  pointer-events: auto;
+}
+.rts-tut[hidden] { display: none !important; }
+.rts-tut-step {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.28);
+  color: #fde68a;
+  font-size: 10px;
+  flex-shrink: 0;
+}
+.rts-tut-txt {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rts-tut-skip {
+  border: 0;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 4px;
+  flex-shrink: 0;
+}
+.rts-tut-skip:hover { color: #fff; }
+@media (max-width: 900px) {
+  .rts-tut {
+    top: 44px;
+    max-width: 86vw;
+  }
+}
 
 /* Home screen Living Arteries featured launch banner */
 .menu-rts-banner {
