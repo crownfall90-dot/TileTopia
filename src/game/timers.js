@@ -57,15 +57,16 @@ export function createCountdown({
     }
   }
 
-  let pausedAt = 0;
   function start() {
     stop();
     end = nowFn() + durationSecs * 1000;
     last = nowFn();
     paused = false;
-    pausedAt = 0;
     tick();
-    if (end > nowFn()) timerId = setInterval(tick, intervalMs);
+    if (end > nowFn()) {
+      timerId = setInterval(tick, intervalMs);
+      if (timerId && typeof timerId.unref === 'function') timerId.unref();
+    }
   }
 
   function stop() {
@@ -76,20 +77,17 @@ export function createCountdown({
   }
 
   function pause() {
-    if (!paused) { paused = true; pausedAt = nowFn(); }
+    paused = true;
   }
 
   function resume() {
-    if (paused && pausedAt) {
-      end += Math.max(0, nowFn() - pausedAt);
-      pausedAt = 0;
-    }
     paused = false;
     last = nowFn();
   }
 
   function getTimeLeft() {
-    return Math.max(0, Math.ceil((end - nowFn()) / 1000));
+    const ref = paused ? last : nowFn();
+    return Math.max(0, Math.ceil((end - ref) / 1000));
   }
 
   function isRunning() {

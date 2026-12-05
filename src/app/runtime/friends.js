@@ -48,11 +48,6 @@ function setPlayerBlocked(uid, name, blocked) {
   } catch (_) { toastAny('Не удалось сохранить блокировку на устройстве'); return false; }
   if (blocked) {
     friends = friends.filter(f => f.uid !== uid);
-    if (registered()) {
-      const me = myUid();
-      fbDel(`friends/${me}/${uid}`).catch(() => {});
-      fbDel(`friends/${uid}/${me}`).catch(() => {});
-    }
     for (const k of [uid + '_f', uid + '_r']) {
       if (inbox[k]) { delete inbox[k]; fbDel('inbox/' + myUid() + '/' + k).catch(() => {}); }
     }
