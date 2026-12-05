@@ -1,0 +1,19 @@
+[workspace]
+members = [
+    "crates/tiletopia-core",
+    "crates/tiletopia-render",
+]
+resolver = "2"
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+authors = ["crownfall <crownfall90@gmail.com>"]
+license = "Proprietary"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

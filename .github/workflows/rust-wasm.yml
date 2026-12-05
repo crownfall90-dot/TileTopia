@@ -1,0 +1,27 @@
+name: Rust Core & wgpu Check
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Cargo.toml'
+      - 'crates/**'
+      - '.github/workflows/rust-wasm.yml'
+  pull_request:
+    paths:
+      - 'Cargo.toml'
+      - 'crates/**'
+
+jobs:
+  rust-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - name: Run Rust workspace unit tests
+        run: cargo test --workspace
+      - name: Check wasm32-unknown-unknown build
+        run: cargo check --workspace --target wasm32-unknown-unknown

@@ -1,0 +1,14 @@
+[package]
+name = "tiletopia-core"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+description = "Deterministic world generation, placement rules, and scoring core for TileTopia (WASM + native)."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+wasm-bindgen = "0.2"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
