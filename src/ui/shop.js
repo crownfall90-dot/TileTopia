@@ -366,10 +366,9 @@ export function renderDailyShopShowcase({ items = [], wallet = {}, figPreview = 
 }
 
 // Emoji and phrases live in state/reactions.js (prices, ownership); re-exported here for game.html.
-import {canPay, priceTag, priceText} from '../state/coins.js';
+import {canPay, priceTag} from '../state/coins.js';
 import * as AV from '../state/avatars.js';
 import * as R from '../state/reactions.js';
-import {escapeHtml} from './escape.js';
 export const {DEFAULT_EMOTES, DEFAULT_PHRASES, ALL_EMOTES, ALL_PHRASES, SAYS} = R;
 
 const RARITY_CLASS = {base: '', common: ' r-common', rare: ' r-rare', epic: ' r-epic'};
@@ -520,7 +519,10 @@ export function getStallUnownedItems(list, seedKey, cap = 6) {
   return arr.slice(0, cap);
 }
 
-/** Daily picks share their catalogue and item cards with the filtered sections. */
+/**
+ * Renders the 5 separate counters (stalls) in the shop:
+ * figures, frames, statuses, emojis, and phrases (max 6 items per counter, 3 on top and 3 on bottom).
+ */
 export function renderShopStallsShowcase({
   figs = {},
   frames = {},
@@ -528,49 +530,44 @@ export function renderShopStallsShowcase({
   wallet = {},
   figPreview = () => '',
   initial = '?',
-  category = 'today',
   date = new Date()
 } = {}) {
-  if (category === 'extras') return '';
   const dateKey = getDailyShopKey(date);
-  const fname = escapeHtml((initial || '?').toUpperCase());
-  const w = wallet;
-  const offers = (pool, key) => category === 'today' ? getStallUnownedItems(pool, `${dateKey}:${key}`, 3) : pool;
-  const priceButton = (item, kind = item.kind, key = item.key, name = item.name) =>
-    `<button type="button" class="stall-buy-btn${!canPay(w, item.price) ? ' poor' : ''}" data-daily-buy="${escapeHtml(`${kind}|${key}|${item.price}`)}" aria-label="${escapeHtml(`${name} · ${priceText(item.price)}`)}">${priceTag(item.price)}</button>`;
+  const gold = wallet.gold || 0;
+  const fname = (initial || '?').toUpperCase();
+  const w = wallet || {};
 
   // 1. Фигурки: некупленные
   const figPool = Object.entries(figs)
     .filter(([k, v]) => v.price > 0 && !(w.owned || []).includes(k))
     .map(([k, v]) => ({ kind: 'fig', key: k, name: v.name, price: v.price }));
-  const figItems = offers(figPool, 'fig');
+  const figItems = getStallUnownedItems(figPool, dateKey + ':fig', 6);
 
   // 2. Рамки: некупленные
   const framePool = Object.entries(frames)
     .filter(([k, v]) => v.price > 0 && !v.earn && !(w.frames || []).includes(k))
     .map(([k, v]) => ({ kind: 'frame', key: k, name: v.name, price: v.price, ring: v.ring }));
-  const frameItems = offers(framePool, 'frame');
+  const frameItems = getStallUnownedItems(framePool, dateKey + ':frame', 6);
 
   // 3. Статусы: некупленные
   const statusPool = (statuses || [])
     .filter(s => s.price > 0 && !(w.statuses || []).includes('sh:' + s.id))
     .map(s => ({ kind: 'status', key: 'sh:' + s.id, id: s.id, name: s.text, price: s.price }));
-  const statusItems = offers(statusPool, 'status');
+  const statusItems = getStallUnownedItems(statusPool, dateKey + ':status', 6);
 
   // 4. Эмодзи: некупленные
   const emotePool = R.ALL_EMOTES
     .filter(e => R.price('emote', e) > 0 && !R.isOwned(w, 'emote', e))
     .map(e => ({ kind: 'emote', key: e, name: R.RARITY[R.rarity('emote', e)].name, price: R.price('emote', e), rarity: R.rarity('emote', e) }));
-  const emoteItems = offers(emotePool, 'emote');
+  const emoteItems = getStallUnownedItems(emotePool, dateKey + ':emote', 6);
 
   // 5. Фразы: некупленные
   const phrasePool = R.ALL_PHRASES
     .filter(p => R.price('phrase', p) > 0 && !R.isOwned(w, 'phrase', p))
     .map(p => ({ kind: 'phrase', key: p, name: R.RARITY[R.rarity('phrase', p)].name, price: R.price('phrase', p), rarity: R.rarity('phrase', p) }));
-  const phraseItems = offers(phrasePool, 'phrase');
+  const phraseItems = getStallUnownedItems(phrasePool, dateKey + ':phrase', 6);
 
   const renderSingleStall = ({
-    group,
     stallClass,
     icon,
     title,
@@ -579,8 +576,6 @@ export function renderShopStallsShowcase({
     emptyText,
     renderCardFn
   }) => {
-    if (category !== 'today' && category !== group) return '';
-    if (category === 'today' && !items.length) return '';
     let cardsHtml = '';
     if (items.length) {
       cardsHtml = `<div class="stall-grid stall-3x2">${items.map(renderCardFn).join('')}</div>`;
@@ -589,36 +584,61 @@ export function renderShopStallsShowcase({
     }
 
     return `
-      <section class="shop-stall ${stallClass}">
-        <header class="stall-signboard">
-          <span class="stall-icon" aria-hidden="true">${icon}</span>
-          <div class="stall-titles"><h3 class="stall-title">${title}</h3><p class="stall-sub">${sub}</p></div>
-          ${category === 'today' ? `<button class="shop-more" type="button" data-shop-category="${group}">Все <span aria-hidden="true">›</span></button>` : ''}
-        </header>
-        <div class="stall-counter">${cardsHtml}</div>
-      </section>
+      <div class="shop-stall ${stallClass}">
+        <div class="stall-roof">
+          <div class="stall-awning">
+            <div class="stall-awning-stripes"></div>
+            <div class="stall-valance"></div>
+          </div>
+          <div class="stall-sign-wrap">
+            <div class="stall-post-left"></div>
+            <div class="stall-signboard">
+              <span class="stall-icon">${icon}</span>
+              <div class="stall-titles">
+                <h3 class="stall-title">${title}</h3>
+                <p class="stall-sub">${sub}</p>
+              </div>
+              <button class="stall-hint-btn" data-stall-hint="${stallClass}" type="button" aria-label="Что за прилавок?">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                <span>Что это?</span>
+              </button>
+            </div>
+            <div class="stall-post-right"></div>
+          </div>
+        </div>
+        <div class="stall-counter">
+          <div class="stall-shelf-edge"></div>
+          ${cardsHtml}
+        </div>
+        <div class="stall-facade-base">
+          <div class="stall-planks"></div>
+        </div>
+      </div>
     `;
   };
 
   // 1. Прилавок резных фигурок
   const figStallHtml = renderSingleStall({
-    group: 'figures',
     stallClass: 'stall-figures',
     icon: '<svg class="stall-svg-ic" viewBox="0 0 24 24" width="26" height="26" fill="none"><circle cx="12" cy="5" r="3" fill="#ffd875"/><path d="M7 11c0-1.1.9-2 2-2h6a2 2 0 012 2v2a1 1 0 01-1 1h-1v5a2 2 0 01-2 2h-2a2 2 0 01-2-2v-5H8a1 1 0 01-1-1v-2z" fill="#f59e0b"/></svg>',
-    title: 'Фигурки',
+    title: 'Прилавок фигурок',
     sub: 'Персонажи для партий',
     items: figItems,
+    totalPoolSize: figPool.length,
     emptyText: 'Все фигурки в вашей коллекции! Новые персонажи появятся в обновлениях.',
     renderCardFn: item => {
+      const canAfford = canPay(wallet, item.price);
       return `
         <div class="stall-item fig-stall-card" data-stall-card="1" data-kind="fig" data-key="${item.key}" data-name="${item.name}" data-price="${item.price}">
           <div class="fig-pedestal-wrap">
             <div class="fig-shadow"></div>
-            <img class="fig-art" src="${figPreview(item.key)}" alt="" loading="lazy" decoding="async">
+            <img class="fig-art" src="${figPreview(item.key)}" alt="${item.name}">
             <div class="fig-pedestal-wood"></div>
           </div>
           <b class="stall-item-name">${item.name}</b>
-          ${priceButton(item)}
+          <button class="stall-buy-btn${!canAfford ? ' poor' : ''}" data-daily-buy="fig|${item.key}|${item.price}">
+            ${priceTag(item.price)}
+          </button>
         </div>
       `;
     }
@@ -626,14 +646,15 @@ export function renderShopStallsShowcase({
 
   // 2. Прилавок рамок мастера
   const frameStallHtml = renderSingleStall({
-    group: 'profile',
     stallClass: 'stall-frames',
     icon: '<svg class="stall-svg-ic" viewBox="0 0 24 24" width="26" height="26" fill="none"><rect x="3" y="3" width="18" height="18" rx="4" stroke="#60a5fa" stroke-width="2.5"/><rect x="6.5" y="6.5" width="11" height="11" rx="2" stroke="#93c5fd" stroke-width="1.5"/><circle cx="12" cy="12" r="2.5" fill="#ffd700"/></svg>',
-    title: 'Рамки',
+    title: 'Прилавок рамок',
     sub: 'Оправы для аватара профиля',
     items: frameItems,
+    totalPoolSize: framePool.length,
     emptyText: 'Все рамки собраны! Примеряйте в профиле.',
     renderCardFn: item => {
+      const canAfford = canPay(wallet, item.price);
       const ring = item.ring || (frames[item.key] && frames[item.key].ring) || '';
       return `
         <div class="stall-item frame-stall-card" data-stall-card="1" data-kind="frame" data-key="${item.key}" data-name="${item.name}" data-price="${item.price}">
@@ -641,7 +662,9 @@ export function renderShopStallsShowcase({
             <span class="av${ring ? ' fr' : ''}" style="--c:${wallet.color || '#3a7bd5'};${ring ? `--fr:${ring}` : ''};width:46px;height:46px;font-size:18px">${fname}</span>
           </div>
           <b class="stall-item-name">${item.name}</b>
-          ${priceButton(item)}
+          <button class="stall-buy-btn${!canAfford ? ' poor' : ''}" data-daily-buy="frame|${item.key}|${item.price}">
+            ${priceTag(item.price)}
+          </button>
         </div>
       `;
     }
@@ -649,20 +672,23 @@ export function renderShopStallsShowcase({
 
   // 3. Прилавок благородных статусов
   const statusStallHtml = renderSingleStall({
-    group: 'profile',
     stallClass: 'stall-statuses',
     icon: '<svg class="stall-svg-ic" viewBox="0 0 24 24" width="26" height="26" fill="none"><path d="M4 6a2 2 0 012-2h12a2 2 0 012 2v3H4V6zm0 5h16v7a2 2 0 01-2 2H6a2 2 0 01-2-2v-7zm5 3h6" stroke="#34d399" stroke-width="2.2" stroke-linecap="round"/></svg>',
-    title: 'Статусы',
-    sub: 'Подпись рядом с вашим именем',
+    title: 'Прилавок статусов',
+    sub: 'Статусы и подписи для профиля',
     items: statusItems,
+    totalPoolSize: statusPool.length,
     emptyText: 'Все статусы из лавки уже у вас! Примеряйте в профиле.',
     renderCardFn: item => {
+      const canAfford = canPay(wallet, item.price);
       return `
         <div class="stall-item status-stall-card" data-stall-card="1" data-kind="status" data-key="${item.key}" data-name="${item.name}" data-price="${item.price}">
           <div class="status-plate-wrap">
             <span class="stchip stall-chip">${item.name}</span>
           </div>
-          ${priceButton(item)}
+          <button class="stall-buy-btn${!canAfford ? ' poor' : ''}" data-daily-buy="status|${item.key}|${item.price}">
+            ${priceTag(item.price)}
+          </button>
         </div>
       `;
     }
@@ -670,22 +696,25 @@ export function renderShopStallsShowcase({
 
   // 4. Прилавок живых эмоций
   const emoteStallHtml = renderSingleStall({
-    group: 'chat',
     stallClass: 'stall-emotes',
     icon: '<svg class="stall-svg-ic" viewBox="0 0 24 24" width="26" height="26" fill="none"><circle cx="12" cy="12" r="9" fill="rgba(245, 158, 11, 0.2)" stroke="#f59e0b" stroke-width="2"/><circle cx="9" cy="10" r="1.3" fill="#f59e0b"/><circle cx="15" cy="10" r="1.3" fill="#f59e0b"/><path d="M8.5 14c1 1.5 4 1.5 7 0" stroke="#f59e0b" stroke-width="2" stroke-linecap="round"/></svg>',
-    title: 'Реакции',
-    sub: 'Эмодзи для партий',
+    title: 'Прилавок эмодзи',
+    sub: 'Быстрые эмодзи для реакций в партиях',
     items: emoteItems,
+    totalPoolSize: emotePool.length,
     emptyText: 'Все эмодзи собраны! Полный набор реакций в вашем распоряжении.',
     renderCardFn: item => {
+      const canAfford = canPay(wallet, item.price);
       const rarClass = item.rarity ? ' r-' + item.rarity : '';
       return `
-        <div class="stall-item emote-stall-card${rarClass}" data-stall-card="1" data-kind="emote" data-key="${escapeHtml(item.key)}" data-name="${escapeHtml(item.key)}" data-price="${item.price}">
+        <div class="stall-item emote-stall-card${rarClass}" data-stall-card="1" data-kind="emote" data-key="${item.key}" data-name="${item.name}" data-price="${item.price}">
           <div class="emote-token-wrap">
             <span class="stall-emote-icon">${item.key}</span>
             <small class="stall-rar-tag">${item.name}</small>
           </div>
-          ${priceButton(item, 'emote', item.key, item.key)}
+          <button class="stall-buy-btn${!canAfford ? ' poor' : ''}" data-daily-buy="emote|${item.key}|${item.price}">
+            ${priceTag(item.price)}
+          </button>
         </div>
       `;
     }
@@ -693,66 +722,67 @@ export function renderShopStallsShowcase({
 
   // 5. Прилавок крылатых фраз
   const phraseStallHtml = renderSingleStall({
-    group: 'chat',
     stallClass: 'stall-phrases',
     icon: '<svg class="stall-svg-ic" viewBox="0 0 24 24" width="26" height="26" fill="none"><path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.5 8.5 0 018 8.5z" stroke="#c084fc" stroke-width="2.2" fill="rgba(192, 132, 252, 0.15)"/><circle cx="9" cy="11.5" r="1" fill="#e9d5ff"/><circle cx="12" cy="11.5" r="1" fill="#e9d5ff"/><circle cx="15" cy="11.5" r="1" fill="#e9d5ff"/></svg>',
-    title: 'Фразы',
+    title: 'Прилавок фраз',
     sub: 'Реплики для чата в партиях',
     items: phraseItems,
+    totalPoolSize: phrasePool.length,
     emptyText: 'Все фразы открыты!',
     renderCardFn: item => {
+      const canAfford = canPay(wallet, item.price);
       const rarClass = item.rarity ? ' r-' + item.rarity : '';
       return `
-        <div class="stall-item phrase-stall-card${rarClass}" data-stall-card="1" data-kind="phrase" data-key="${escapeHtml(item.key)}" data-name="${escapeHtml(item.key)}" data-price="${item.price}">
+        <div class="stall-item phrase-stall-card${rarClass}" data-stall-card="1" data-kind="phrase" data-key="${item.key}" data-name="${item.name}" data-price="${item.price}">
           <div class="phrase-scroll-wrap">
-            <span class="chat-msg"><i class="chat-av" style="--c:${wallet.color || '#3a7bd5'}">${fname}</i><span class="chat-bubble">${escapeHtml(item.key)}</span></span>
+            <span class="chat-msg"><i class="chat-av" style="--c:${wallet.color || '#3a7bd5'}">${fname}</i><span class="chat-bubble">${item.key}</span></span>
             <small class="stall-rar-tag">${item.name}</small>
           </div>
-          ${priceButton(item, 'phrase', item.key, item.key)}
+          <button class="stall-buy-btn${!canAfford ? ' poor' : ''}" data-daily-buy="phrase|${item.key}|${item.price}">
+            ${priceTag(item.price)}
+          </button>
         </div>
       `;
     }
   });
 
-  const pictureIcon = '<svg class="stall-svg-ic" viewBox="0 0 24 24" width="26" height="26" fill="none"><rect x="3" y="5" width="18" height="14" rx="3" stroke="#c4a8ff" stroke-width="2.2"/><circle cx="9" cy="10.5" r="2" fill="#c4a8ff"/><path d="M5 17l5-4 3 2 3-3 3 3" stroke="#c4a8ff" stroke-width="2" stroke-linejoin="round"/></svg>';
-  const banners = Object.entries(AV.BANNERS).filter(([key]) => !AV.owns(w, 'banner', key))
-    .map(([key, item]) => ({key, ...item}));
-  const bannerStallHtml = renderSingleStall({
-    group: 'banners', stallClass: 'stall-banners', icon: pictureIcon, title: 'Баннеры',
-    sub: AV.owns(w, 'shape', 'rect') ? 'Фон вашей карточки игрока' : 'Можно примерить до открытия формы',
-    items: offers(banners, 'banners'), emptyText: 'Все баннеры собраны. Выберите любимый в профиле.',
-    renderCardFn: item => `
-      <div class="stall-item banner-stall-card" data-stall-card="1" data-kind="av" data-key="banner:${item.key}" data-name="${escapeHtml(item.name)}" data-price="${item.price}">
-        <img class="stall-banner-art" src="tiles/shop/banner_${item.key}.webp" alt="" loading="lazy" decoding="async" style="object-position:${item.pos}">
-        <b class="stall-item-name">${escapeHtml(item.name)}</b>
-        ${priceButton(item, 'av', `banner:${item.key}`)}
-      </div>`,
-  });
-
+  // 6. Прилавок картинок профиля: формы аватара, аватарки и баннеры
   const avItems = [
     ...Object.entries(AV.SHAPES).filter(([k]) => !AV.owns(w, 'shape', k)).map(([k, x]) => ({kind: 'shape', key: k, ...x})),
     ...Object.entries(AV.PICS).filter(([k]) => !AV.owns(w, 'pic', k)).map(([k, x]) => ({kind: 'pic', key: k, ...x})),
+    ...Object.entries(AV.BANNERS).filter(([k]) => !AV.owns(w, 'banner', k)).map(([k, x]) => ({kind: 'banner', key: k, ...x})),
   ];
+  const avShown = [...avItems.filter(x => x.kind === 'shape'), ...avItems.filter(x => x.kind !== 'shape').sort((a, b) => ((dateKey.length + a.key.length * 7) % 5) - ((dateKey.length + b.key.length * 7) % 5))].slice(0, 6);
   const avStallHtml = renderSingleStall({
-    group: 'profile', stallClass: 'stall-avatars', icon: pictureIcon, title: 'Аватары',
-    sub: 'Портреты и формы',
-    items: offers(avItems, 'avatars'), emptyText: 'Все аватары собраны. Выберите любимый в профиле.',
+    stallClass: 'stall-avatars',
+    icon: '<svg class="stall-svg-ic" viewBox="0 0 24 24" width="26" height="26" fill="none"><rect x="3" y="5" width="18" height="14" rx="3" stroke="#c4a8ff" stroke-width="2.2"/><circle cx="9" cy="10.5" r="2" fill="#c4a8ff"/><path d="M5 17l5-4 3 2 3-3 3 3" stroke="#c4a8ff" stroke-width="2" stroke-linejoin="round"/></svg>',
+    title: 'Картинки профиля',
+    sub: 'Аватарки, баннеры и формы аватара',
+    items: avShown,
+    totalPoolSize: avItems.length,
+    emptyText: 'Все картинки профиля собраны! Выбирайте в «Мои предметы» → «Аватар».',
     renderCardFn: item => {
-      const shape = item.key === 'rect' ? ' sh-rect' : item.key === 'square' ? ' sh-square' : '';
-      const portrait = item.kind === 'pic';
-      const label = item.kind === 'shape' ? `Форма «${item.name}»` : item.name;
+      const needsBanner = item.kind === 'banner' && !AV.owns(w, 'shape', 'rect');
+      const canAfford = !needsBanner && canPay(wallet, item.price);
+      const shape = item.kind === 'banner' || item.key === 'rect' ? ' sh-rect' : item.key === 'square' ? ' sh-square' : '';
+      const pic = item.kind === 'shape' ? '' : ` pic" style="--c:${wallet.color || '#3a7bd5'};--pic:url(${item.src});--pp:${item.pos}`;
+      const label = item.kind === 'shape' ? `Форма: ${item.name}` : item.kind === 'banner' ? `Баннер «${item.name}»` : item.name;
+      const btnText = needsBanner ? 'Нужен баннер' : priceTag(item.price);
       return `
-        <div class="stall-item avatar-stall-card" data-stall-card="1" data-kind="av" data-key="${item.kind}:${item.key}" data-name="${escapeHtml(label)}" data-price="${item.price}">
-          <div class="av-pedestal"><span class="av${shape}" style="--c:${wallet.color || '#3a7bd5'}">${portrait ? `<img src="${item.src}" alt="" loading="lazy" decoding="async">` : fname}</span></div>
-          <b class="stall-item-name">${escapeHtml(label)}</b>
-          ${priceButton(item, 'av', `${item.kind}:${item.key}`, label)}
-        </div>`;
-    },
+        <div class="stall-item avatar-stall-card${needsBanner ? ' lock-need-banner' : ''}" data-stall-card="1" data-kind="av" data-key="${item.kind}:${item.key}" data-name="${label}" data-price="${item.price}" data-needs-banner="${needsBanner ? '1' : '0'}">
+          ${needsBanner ? '<span class="stall-need-pill">Сначала баннер</span>' : ''}
+          <div class="av-pedestal"><span class="av${shape}${pic || `" style="--c:${wallet.color || '#3a7bd5'}`}">${fname}</span></div>
+          <b class="stall-item-name">${label}</b>
+          <button class="stall-buy-btn${!canAfford ? ' poor' : ''}${needsBanner ? ' locked' : ''}" data-daily-buy="av|${item.kind}:${item.key}|${item.price}" ${needsBanner ? 'disabled title="Сначала откройте форму баннера"' : ''}>
+            ${btnText}
+          </button>
+        </div>
+      `;
+    }
   });
 
   return `
     <div class="shop-stalls-container">
-      ${bannerStallHtml}
       ${avStallHtml}
       ${figStallHtml}
       ${frameStallHtml}

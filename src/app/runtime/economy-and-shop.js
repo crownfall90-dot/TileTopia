@@ -214,7 +214,6 @@ function pickDailyChest(idx, trioData, btn, container) {
 }
 
 function openGift(forceCalendar = false) {
-  shopCategory = 'extras';
   show('shop');
   const g = $('#gift');
   if (g) g.scrollIntoView({behavior: 'smooth', block: 'start'});
@@ -444,26 +443,11 @@ async function redeemPromo(code) {
 }
 // The price of a custom status on its button (there is no exchange: two currencies, tiles and stars, src/state/coins.js).
 function renderPriceTags() {
-  const st = $('#stBuy'); if (st) st.textContent = COINS.priceText(ST().CUSTOM_PRICE);
+  const st = $('#stBuy'); if (st) st.innerHTML = COINS.priceTag(ST().CUSTOM_PRICE);
 }
-let shopCategory = 'today';
-$('#scr-shop').addEventListener('click', e => {
-  const tab = e.target.closest('[data-shop-category]');
-  if (!tab || shopCategory === tab.dataset.shopCategory) return;
-  shopCategory = tab.dataset.shopCategory;
-  renderShop();
-  $('#scr-shop').scrollTop = 0;
-  if (!tab.closest('.shop-categories')) $('.shop-categories [aria-pressed="true"]').focus({preventScroll: true});
-});
 function renderShop() {
   saveWallet();
   renderPriceTags();
-  $('#shopFeature').hidden = shopCategory !== 'today';
-  $('#shopStatusPanel').hidden = shopCategory !== 'profile';
-  $('#shopExtras').hidden = shopCategory !== 'extras';
-  document.querySelectorAll('.shop-categories [data-shop-category]').forEach(tab => {
-    tab.setAttribute('aria-pressed', String(tab.dataset.shopCategory === shopCategory));
-  });
   const promoBtn = $('#promoApplyBtn');
   if (promoBtn) promoBtn.onclick = () => {
     const inp = $('#promoInput');
@@ -474,9 +458,6 @@ function renderShop() {
     if (e.key === 'Enter') redeemPromo(promoInp.value);
   };
   const isReady = giftReady();
-  const giftTab = $('.shop-categories [data-shop-category="extras"]');
-  giftTab.classList.toggle('has-gift', isReady);
-  giftTab.setAttribute('aria-label', isReady ? 'Подарки, ежедневный подарок готов' : 'Подарки');
   const chestArtSvg = CHEST_SVG;
   const chestOpenedSvg = (typeof CHEST_OPEN_SVG !== 'undefined') ? CHEST_OPEN_SVG : CHEST_SVG;
 
@@ -486,7 +467,7 @@ function renderShop() {
   }
 
   const giftEl = $('#gift');
-  if (giftEl && shopCategory === 'extras') {
+  if (giftEl) {
     if (PG.ui.shop && PG.ui.shop.renderGiftTrioShowcase) {
       giftEl.innerHTML = PG.ui.shop.renderGiftTrioShowcase({
         giftReady: isReady,
@@ -511,6 +492,7 @@ function renderShop() {
     }
   }
 
+  // Render 5 Medieval Market Stalls: figures, frames, statuses, emotes, phrases (max 6 unowned, 3 top, 3 bottom)
   const dailyWrap = $('#dailyShopWrap');
   if (dailyWrap) {
     if (PG.ui.shop.renderShopStallsShowcase) {
@@ -521,7 +503,6 @@ function renderShop() {
         wallet,
         figPreview,
         initial: profileName()[0],
-        category: shopCategory,
         date: new Date()
       });
     } else if (PG.ui.shop.renderDailyShopShowcase) {
@@ -536,7 +517,7 @@ function renderShop() {
     }
   }
 
-  if (shopCategory === 'extras') $('#locgrid').innerHTML = PG.ui.shop.renderLocationsGrid(LOCS);
+  $('#locgrid').innerHTML = PG.ui.shop.renderLocationsGrid(LOCS);
   const rs = $('#reactShop'); if (rs) rs.innerHTML = PG.ui.shop.renderReactionShopHtml({wallet});
 }
 const _rs = $('#reactShop'); if (_rs) _rs.addEventListener('click', e => {

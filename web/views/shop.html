@@ -1,37 +1,21 @@
       <section class="screen scroll" id="scr-shop" hidden>
-        <div class="lb shop-shell">
-          <div class="ltop"><button class="iconbtn" data-go="menu" aria-label="Назад"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button><b>Витрина</b><span class="goldchip static coin3" role="group" aria-label="Баланс"><span><i class="coin c-tile" title="Тайлы"></i><b data-coin="tile">0</b></span><span><i class="coin c-star" title="Звёзды"></i><b data-coin="star">0</b></span></span></div>
-          <nav class="shop-categories" aria-label="Разделы витрины">
-            <button type="button" data-shop-category="today" aria-pressed="true">Сегодня</button>
-            <button type="button" data-shop-category="banners" aria-pressed="false">Баннеры</button>
-            <button type="button" data-shop-category="profile" aria-pressed="false">Профиль</button>
-            <button type="button" data-shop-category="figures" aria-pressed="false">Фигурки</button>
-            <button type="button" data-shop-category="chat" aria-pressed="false">Общение</button>
-            <button type="button" data-shop-category="extras" aria-pressed="false">Подарки</button>
-          </nav>
-          <div class="shop-feature" id="shopFeature">
-            <img class="shop-feature-art" src="tiles/shop/banner_harbor.webp" alt="" decoding="async">
-            <div class="shop-feature-content">
-              <h2>Пейзажи для профиля</h2>
-              <button class="ghostbtn" type="button" data-shop-category="banners">Смотреть баннеры <span aria-hidden="true">›</span></button>
-            </div>
-          </div>
-          <div class="shop-panel" id="shopStatusPanel" hidden>
-            <label class="h3" for="stInput">Свой статус</label>
-            <div class="shop-form"><input class="field" id="stInput" maxlength="15" placeholder="До 15 символов" autocomplete="off"><button class="cta" id="stBuy"></button></div>
-          </div>
+        <div class="lb">
+          <div class="ltop"><button class="iconbtn" data-go="menu" aria-label="Назад"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button><b>Витрина</b><span class="goldchip static coin3"><span><i class="coin c-tile"></i><b data-coin="tile">0</b></span><span><i class="coin c-star"></i><b data-coin="star">0</b></span></span></div>
+          <div class="gift" id="gift"></div>
+
+          <!-- 5 Medieval Market Stalls (max 6 items per stall: 3 top, 3 bottom) -->
           <div id="dailyShopWrap"></div>
 
-          <div class="shop-extras" id="shopExtras" hidden>
-            <div class="gift" id="gift"></div>
-            <div class="shop-panel">
-              <label class="h3" for="promoInput">Промокод</label>
-              <div class="shop-form"><input class="field" id="promoInput" placeholder="Введите код" autocapitalize="characters" autocomplete="off"><button class="cta" id="promoApplyBtn">Применить</button></div>
-            </div>
-            <div class="shop-panel">
-              <h3 class="h3">Сезонные локации</h3>
-              <div class="locgrid" id="locgrid"></div>
-            </div>
+          <div class="h3">Свой статус</div>
+          <div class="stcustom"><input class="field" id="stInput" maxlength="15" placeholder="Свой статус (до 15)" autocomplete="off"><button class="cta" id="stBuy">3000 <i class="coin"></i></button></div>
+
+          <div class="h3">Сезонные локации</div>
+          <div class="locgrid" id="locgrid"></div>
+
+          <div class="h3">Промокод</div>
+          <div style="display:flex;gap:8px;margin-bottom:16px">
+            <input class="field" id="promoInput" placeholder="Введите промокод" style="flex:1;text-transform:uppercase;font-weight:700;letter-spacing:1px">
+            <button class="cta" id="promoApplyBtn">Применить</button>
           </div>
         </div>
       </section>

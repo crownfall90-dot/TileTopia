@@ -45,17 +45,3 @@ test('daily showcase markup: emoji cards, buy buttons that survive a status key 
   assert.match(html, /12 товаров/);
   assert.match(shop.renderDailyShopShowcase({items: [], wallet: {}}), /Всё из сегодняшней витрины уже ваше/);
 });
-
-test('the banner catalogue lists every unowned banner with an accessible price', async () => {
-  const {shop} = await load();
-  const {BANNERS} = await import('../src/state/avatars.js');
-  const wallet = {banners: ['meadow'], stars: 0};
-  const catalog = shop.renderShopStallsShowcase({category: 'banners', wallet, date: day});
-  const daily = shop.renderShopStallsShowcase({wallet, date: day});
-  assert.equal((catalog.match(/class="stall-item banner-stall-card"/g) || []).length, Object.keys(BANNERS).length - 1);
-  assert.equal((daily.match(/class="stall-item banner-stall-card"/g) || []).length, 3);
-  assert.doesNotMatch(catalog, /data-key="banner:meadow"|avatar-stall-card|disabled/);
-  assert.match(catalog, /data-daily-buy="av\|banner:harbor\|8000" aria-label="Королевская гавань · 8 звёзд"/);
-  const {existsSync} = require('node:fs');
-  assert.ok(Object.keys(BANNERS).every(key => existsSync(`app/src/main/assets/tiles/shop/banner_${key}.webp`)));
-});
