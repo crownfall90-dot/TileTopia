@@ -453,16 +453,7 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
     for (const b of state.buildings) {
       if (b.hp > 0 && b.owner === 0 && Math.hypot(b.x - gx, b.y - gy) <= 5.5) return true;
     }
-    for (const sh of (state.shrines || [])) {
-    ctx.fillStyle = sh.owner === 0 ? '#60a5fa' : sh.owner === 1 ? '#fb7185' : '#fde047';
-    ctx.fillRect(sh.x * cw - 1.5, sh.y * ch - 1.5, 4, 4);
-  }
-  for (const op of (state.outposts || [])) {
-    ctx.fillStyle = op.owner === 0 ? '#38bdf8' : op.owner === 1 ? '#f87171' : '#e2e8f0';
-    ctx.fillRect(op.x * cw - 1, op.y * ch - 1, 3, 3);
-  }
-
-  for (const u of state.units) {
+    for (const u of state.units) {
       if (u.hp > 0 && u.owner === 0 && Math.hypot(u.x - gx, u.y - gy) <= 4.5) return true;
     }
     if (Array.isArray(state.outposts)) {
@@ -789,15 +780,6 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
   for (const c of state.carts) {
     if (c.hp <= 0) continue;
     drawList.push({ depth: c.x + c.y + 0.1, kind: 'cart', c });
-  }
-
-  for (const sh of (state.shrines || [])) {
-    ctx.fillStyle = sh.owner === 0 ? '#60a5fa' : sh.owner === 1 ? '#fb7185' : '#fde047';
-    ctx.fillRect(sh.x * cw - 1.5, sh.y * ch - 1.5, 4, 4);
-  }
-  for (const op of (state.outposts || [])) {
-    ctx.fillStyle = op.owner === 0 ? '#38bdf8' : op.owner === 1 ? '#f87171' : '#e2e8f0';
-    ctx.fillRect(op.x * cw - 1, op.y * ch - 1, 3, 3);
   }
 
   for (const u of state.units) {
