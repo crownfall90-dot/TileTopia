@@ -18,6 +18,7 @@
             </div>
             <button type="button" class="rts-biome-btn rts-meta-btn" id="rtsMetaBtn" title="Лига, Сундук и Прокачка армии">🥉 0 🏆</button>
             <button type="button" class="rts-supply-pill" id="rtsSupplyBadge" title="Нажмите, чтобы автоматически соединить здания дорогами">🔗 0/0</button>
+            <span class="rts-weather-pill" id="rtsWeatherPill" hidden>❄️ Ледостав</span>
           </div>
 
           <!-- Floating Top-Center: 60-Second Interactive Tutorial Pill & Tactical Alerts -->
@@ -49,6 +50,7 @@
           <div class="rts-quick-col" aria-label="Быстрый найм">
             <button type="button" class="rts-quick-btn" id="rtsQuickMilitia" title="Быстро отправить Ополченцев">⚔️<small>40</small></button>
             <button type="button" class="rts-quick-btn" id="rtsQuickSaboteur" title="Быстро отправить Диверсантов">🧨<small>45</small></button>
+            <button type="button" class="rts-quick-btn rts-stance-btn" id="rtsStanceBtn" title="Стойка армии: Штурм / Оборона / Рейд">⚔️<small>Штурм</small></button>
           </div>
           <div class="rts-fab-col">
             <button type="button" class="rts-fab-btn rts-fs-btn" id="rtsFsBtn" title="На весь экран" aria-label="На весь экран">⛶</button>
@@ -61,6 +63,7 @@
           <div class="rts-inspect" id="rtsInspectBar" hidden>
             <span class="rts-insp-title" id="rtsInspTitle">Башня · 480/480 HP</span>
             <div class="rts-insp-btns">
+              <button type="button" id="rtsInspUpgrade" hidden>⬆️ Улучшить</button>
               <button type="button" id="rtsInspRepair" hidden>🔧 Починить</button>
               <button type="button" id="rtsInspConnect" hidden>🛤️ Соединить</button>
               <button type="button" id="rtsInspRally" hidden>🚩 Точка сбора</button>
@@ -121,10 +124,25 @@
             <div class="rts-meta-card rts-pre-card">
               <div class="rts-meta-head">
                 <div>
-                  <h3>Выбор локации</h3>
-                  <small>Масштаб, форма острова и стратегия фиксируются до начала боя</small>
+                  <h3>Выбор локации и Командира</h3>
+                  <small>Режим, масштаб и тактика фиксируются до начала боя</small>
                 </div>
                 <button type="button" class="iconbtn" id="rtsPreBackBtn" aria-label="В меню">✕</button>
+              </div>
+              <div class="rts-mode-tabs" id="rtsModeTabs">
+                <button type="button" class="rts-mode-tab on" data-rts-mode="ai">🤖 Против ИИ</button>
+                <button type="button" class="rts-mode-tab" data-rts-mode="daily">🏆 Вызов дня</button>
+                <button type="button" class="rts-mode-tab" data-rts-mode="pvp">🌐 Онлайн 1v1</button>
+              </div>
+              <div class="rts-daily-box" id="rtsDailyBox" hidden>
+                <b id="rtsDailyTitle">🏆 Вызов дня</b>
+                <small id="rtsDailyDesc"></small>
+              </div>
+              <div class="rts-pvp-row" id="rtsPvpRow" hidden>
+                <button type="button" class="rts-ai-pill" id="rtsPvpCreateBtn">Создать комнату</button>
+                <input type="text" id="rtsPvpCodeInput" class="rts-pvp-input" maxlength="6" placeholder="КОД" aria-label="Код комнаты">
+                <button type="button" class="rts-ai-pill" id="rtsPvpJoinBtn">Войти</button>
+                <span class="rts-pvp-status" id="rtsPvpStatus"></span>
               </div>
               <div class="rts-loc-grid" id="rtsLocGrid">
                 <button type="button" class="rts-loc-card on" data-rts-loc="valley">
@@ -147,6 +165,11 @@
                   <div class="rts-loc-name">Два Материка</div>
                   <div class="rts-loc-desc">Два острова через центральный мост</div>
                 </button>
+              </div>
+              <div class="rts-cmd-picks" id="rtsCmdPicks">
+                <button type="button" class="rts-ai-pill on" data-rts-cmd="logist" title="Дороги −30% дерева, обозы +25% скорости">📦 Логист</button>
+                <button type="button" class="rts-ai-pill" data-rts-cmd="assault" title="Отряды −15% золота, Арт-залп +25%">🔥 Штурмовик</button>
+                <button type="button" class="rts-ai-pill" data-rts-cmd="fortifier" title="Оборона +20% HP, авторемонт">🏰 Фортификатор</button>
               </div>
               <div class="rts-pre-foot">
                 <div class="rts-ai-picks" id="rtsAiPicks">

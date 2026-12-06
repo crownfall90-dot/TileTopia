@@ -391,6 +391,19 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
   ctx.closePath();
   ctx.fill();
 
+  const isVisible = (gx, gy) => {
+    if (!state.fogOfWar) return true;
+    for (const b of state.buildings) {
+      if (b.hp > 0 && b.owner === 0 && Math.hypot(b.x - gx, b.y - gy) <= 5.5) return true;
+    }
+    for (const u of state.units) {
+      if (u.hp > 0 && u.owner === 0 && Math.hypot(u.x - gx, u.y - gy) <= 4.5) return true;
+    }
+    const fl = state.players[0]?.flare;
+    if (fl && Math.hypot(fl.x - gx, fl.y - gy) <= 5.0) return true;
+    return false;
+  };
+
   // 3. Isometric Terrain Cells (Clash two-tone lawn, flowers/tufts, wet sand, river shimmer)
   for (let y = 0; y < GH; y++) {
     for (let x = 0; x < GW; x++) {
@@ -406,7 +419,7 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
       } else if (t === 'sand') {
         ctx.fillStyle = checker ? palette.sandA : palette.sandB;
       } else if (t === 'water') {
-        ctx.fillStyle = palette.water;
+        ctx.fillStyle = (state.weather?.kind === 'freeze' && state.weather.active) ? '#bae6fd' : palette.water;
       } else if (t === 'forest') {
         ctx.fillStyle = palette.forestBase;
       } else if (t === 'mountain') {
@@ -675,6 +688,7 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
 
   for (const u of state.units) {
     if (u.hp <= 0) continue;
+    if (u.owner !== 0 && !isVisible(u.x, u.y)) continue;
     drawList.push({ depth: u.x + u.y + 0.15, kind: 'unit', u });
   }
 
@@ -710,8 +724,19 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
 
       const buildEf = state.effects.find(ef => ef.kind === 'build' && ef.x === b.x && ef.y === b.y && ef.ttl > 0 && ef.maxTtl > 0);
       const popScale = buildEf ? (0.55 + 0.45 * (1 - buildEf.ttl / buildEf.maxTtl)) : 1.0;
-      const baseSize = b.kind === 'citadel' ? 88 : b.kind === 'bridge' ? 66 : 68;
-      drawSpriteOrFallback(ctx, images, spriteKeyForBuilding(b), p.x, p.y + 8, baseSize * popScale, col);
+      const baseSize = b.kind === 'citadel' ? 88 : (b.kind === 'bridge' || b.kind === 'pontoon') ? 66 : 68;
+      const spriteKey = b.kind === 'pontoon' ? 'bridge' : spriteKeyForBuilding(b);
+      drawSpriteOrFallback(ctx, images, spriteKey, p.x, p.y + 8, baseSize * popScale, col);
+
+      if (b.level > 1) {
+        ctx.font = 'bold 10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fde047';
+        ctx.fillText(`★${b.level}`, p.x - 16, p.y - 26);
+      }
+      if (b.kind === 'pontoon' && typeof b.ttl === 'number') {
+        drawHpBar(ctx, p.x, p.y - 28, 34, 4, Math.max(0, b.ttl), 25, true, true);
+      }
 
       // Always-visible HP Bar above every building (except roads & permanent bridges)
       if (!b.permanent) {
@@ -946,7 +971,43 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
   }
   ctx.restore();
 
+  // 8b. Subtle Fog-of-War veil over unrevealed tiles
+  if (state.fogOfWar) {
+    ctx.fillStyle = 'rgba(8, 15, 28, 0.34)';
+    for (let y = 0; y < GH; y++) {
+      for (let x = 0; x < GW; x++) {
+        if (state.terrain[y][x] === 'void' || isVisible(x, y)) continue;
+        const p = gridToIso(x, y);
+        drawDiamond(ctx, p.x, p.y, TILE_W + 0.8, TILE_H + 0.8);
+        ctx.fill();
+      }
+    }
+  }
+
   ctx.restore();
+
+  // 9. Time-of-Day Ambient Lighting & Desert Sandstorm Overlay
+  if (state.time >= 180) {
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+    ctx.fillRect(0, 0, cw, ch);
+  } else if (state.time >= 90) {
+    ctx.fillStyle = 'rgba(251, 146, 60, 0.08)';
+    ctx.fillRect(0, 0, cw, ch);
+  }
+  if (state.weather?.kind === 'sandstorm' && state.weather.active) {
+    ctx.fillStyle = 'rgba(217, 119, 6, 0.14)';
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.strokeStyle = 'rgba(253, 230, 138, 0.26)';
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i < 10; i++) {
+      const sy = ((i * 53 + state.time * 40) % ch);
+      const sx = ((i * 130 + state.time * 280) % (cw + 120)) - 120;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + 80, sy + 12);
+      ctx.stroke();
+    }
+  }
 }
 
 export function renderRtsMinimap(ctx, canvas, state, cam, mainW, mainH) {

@@ -261,3 +261,73 @@ test('RTS locations have distinct scales, non-rectangular void silhouettes, 100%
 
   assert.equal(scales.size, 4, 'All 4 locations have distinct grid dimensions');
 });
+
+test('RTS commanders, stances, building upgrades, pontoon expiry, and cart interception work', async () => {
+  const rts = await import('../src/rts/sim.js');
+
+  // 1. Commanders: logist road discount, assault unit discount, fortifier tower HP
+  const sLog = rts.createRtsMatch({ seed: 10, commander: 'logist', vsBot: false });
+  assert.equal(rts.getBuildCost(sLog, 0, 'road').wood, 8);
+  const sAss = rts.createRtsMatch({ seed: 10, commander: 'assault', vsBot: false });
+  assert.equal(rts.getUnitCost(sAss, 0, 'militia').gold, 34);
+  const sFort = rts.createRtsMatch({ seed: 10, commander: 'fortifier', vsBot: false });
+  const twr = rts.buildStructure(sFort, 0, 'tower', 5, 9);
+  assert.equal(twr.ok, true);
+  assert.equal(twr.building.maxHp, Math.round(rts.BUILDINGS.tower.hp * 1.2));
+
+  // 2. Building upgrade Lv 1 -> 2 -> 3
+  sFort.players[0].wood += 500; sFort.players[0].ore += 500; sFort.players[0].gold += 500;
+  const up2 = rts.upgradeBuilding(sFort, 0, 5, 9);
+  assert.equal(up2.ok, true);
+  assert.equal(up2.level, 2);
+  const up3 = rts.upgradeBuilding(sFort, 0, 5, 9);
+  assert.equal(up3.ok, true);
+  assert.equal(up3.level, 3);
+  assert.equal(rts.upgradeBuilding(sFort, 0, 5, 9).ok, false);
+
+  // 3. Pontoon expires after 25s
+  rts.upgradeAge(sFort, 0);
+  const rx = sFort.terrain[2].findIndex(t => t === 'water');
+  const pon = rts.buildStructure(sFort, 0, 'pontoon', rx, 2);
+  if (pon.ok) {
+    for (let i = 0; i < 520; i++) rts.stepRts(sFort, 0.05);
+    assert.equal(rts.getBuildingAt(sFort, rx, 2), null);
+  }
+
+  // 4. Stances & Cart interception
+  assert.equal(rts.setArmyStance(sLog, 0, 'raid').ok, true);
+  assert.equal(sLog.players[0].stance, 'raid');
+  const goldBefore = sLog.players[0].gold;
+  sLog.carts.push({ id: 888, owner: 1, res: 'gold', amount: 50, path: [[5, 9], [4, 9]], seg: 0, t: 0, x: 5, y: 9, hp: 10, maxHp: 50 });
+  sLog.units.push({ id: 889, owner: 0, kind: 'militia', x: 5, y: 9, hp: 100, maxHp: 100, cd: 0 });
+  rts.stepRts(sLog, 0.05);
+  assert.ok(sLog.players[0].gold > goldBefore, 'Intercepting enemy cart awards loot');
+});
+
+test('RTS weather cycles, daily challenges, and PvP lockstep channel work', async () => {
+  const rts = await import('../src/rts/sim.js');
+  const meta = await import('../src/rts/meta.js');
+  const pvp = await import('../src/rts/pvp.js');
+
+  const sib = rts.createRtsMatch({ seed: 11, location: 'siberia', vsBot: false });
+  assert.equal(sib.weather.kind, 'freeze');
+  assert.equal(sib.weather.active, false);
+  for (let i = 0; i < 910; i++) rts.stepRts(sib, 0.05);
+  assert.equal(sib.weather.active, true);
+
+  const ch = meta.getDailyChallenge(new Date('2026-12-06T00:00:00Z'));
+  assert.ok(ch.day && ch.seed && ch.mod);
+  const m1 = meta.claimDailyChallenge(meta.createDefaultRtsMeta(), ch.day);
+  assert.equal(m1.ok, true);
+  assert.equal(m1.meta.gold, 230);
+  assert.equal(meta.claimDailyChallenge(m1.meta, ch.day).ok, false);
+
+  const received = [];
+  const host = pvp.createRtsPvpChannel({ roomCode: 'TEST9', role: 'host', seed: 99 });
+  const guest = pvp.createRtsPvpChannel({ roomCode: 'TEST9', role: 'guest', seed: 99, onRemoteCommand: e => received.push(e) });
+  host.sendCommand({ tick: 5, owner: 0, cmd: 'stance', args: { stance: 'defend' } });
+  assert.equal(received.length, 1);
+  assert.equal(received[0].args.stance, 'defend');
+  host.close();
+  guest.close();
+});

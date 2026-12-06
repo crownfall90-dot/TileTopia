@@ -1,17 +1,19 @@
 // Interactive controller & tactical HUD for "Living Arteries" (Живые Артерии 1v1 RTS).
 import {
-  AGES, BUILDINGS, UNITS, SKILLS, AI_ARCHETYPES, GRID_W, GRID_H,
+  AGES, BUILDINGS, UNITS, SKILLS, AI_ARCHETYPES, ARMY_STANCES, GRID_W, GRID_H,
   createRtsMatch, stepRts, buildStructure, demolishBuilding, upgradeAge, trainSquad, castCommanderSkill, applyRtsCommand, autoConnectRoads,
-  repairBuilding, setRallyPoint, getBuildingAt,
+  repairBuilding, setRallyPoint, getBuildingAt, getBuildCost, getUnitCost, getUpgradeCost, upgradeBuilding, setArmyStance,
 } from './sim.js';
 import { createSpriteBank, gridToIso, screenToGrid, renderRtsFrame, renderRtsMinimap } from './render25d.js';
 import {
   loadRtsMeta, saveRtsMeta, getLeagueForTrophies, recordRtsMatchResult, claimVictoryChest,
   upgradeCard, getCardUpgradeCost, computeMatchStars, UPGRADABLE_CARDS, statMultiplierForLevel,
   RTS_SKINS, RTS_DAILY_QUESTS, syncDailyQuests, applyMatchStatsToQuests, claimRtsQuest, buyOrEquipSkin, getSkinById,
+  getDailyChallenge, claimDailyChallenge,
 } from './meta.js';
+import { createRtsPvpChannel, newRtsRoomCode } from './pvp.js';
 
-const BUILD_ORDER = ['road', 'bridge', 'lumber', 'mine', 'farm', 'barracks', 'wall', 'tower', 'mortar', 'tesla'];
+const BUILD_ORDER = ['road', 'bridge', 'pontoon', 'lumber', 'mine', 'farm', 'barracks', 'wall', 'tower', 'mortar', 'tesla'];
 const UNIT_ORDER = ['militia', 'saboteur', 'knight', 'engineer', 'golem'];
 const SKILL_ORDER = ['flare', 'smoke', 'heal', 'barrage'];
 
@@ -69,7 +71,15 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
   let prevCitadelHp = null;
   let lastAlertAt = 0;
   let alertTimer = 0;
+  let commanderId = 'logist';
+  let matchMode = 'ai';
+  let pvpChannel = null;
+  let pvpRoomCode = '';
+  let pvpSeed = 0;
+  let dailyChallenge = getDailyChallenge();
+  let lastSentCmdIdx = 0;
   const heldKeys = new Set();
+  const buzz = (ms = 18) => { try { navigator.vibrate?.(ms); } catch {} };
 
   const TUT_STEPS = [
     'Постройте Лесопилку 🪓 рядом с лесом',
@@ -120,6 +130,19 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     preMatch: root.querySelector('#rtsPreMatch'),
     locCards: [...root.querySelectorAll('[data-rts-loc]')],
     aiPicks: [...root.querySelectorAll('[data-rts-ai]')],
+    cmdPicks: [...root.querySelectorAll('[data-rts-cmd]')],
+    modeTabs: [...root.querySelectorAll('[data-rts-mode]')],
+    dailyBox: root.querySelector('#rtsDailyBox'),
+    dailyTitle: root.querySelector('#rtsDailyTitle'),
+    dailyDesc: root.querySelector('#rtsDailyDesc'),
+    pvpRow: root.querySelector('#rtsPvpRow'),
+    pvpCreateBtn: root.querySelector('#rtsPvpCreateBtn'),
+    pvpCodeInput: root.querySelector('#rtsPvpCodeInput'),
+    pvpJoinBtn: root.querySelector('#rtsPvpJoinBtn'),
+    pvpStatus: root.querySelector('#rtsPvpStatus'),
+    weatherPill: root.querySelector('#rtsWeatherPill'),
+    stanceBtn: root.querySelector('#rtsStanceBtn'),
+    inspUpgrade: root.querySelector('#rtsInspUpgrade'),
     startMatchBtn: root.querySelector('#rtsStartMatchBtn'),
     preBackBtn: root.querySelector('#rtsPreBackBtn'),
     supplyBadge: root.querySelector('#rtsSupplyBadge'),
@@ -259,7 +282,13 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     const isMine = b.owner === 0;
     els.inspectBar.hidden = false;
     if (els.inspTitle) {
-      els.inspTitle.textContent = `${spec.name} · ${Math.ceil(b.hp)}/${b.maxHp} HP${isMine && !b.supplied && b.kind !== 'wall' && b.kind !== 'bridge' ? ' · ⚡Нет дороги' : ''}`;
+      els.inspTitle.textContent = `${spec.name}${b.level > 1 ? ` ★${b.level}` : ''} · ${Math.ceil(b.hp)}/${b.maxHp} HP${isMine && !b.supplied && b.kind !== 'wall' && b.kind !== 'bridge' && b.kind !== 'pontoon' ? ' · ⚡Нет дороги' : ''}`;
+    }
+    const upgCost = isMine ? getUpgradeCost(b) : null;
+    if (els.inspUpgrade) {
+      const upgradable = ['lumber', 'farm', 'mine', 'barracks', 'tower', 'wall', 'mortar', 'tesla'].includes(b.kind);
+      els.inspUpgrade.hidden = !isMine || !upgradable || !upgCost;
+      if (upgCost) els.inspUpgrade.textContent = `⬆️ Ур.${(b.level || 1) + 1} (${upgCost.gold}🪙)`;
     }
     if (els.inspRepair) els.inspRepair.hidden = !isMine || b.hp >= b.maxHp;
     if (els.inspConnect) els.inspConnect.hidden = !isMine || b.supplied || b.kind === 'road' || b.kind === 'bridge' || b.kind === 'wall';
@@ -317,15 +346,16 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     if (uiState.tab === 'build') {
       const cardsHtml = BUILD_ORDER.map(id => {
         const b = BUILDINGS[id];
+        const cost = getBuildCost(state, 0, id);
         const locked = me.age < b.minAge;
-        const canAfford = me.wood >= b.cost.wood && me.ore >= b.cost.ore && me.gold >= b.cost.gold;
+        const canAfford = me.wood >= cost.wood && me.ore >= cost.ore && me.gold >= cost.gold;
         const active = uiState.selectedBuild === id;
         const thumbSrc = id === 'tower' && me.age >= 2 ? 'rts/tower_2.webp' : BUILD_THUMBS[id];
         const media = thumbSrc ? `<img class="rc-thumb" src="${thumbSrc}" alt="">` : `<span class="rc-ic">${b.icon}</span>`;
         return `<button type="button" class="rts-card${active ? ' sel' : ''}${locked || !canAfford ? ' dim' : ''}" data-build="${id}" ${locked ? 'disabled' : ''}>
           ${media}
           <b class="rc-nm">${b.name}</b>
-          <small class="rc-cost">${locked ? `Эпоха ${b.minAge}` : fmtCost(b.cost)}</small>
+          <small class="rc-cost">${locked ? `Эпоха ${b.minAge}` : fmtCost(cost)}</small>
         </button>`;
       }).join('');
       const demSel = uiState.selectedBuild === '_demolish';
@@ -337,14 +367,15 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     } else if (uiState.tab === 'units') {
       els.cards.innerHTML = UNIT_ORDER.map(id => {
         const u = UNITS[id];
+        const cost = getUnitCost(state, 0, id);
         const locked = me.age < u.minAge;
-        const canAfford = me.wood >= u.cost.wood && me.ore >= u.cost.ore && me.gold >= u.cost.gold;
+        const canAfford = me.wood >= cost.wood && me.ore >= cost.ore && me.gold >= cost.gold;
         const thumbSrc = UNIT_THUMBS[id];
         const media = thumbSrc ? `<img class="rc-thumb" src="${thumbSrc}" alt="">` : `<span class="rc-ic">${u.icon}</span>`;
         return `<button type="button" class="rts-card${locked || !canAfford ? ' dim' : ''}" data-unit="${id}" ${locked ? 'disabled' : ''}>
           ${media}
           <b class="rc-nm">${u.name} ×${u.count}</b>
-          <small class="rc-cost">${locked ? `Эпоха ${u.minAge}` : fmtCost(u.cost)}</small>
+          <small class="rc-cost">${locked ? `Эпоха ${u.minAge}` : fmtCost(cost)}</small>
         </button>`;
       }).join('');
     } else {
@@ -391,6 +422,19 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
       }
     }
 
+    if (els.weatherPill) {
+      const w = state.weather;
+      if (w?.kind && w.active) {
+        els.weatherPill.hidden = false;
+        els.weatherPill.textContent = w.kind === 'freeze' ? `❄️ Ледостав ${Math.ceil(w.timer)}с` : `🏜️ Буря ${Math.ceil(w.timer)}с`;
+      } else {
+        els.weatherPill.hidden = true;
+      }
+    }
+    if (els.stanceBtn) {
+      const st = ARMY_STANCES[me.stance || 'assault'] || ARMY_STANCES.assault;
+      els.stanceBtn.innerHTML = `${st.icon}<small>${st.name}</small>`;
+    }
     if (els.supplyBadge) {
       const myB = state.buildings.filter(b => b.hp > 0 && b.owner === 0 && b.kind !== 'road' && b.kind !== 'bridge' && b.kind !== 'wall');
       const sup = myB.filter(b => b.supplied).length;
@@ -429,11 +473,19 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
       } else {
         const res = recordRtsMatchResult(meta, { winner: state.winner, stars });
         meta = applyMatchStatsToQuests(res.meta, { winner: state.winner, buildingsBuilt: st0.buildingsBuilt, cartsDelivered: st0.cartsDelivered });
+        let chBonus = 0;
+        if (won && state.challenge?.day) {
+          const chRes = claimDailyChallenge(meta, state.challenge.day);
+          if (chRes.ok) {
+            meta = chRes.meta;
+            chBonus = chRes.reward;
+          }
+        }
         meta = saveRtsMeta(meta);
         syncMetaHud();
         const deltaStr = res.trophyDelta >= 0 ? `+${res.trophyDelta}` : `${res.trophyDelta}`;
         els.overSub.textContent = won
-          ? `Живые артерии обеспечили штурм! ${deltaStr} 🏆 · +${res.goldEarned} 🪙${res.chestReady ? ' · 🎁 Сундук готов!' : ''}`
+          ? `Живые артерии обеспечили штурм! ${deltaStr} 🏆 · +${res.goldEarned + chBonus} 🪙${chBonus ? ' (Вызов дня!)' : ''}${res.chestReady ? ' · 🎁 Сундук готов!' : ''}`
           : `${deltaStr} 🏆 · +${res.goldEarned} 🪙 · Перерезайте мосты врага диверсантами!`;
         if (els.overStats) {
           els.overStats.innerHTML = `<span>🛒 Обозы: <b>${st0.cartsDelivered}</b></span><span>🏗️ Стройки: <b>${st0.buildingsBuilt}</b></span><span>⚔️ Отряды: <b>${st0.unitsTrained}</b></span><span>💥 Снесено: <b>${st0.enemyDestroyed}</b></span>`;
@@ -770,6 +822,36 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
   if (els.inspClose) {
     els.inspClose.onclick = () => { uiState.selectedBuildingId = null; syncInspectBar(); };
   }
+  if (els.inspUpgrade) {
+    els.inspUpgrade.onclick = () => {
+      if (!state || replayState) return;
+      const b = state.buildings.find(x => x.hp > 0 && x.id === uiState.selectedBuildingId);
+      if (!b) return;
+      const res = upgradeBuilding(state, 0, b.x, b.y);
+      if (res.ok) {
+        playSfx('big');
+        buzz(25);
+        syncInspectBar();
+        updateTopHud();
+        renderDeckCards();
+        setHint(`⬆️ Здание улучшено до Ур.${res.level}!`);
+      } else {
+        setHint('Не хватает ресурсов для улучшения');
+      }
+    };
+  }
+  if (els.stanceBtn) {
+    const order = ['assault', 'defend', 'raid'];
+    els.stanceBtn.onclick = () => {
+      if (!state || replayState) return;
+      const cur = state.players[0]?.stance || 'assault';
+      const next = order[(order.indexOf(cur) + 1) % order.length];
+      setArmyStance(state, 0, next);
+      playSfx('place');
+      updateTopHud();
+      setHint(`Стойка армии: ${ARMY_STANCES[next].icon} ${ARMY_STANCES[next].name}`);
+    };
+  }
   if (els.inspRepair) {
     els.inspRepair.onclick = () => {
       if (!state || replayState) return;
@@ -843,10 +925,85 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
       els.aiPicks.forEach(c => c.classList.toggle('on', c === btn));
     };
   });
+  els.cmdPicks.forEach(btn => {
+    btn.onclick = () => {
+      commanderId = btn.dataset.rtsCmd || 'logist';
+      els.cmdPicks.forEach(c => c.classList.toggle('on', c === btn));
+    };
+  });
+  els.modeTabs.forEach(btn => {
+    btn.onclick = () => {
+      matchMode = btn.dataset.rtsMode || 'ai';
+      els.modeTabs.forEach(c => c.classList.toggle('on', c === btn));
+      if (els.dailyBox) {
+        els.dailyBox.hidden = matchMode !== 'daily';
+        if (matchMode === 'daily') {
+          dailyChallenge = getDailyChallenge();
+          if (els.dailyTitle) els.dailyTitle.textContent = `🏆 ${dailyChallenge.title} (+${dailyChallenge.reward} 🪙)`;
+          if (els.dailyDesc) els.dailyDesc.textContent = dailyChallenge.desc;
+        }
+      }
+      if (els.pvpRow) els.pvpRow.hidden = matchMode !== 'pvp';
+    };
+  });
+  const initPvpRoom = (role, codeInput) => {
+    pvpChannel?.close?.();
+    pvpSeed = Date.now() & 0x7fffffff;
+    pvpRoomCode = codeInput || newRtsRoomCode();
+    if (els.pvpCodeInput) els.pvpCodeInput.value = pvpRoomCode;
+    pvpChannel = createRtsPvpChannel({
+      roomCode: pvpRoomCode,
+      role,
+      seed: pvpSeed,
+      location: BIOMES[biomeIdx].id,
+      commander: commanderId,
+      db: window.firebaseDb || null,
+      onStatus: msg => { if (els.pvpStatus) els.pvpStatus.textContent = msg; },
+      onPeerReady: info => {
+        if (els.pvpStatus) els.pvpStatus.textContent = `✅ Соперник подключён (${pvpRoomCode})`;
+        if (els.preMatch && !els.preMatch.hidden) {
+          els.preMatch.hidden = true;
+          startNewMatch({
+            seed: info.seed || pvpSeed,
+            biome: info.location || BIOMES[biomeIdx].id,
+            vsBot: false,
+            commander: commanderId,
+          });
+        }
+      },
+      onRemoteCommand: entry => {
+        if (state && entry) applyRtsCommand(state, { ...entry, owner: 1 });
+      },
+    });
+    pvpChannel.start();
+  };
+  if (els.pvpCreateBtn) els.pvpCreateBtn.onclick = () => initPvpRoom('host', '');
+  if (els.pvpJoinBtn) {
+    els.pvpJoinBtn.onclick = () => {
+      const code = String(els.pvpCodeInput?.value || '').trim().toUpperCase();
+      if (code.length >= 4) initPvpRoom('guest', code);
+    };
+  }
   if (els.startMatchBtn) {
     els.startMatchBtn.onclick = () => {
       if (els.preMatch) els.preMatch.hidden = true;
-      startNewMatch({ biome: BIOMES[biomeIdx].id, aiArchetype: AI_MODES[aiIdx].id });
+      if (matchMode === 'daily') {
+        dailyChallenge = getDailyChallenge();
+        startNewMatch({
+          seed: dailyChallenge.seed,
+          biome: dailyChallenge.location,
+          aiArchetype: dailyChallenge.aiArchetype,
+          commander: commanderId,
+          challenge: dailyChallenge,
+        });
+      } else {
+        startNewMatch({
+          biome: BIOMES[biomeIdx].id,
+          aiArchetype: AI_MODES[aiIdx].id,
+          commander: commanderId,
+          vsBot: matchMode !== 'pvp',
+        });
+      }
     };
   }
   if (els.metaBtn && els.metaModal) {
@@ -972,6 +1129,12 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     accum += elapsed;
     while (accum >= 0.05) {
       stepRts(state, 0.05);
+      if (pvpChannel && Array.isArray(state.commandLog)) {
+        while (lastSentCmdIdx < state.commandLog.length) {
+          const entry = state.commandLog[lastSentCmdIdx++];
+          if (entry && entry.owner === 0) pvpChannel.sendCommand(entry);
+        }
+      }
       if (replayState) {
         while (replayState.cursor < replayState.log.length && replayState.log[replayState.cursor].tick <= state.tick) {
           applyRtsCommand(state, replayState.log[replayState.cursor++]);
@@ -997,6 +1160,7 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     cancelAnimationFrame(rafId);
     replayState = null;
     simSpeed = 1;
+    lastSentCmdIdx = 0;
     syncSpeedBtn();
     const biomeId = opts.biome || BIOMES[biomeIdx].id;
     const archId = opts.aiArchetype || AI_MODES[aiIdx].id;
@@ -1005,7 +1169,7 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     prevCitadelHp = null;
     if (els.alertBanner) els.alertBanner.hidden = true;
     syncMetaHud();
-    state = createRtsMatch({ seed: Date.now() & 0x7fffffff, biome: biomeId, aiArchetype: archId, cardLevels: meta.cards, ...opts });
+    state = createRtsMatch({ seed: Date.now() & 0x7fffffff, biome: biomeId, aiArchetype: archId, commander: commanderId, cardLevels: meta.cards, ...opts });
     if (els.over) els.over.hidden = true;
     if (els.metaModal) els.metaModal.hidden = true;
     if (els.preMatch) els.preMatch.hidden = true;
@@ -1030,6 +1194,8 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     rafId = 0;
     heldKeys.clear();
     clearTimeout(alertTimer);
+    pvpChannel?.close?.();
+    pvpChannel = null;
     state = null;
   }
 

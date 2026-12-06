@@ -51,6 +51,33 @@ export const RTS_LOCATIONS = {
   },
 };
 
+export const RTS_COMMANDERS = {
+  logist: {
+    id: 'logist',
+    name: 'Логист',
+    icon: '📦',
+    desc: 'Дороги −30% дерева, обозы +25% к скорости',
+  },
+  assault: {
+    id: 'assault',
+    name: 'Штурмовик',
+    icon: '🔥',
+    desc: 'Отряды −15% золота, Арт-залп +25% урона',
+  },
+  fortifier: {
+    id: 'fortifier',
+    name: 'Фортификатор',
+    icon: '🏰',
+    desc: 'Оборона +20% HP, регенерация зданий +4 HP/с',
+  },
+};
+
+export const ARMY_STANCES = {
+  assault: { id: 'assault', name: 'Штурм', icon: '⚔️' },
+  defend: { id: 'defend', name: 'Оборона', icon: '🛡️' },
+  raid: { id: 'raid', name: 'Рейд', icon: '🏃' },
+};
+
 export const AGES = {
   1: { id: 1, name: 'I · Деревянная Застава', nextCost: { wood: 130, ore: 80, gold: 95 }, citadelHp: 1850 },
   2: { id: 2, name: 'II · Каменная Цитадель', nextCost: { wood: 210, ore: 170, gold: 190 }, citadelHp: 2800 },
@@ -67,6 +94,11 @@ export const BUILDINGS = {
     id: 'bridge', name: 'Мост', icon: '🌉', minAge: 1,
     cost: { wood: 35, ore: 10, gold: 0 }, hp: 260,
     desc: 'Переправа через реку для войск и обозов',
+  },
+  pontoon: {
+    id: 'pontoon', name: 'Понтон', icon: '🛶', minAge: 2,
+    cost: { wood: 55, ore: 25, gold: 30 }, hp: 200, ttl: 25,
+    desc: 'Временная переправа (25 сек) для фланговой атаки',
   },
   lumber: {
     id: 'lumber', name: 'Лесопилка', icon: '🪓', minAge: 1,
@@ -180,7 +212,7 @@ export function inBounds(x, y, state = null) {
  * Generates a balanced 1v1 non-rectangular organic island/continent map
  * with a symmetric winding river, one permanent central bridge, forests, and ore mountains.
  */
-export function createRtsMatch({ seed = 'arteries-1v1', biome = 'valley', location = null, vsBot = true, difficulty = 'normal', aiArchetype = 'imperial', recordCommands = true, cardLevels = {} } = {}) {
+export function createRtsMatch({ seed = 'arteries-1v1', biome = 'valley', location = null, vsBot = true, difficulty = 'normal', aiArchetype = 'imperial', commander = 'logist', fogOfWar = true, challenge = null, recordCommands = true, cardLevels = {} } = {}) {
   const locId = RTS_LOCATIONS[location || biome] ? (location || biome) : 'valley';
   const loc = RTS_LOCATIONS[locId];
   const W = loc.gridW;
@@ -297,6 +329,14 @@ export function createRtsMatch({ seed = 'arteries-1v1', biome = 'valley', locati
     vsBot,
     difficulty,
     aiArchetype: AI_ARCHETYPES[aiArchetype] ? aiArchetype : 'imperial',
+    fogOfWar: Boolean(fogOfWar),
+    challenge: challenge || null,
+    weather: {
+      kind: locId === 'siberia' ? 'freeze' : locId === 'desert' ? 'sandstorm' : null,
+      active: false,
+      timer: 45,
+      duration: 10,
+    },
     tick: 0,
     time: 0,
     maxTime: MATCH_DURATION,
@@ -312,11 +352,15 @@ export function createRtsMatch({ seed = 'arteries-1v1', biome = 'valley', locati
     players: [
       {
         id: 0, name: 'Вы', color: '#3b82f6', age: 1,
+        commander: RTS_COMMANDERS[commander] ? commander : 'logist',
+        stance: 'assault',
         wood: 180, ore: 100, gold: 140, energy: 45, maxEnergy: 100,
         flare: null, rally: null, aiTimer: 0,
       },
       {
         id: 1, name: vsBot ? 'Командир Валькор' : 'Соперник', color: '#ef4444', age: 1,
+        commander: 'fortifier',
+        stance: 'assault',
         wood: 180, ore: 100, gold: 140, energy: 45, maxEnergy: 100,
         flare: null, rally: null, aiTimer: 1.2,
       },
@@ -390,7 +434,7 @@ export function canPlaceBuilding(state, owner, kindId, x, y) {
   if (!ownHalf && !nearFriendly) return { ok: false, reason: 'too_far' };
 
   const t = state.terrain[y][x];
-  if (kindId === 'bridge') {
+  if (kindId === 'bridge' || kindId === 'pontoon') {
     if (t !== 'water') return { ok: false, reason: 'need_water' };
   } else {
     if (t !== 'grass' && t !== 'sand') return { ok: false, reason: 'blocked_terrain' };
@@ -403,10 +447,27 @@ export function canPlaceBuilding(state, owner, kindId, x, y) {
     return { ok: false, reason: 'need_mountain' };
   }
 
-  if (pl.wood < spec.cost.wood || pl.ore < spec.cost.ore || pl.gold < spec.cost.gold) {
+  const cost = getBuildCost(state, owner, kindId);
+  if (pl.wood < cost.wood || pl.ore < cost.ore || pl.gold < cost.gold) {
     return { ok: false, reason: 'no_resources' };
   }
   return { ok: true };
+}
+
+export function getBuildCost(state, owner, kindId) {
+  const spec = BUILDINGS[kindId];
+  if (!spec) return { wood: 0, ore: 0, gold: 0 };
+  const pl = state?.players?.[owner];
+  const wood = (pl?.commander === 'logist' && kindId === 'road') ? Math.round(spec.cost.wood * 0.7) : spec.cost.wood;
+  return { wood, ore: spec.cost.ore, gold: spec.cost.gold };
+}
+
+export function getUnitCost(state, owner, unitId) {
+  const spec = UNITS[unitId];
+  if (!spec) return { wood: 0, ore: 0, gold: 0 };
+  const pl = state?.players?.[owner];
+  const gold = pl?.commander === 'assault' ? Math.round(spec.cost.gold * 0.85) : spec.cost.gold;
+  return { wood: spec.cost.wood, ore: spec.cost.ore, gold };
 }
 
 function cardLevelMult(state, owner, kindId) {
@@ -417,15 +478,18 @@ function cardLevelMult(state, owner, kindId) {
 
 function placeBuildingInternal(state, owner, kindId, x, y) {
   const spec = BUILDINGS[kindId];
-  const age = state.players[owner]?.age || 1;
+  const pl = state.players[owner];
+  const age = pl?.age || 1;
   const hpMult = kindId === 'citadel' ? 1 : (1 + (age - 1) * 0.25);
+  const fortMult = (pl?.commander === 'fortifier' && (kindId === 'tower' || kindId === 'wall' || kindId === 'mortar' || kindId === 'tesla')) ? 1.2 : 1;
   const lvlMult = cardLevelMult(state, owner, kindId);
-  const maxHp = Math.round(spec.hp * hpMult * lvlMult);
+  const maxHp = Math.round(spec.hp * hpMult * lvlMult * fortMult);
   const b = {
     id: state.nextId++,
     owner,
     kind: kindId,
     age,
+    level: 1,
     lvlMult,
     x,
     y,
@@ -434,6 +498,7 @@ function placeBuildingInternal(state, owner, kindId, x, y) {
     supplied: kindId === 'citadel',
     harvestTimer: spec.harvest ? spec.harvest.interval * 0.6 : 0,
     fireCd: 0,
+    ttl: spec.ttl || null,
   };
   state.buildings.push(b);
   return b;
@@ -448,11 +513,11 @@ function logCmd(state, owner, cmd, args) {
 export function buildStructure(state, owner, kindId, x, y) {
   const check = canPlaceBuilding(state, owner, kindId, x, y);
   if (!check.ok) return check;
-  const spec = BUILDINGS[kindId];
+  const cost = getBuildCost(state, owner, kindId);
   const pl = state.players[owner];
-  pl.wood -= spec.cost.wood;
-  pl.ore -= spec.cost.ore;
-  pl.gold -= spec.cost.gold;
+  pl.wood -= cost.wood;
+  pl.ore -= cost.ore;
+  pl.gold -= cost.gold;
 
   const b = placeBuildingInternal(state, owner, kindId, x, y);
   recomputeAllSupply(state);
@@ -460,6 +525,43 @@ export function buildStructure(state, owner, kindId, x, y) {
   state.effects.push({ kind: 'build', x, y, ttl: 0.55, maxTtl: 0.55 });
   logCmd(state, owner, 'build', { kindId, x, y });
   return { ok: true, building: b };
+}
+
+export function getUpgradeCost(b) {
+  if (!b || (b.level || 1) >= 3) return null;
+  const lv = b.level || 1;
+  return { wood: 45 * lv, ore: 35 * lv, gold: 45 * lv };
+}
+
+export function upgradeBuilding(state, owner, x, y) {
+  const b = getBuildingAt(state, x, y);
+  if (!b || b.owner !== owner) return { ok: false, reason: 'not_found' };
+  const upgradable = ['lumber', 'farm', 'mine', 'barracks', 'tower', 'wall', 'mortar', 'tesla'];
+  if (!upgradable.includes(b.kind)) return { ok: false, reason: 'cannot_upgrade' };
+  const cost = getUpgradeCost(b);
+  if (!cost) return { ok: false, reason: 'max_level' };
+  const pl = state.players[owner];
+  if (pl.wood < cost.wood || pl.ore < cost.ore || pl.gold < cost.gold) {
+    return { ok: false, reason: 'no_resources' };
+  }
+  pl.wood -= cost.wood;
+  pl.ore -= cost.ore;
+  pl.gold -= cost.gold;
+  b.level = (b.level || 1) + 1;
+  b.lvlMult = (b.lvlMult || 1) + 0.30;
+  const oldMax = b.maxHp;
+  b.maxHp = Math.round(oldMax * 1.35);
+  b.hp = Math.min(b.maxHp, b.hp + (b.maxHp - oldMax));
+  state.effects.push({ kind: 'loot', x: b.x, y: b.y, text: `Ур.${b.level} ★`, color: '#fde047', ttl: 1.0, maxTtl: 1.0 });
+  logCmd(state, owner, 'upgrade', { x, y });
+  return { ok: true, level: b.level };
+}
+
+export function setArmyStance(state, owner, stance) {
+  if (!ARMY_STANCES[stance] || !state?.players?.[owner]) return { ok: false, reason: 'invalid_stance' };
+  state.players[owner].stance = stance;
+  logCmd(state, owner, 'stance', { stance });
+  return { ok: true, stance };
 }
 
 export function autoConnectRoads(state, owner, targetBuilding = null) {
@@ -573,6 +675,7 @@ export function repairBuilding(state, owner, x, y) {
 }
 
 export function upgradeAge(state, owner) {
+  if (state.challenge?.mod === 'age1_only') return { ok: false, reason: 'challenge_locked' };
   const pl = state.players[owner];
   const curAge = AGES[pl.age];
   if (!curAge || !curAge.nextCost) return { ok: false, reason: 'max_age' };
@@ -608,7 +711,8 @@ export function trainSquad(state, owner, unitId) {
   if (!spec) return { ok: false, reason: 'unknown_unit' };
   const pl = state.players[owner];
   if (pl.age < spec.minAge) return { ok: false, reason: 'locked_age' };
-  if (pl.wood < spec.cost.wood || pl.ore < spec.cost.ore || pl.gold < spec.cost.gold) {
+  const cost = getUnitCost(state, owner, unitId);
+  if (pl.wood < cost.wood || pl.ore < cost.ore || pl.gold < cost.gold) {
     return { ok: false, reason: 'no_resources' };
   }
 
@@ -619,9 +723,9 @@ export function trainSquad(state, owner, unitId) {
     state.buildings.find(b => b.hp > 0 && b.owner === owner && b.kind === 'citadel');
   if (!spawner) return { ok: false, reason: 'no_spawner' };
 
-  pl.wood -= spec.cost.wood;
-  pl.ore -= spec.cost.ore;
-  pl.gold -= spec.cost.gold;
+  pl.wood -= cost.wood;
+  pl.ore -= cost.ore;
+  pl.gold -= cost.gold;
 
   const spawned = [];
   const lvlMult = cardLevelMult(state, owner, unitId);
@@ -662,16 +766,17 @@ export function castCommanderSkill(state, owner, skillId, x, y) {
   } else if (skillId === 'heal') {
     state.effects.push({ kind: 'heal', owner, x, y, radius: spec.radius, healPerSec: spec.healPerSec, ttl: spec.duration, maxTtl: spec.duration });
   } else if (skillId === 'barrage') {
+    const dmg = Math.round(spec.dmg * (pl.commander === 'assault' ? 1.25 : 1));
     state.effects.push({ kind: 'barrage', x, y, radius: spec.radius, ttl: 0.9, maxTtl: 0.9 });
     for (const u of state.units) {
       if (u.hp > 0 && u.owner !== owner && Math.hypot(u.x - x, u.y - y) <= spec.radius) {
-        u.hp -= spec.dmg * 0.8;
+        u.hp -= dmg * 0.8;
       }
     }
     let roadBroken = false;
     for (const b of state.buildings) {
       if (b.hp > 0 && !b.permanent && b.owner >= 0 && b.owner !== owner && Math.hypot(b.x - x, b.y - y) <= spec.radius) {
-        b.hp -= spec.dmg;
+        b.hp -= dmg;
         if (b.hp <= 0) roadBroken = true;
       }
     }
@@ -694,7 +799,7 @@ export function recomputeAllSupply(state) {
     for (const b of state.buildings) {
       if (b.hp <= 0) continue;
       // Bridges can be used by their owner, plus neutral permanent bridges are open to both sides
-      if ((b.owner === owner || (b.permanent && b.kind === 'bridge')) && (b.kind === 'road' || b.kind === 'bridge' || b.kind === 'citadel')) {
+      if ((b.owner === owner || (b.permanent && b.kind === 'bridge')) && (b.kind === 'road' || b.kind === 'bridge' || b.kind === 'pontoon' || b.kind === 'citadel')) {
         roadSet.add(cellKey(b.x, b.y));
       }
     }
@@ -767,8 +872,9 @@ function isPassableForUnit(state, gx, gy) {
   const t = state.terrain[gy][gx];
   if (t === 'void' || t === 'mountain' || t === 'forest') return false;
   if (t === 'water') {
+    if (state.weather?.kind === 'freeze' && state.weather.active) return true;
     const b = getBuildingAt(state, gx, gy);
-    return Boolean(b && b.kind === 'bridge');
+    return Boolean(b && (b.kind === 'bridge' || b.kind === 'pontoon'));
   }
   return true;
 }
@@ -854,6 +960,15 @@ export function stepRts(state, dt = TICK_DT) {
     state.suddenDeath = true;
   }
 
+  // 0. Dynamic location weather (Siberia Freeze / Desert Sandstorm)
+  if (state.weather?.kind) {
+    state.weather.timer -= dt;
+    if (state.weather.timer <= 0) {
+      state.weather.active = !state.weather.active;
+      state.weather.timer = state.weather.active ? (state.weather.duration || 10) : 45;
+    }
+  }
+
   // 1. Passive HQ trickles + Commander energy + flare countdown + Overdrive
   const trickleMult = state.suddenDeath ? 2.0 : state.overdrive ? 1.5 : 1.0;
   for (const pl of state.players) {
@@ -893,8 +1008,18 @@ export function stepRts(state, dt = TICK_DT) {
       if (sh.owner !== null) {
         const spl = state.players[sh.owner];
         spl.gold += 5 * dt;
-        spl.energy = Math.min(spl.maxEnergy, spl.energy + 2.5 * dt);
+        const energyRate = state.location === 'jungle' ? 4.0 : 2.5;
+        spl.energy = Math.min(spl.maxEnergy, spl.energy + energyRate * dt);
       }
+    }
+  }
+
+  // 1c. Daily Challenge: double_bridge_gold
+  if (state.challenge?.mod === 'double_bridge_gold') {
+    const cx = (state.gridW || GRID_W) / 2;
+    const cy = (state.gridH || GRID_H) / 2;
+    if (state.units.some(u => u.hp > 0 && u.owner === 0 && Math.hypot(u.x - cx, u.y - cy) <= 3.5)) {
+      state.players[0].gold += 6 * dt;
     }
   }
 
@@ -909,13 +1034,29 @@ export function stepRts(state, dt = TICK_DT) {
   }
 
   // 2. Extractor harvesting -> dispatches physical Supply Carts along roads!
+  let pontoonExpired = false;
   for (const b of state.buildings) {
     if (b.hp <= 0) continue;
+    if (b.kind === 'pontoon' && typeof b.ttl === 'number') {
+      b.ttl -= dt;
+      if (b.ttl <= 0) {
+        b.hp = 0;
+        pontoonExpired = true;
+        continue;
+      }
+    }
+    const plB = state.players[b.owner];
+    if (plB?.commander === 'fortifier' && b.supplied && b.hp < b.maxHp && (b.kind === 'citadel' || b.kind === 'tower' || b.kind === 'wall' || b.kind === 'mortar' || b.kind === 'tesla')) {
+      b.hp = Math.min(b.maxHp, b.hp + 4 * dt);
+    }
     const spec = BUILDINGS[b.kind];
     if (spec.harvest) {
       b.harvestTimer -= dt;
       if (b.harvestTimer <= 0) {
         const ageBoost = 1 + (state.players[b.owner].age - 1) * 0.25;
+        const locMult = (state.location === 'valley' && b.kind === 'lumber') ? 1.2 : 1.0;
+        const upgMult = 1 + ((b.level || 1) - 1) * 0.28;
+        const amt = Math.round(spec.harvest.amount * ageBoost * locMult * upgMult);
         b.harvestTimer = spec.harvest.interval;
         if (b.supplied) {
           const path = traceRoadPathToCitadel(state, b.owner, b.x, b.y);
@@ -925,7 +1066,7 @@ export function stepRts(state, dt = TICK_DT) {
               id: state.nextId++,
               owner: b.owner,
               res: spec.harvest.res,
-              amount: Math.round(spec.harvest.amount * ageBoost),
+              amount: amt,
               path,
               seg: 0,
               t: 0,
@@ -935,24 +1076,26 @@ export function stepRts(state, dt = TICK_DT) {
               maxHp: cartHp,
             });
           } else {
-            state.players[b.owner][spec.harvest.res] += Math.round(spec.harvest.amount * 0.4);
+            state.players[b.owner][spec.harvest.res] += Math.round(amt * 0.4);
           }
         } else {
           // Cut off from road! Only tiny local trickle (25%) reaches HQ
-          state.players[b.owner][spec.harvest.res] += Math.round(spec.harvest.amount * 0.25);
+          state.players[b.owner][spec.harvest.res] += Math.round(amt * 0.25);
         }
       }
     }
 
     // 3. Tower / Mortar / Tesla / Citadel defensive fire (powered by road supply!)
     if (spec.dmg && spec.range) {
+      const rangeMult = (state.weather?.kind === 'sandstorm' && state.weather.active) ? 0.7 : 1.0;
+      const effRange = spec.range * rangeMult;
       b.fireCd = Math.max(0, b.fireCd - dt);
       if (b.fireCd <= 0) {
         const supplyMult = b.supplied ? 1.0 : 0.35;
         const ageMult = 1 + (b.age - 1) * 0.22;
         if (spec.chain) {
           const targets = state.units
-            .filter(u => u.hp > 0 && u.owner !== b.owner && !isUnitSmoked(state, u) && Math.hypot(u.x - b.x, u.y - b.y) <= spec.range)
+            .filter(u => u.hp > 0 && u.owner !== b.owner && !isUnitSmoked(state, u) && Math.hypot(u.x - b.x, u.y - b.y) <= effRange)
             .slice(0, spec.chain);
           if (targets.length > 0) {
             b.fireCd = spec.cooldown / (b.supplied ? 1.0 : 0.55);
@@ -964,7 +1107,7 @@ export function stepRts(state, dt = TICK_DT) {
           }
         } else {
           const target = state.units.find(
-            u => u.hp > 0 && u.owner !== b.owner && !isUnitSmoked(state, u) && Math.hypot(u.x - b.x, u.y - b.y) <= spec.range
+            u => u.hp > 0 && u.owner !== b.owner && !isUnitSmoked(state, u) && Math.hypot(u.x - b.x, u.y - b.y) <= effRange
           );
           if (target) {
             b.fireCd = spec.cooldown / (b.supplied ? 1.0 : 0.55);
@@ -986,11 +1129,14 @@ export function stepRts(state, dt = TICK_DT) {
     }
   }
 
+  if (pontoonExpired) cleanupDeadBuildings(state);
+
   // 4. Move Supply Carts along roads & deliver cargo to Citadel
   const nextCarts = [];
   for (const c of state.carts) {
     if (c.hp <= 0) continue;
-    const speed = (state.players[c.owner].age >= 3 ? 2.4 : 1.75) * (state.overdrive ? 1.4 : 1.0);
+    const cmdMult = state.players[c.owner]?.commander === 'logist' ? 1.25 : 1.0;
+    const speed = (state.players[c.owner].age >= 3 ? 2.4 : 1.75) * (state.overdrive ? 1.4 : 1.0) * cmdMult;
     c.t += speed * dt;
     while (c.t >= 1 && c.seg < c.path.length - 1) {
       c.t -= 1;
@@ -1085,29 +1231,29 @@ export function stepRts(state, dt = TICK_DT) {
       }
     }
 
-    // Saboteurs prioritize nearby enemy Supply Carts first!
-    if (spec.role === 'saboteur') {
-      const enemyCart = state.carts.find(c => c.owner !== u.owner && c.hp > 0 && Math.hypot(c.x - u.x, c.y - u.y) <= 4.5);
-      if (enemyCart) {
-        const d = Math.hypot(enemyCart.x - u.x, enemyCart.y - u.y);
-        if (d <= spec.range) {
-          if (u.cd <= 0) {
-            u.cd = spec.cd;
-            enemyCart.hp -= spec.dmg * 2.5;
-            if (enemyCart.hp <= 0) {
-              pl[enemyCart.res] += enemyCart.amount;
-              state.effects.push({ kind: 'loot', x: enemyCart.x, y: enemyCart.y, text: `Перехват +${enemyCart.amount}!`, color: '#f97316', ttl: 1.2, maxTtl: 1.2 });
-            }
+    // Saboteurs & Raid-stance squads prioritize nearby enemy Supply Carts (any unit within 1.05 intercepts!)
+    const cartSeekDist = (spec.role === 'saboteur' || pl.stance === 'raid') ? 4.5 : 1.05;
+    const enemyCart = state.carts.find(c => c.owner !== u.owner && c.hp > 0 && Math.hypot(c.x - u.x, c.y - u.y) <= cartSeekDist);
+    if (enemyCart) {
+      const d = Math.hypot(enemyCart.x - u.x, enemyCart.y - u.y);
+      if (d <= spec.range + 0.3) {
+        if (u.cd <= 0) {
+          u.cd = spec.cd;
+          enemyCart.hp -= (spec.dmg || 16) * (spec.role === 'saboteur' ? 2.5 : 1.5);
+          if (enemyCart.hp <= 0) {
+            const loot = Math.round(enemyCart.amount * 0.6);
+            pl[enemyCart.res] += loot;
+            state.effects.push({ kind: 'loot', x: enemyCart.x, y: enemyCart.y, text: `+${loot} 🪙`, color: '#f97316', ttl: 1.2, maxTtl: 1.2 });
           }
-        } else {
-          stepTowards(state, u, enemyCart.x, enemyCart.y, spec.speed, dt);
         }
-        continue;
+      } else {
+        stepTowards(state, u, enemyCart.x, enemyCart.y, spec.speed, dt);
       }
+      continue;
     }
 
     // Check nearby enemy unit
-    let bestUnit = null, bestUDist = 2.6;
+    let bestUnit = null, bestUDist = pl.stance === 'defend' ? 5.5 : 2.6;
     for (const eu of state.units) {
       if (eu.hp <= 0 || eu.owner === u.owner) continue;
       const d = Math.hypot(eu.x - u.x, eu.y - u.y);
@@ -1129,14 +1275,24 @@ export function stepRts(state, dt = TICK_DT) {
       continue;
     }
 
-    // Pick best enemy building (Saboteurs prefer Bridges/Roads/Extractors; Siege/Heavy prefer Towers/Citadel)
+    // Defend stance: hold near central bridge/own flank instead of marching into enemy Citadel
+    if (pl.stance === 'defend') {
+      const holdX = u.owner === 0 ? Math.floor((state.gridW || GRID_W) / 2) - 2 : Math.floor((state.gridW || GRID_W) / 2) + 1;
+      const holdY = Math.floor((state.gridH || GRID_H) / 2);
+      if (Math.hypot(u.x - holdX, u.y - holdY) > 1.8) {
+        stepTowards(state, u, holdX, holdY, spec.speed, dt);
+      }
+      continue;
+    }
+
+    // Pick best enemy building (Saboteurs/Raid prefer Bridges/Roads/Extractors; Siege/Heavy prefer Towers/Citadel)
     let bestBldg = null, bestScore = Infinity;
     for (const eb of state.buildings) {
       if (eb.hp <= 0 || eb.permanent || eb.owner < 0 || eb.owner === u.owner) continue;
       const d = Math.hypot(eb.x - u.x, eb.y - u.y);
       let weight = d;
-      if (spec.role === 'saboteur') {
-        if (eb.kind === 'bridge' || eb.kind === 'road' || eb.kind === 'mine' || eb.kind === 'lumber') weight *= 0.45;
+      if (spec.role === 'saboteur' || pl.stance === 'raid') {
+        if (eb.kind === 'bridge' || eb.kind === 'pontoon' || eb.kind === 'road' || eb.kind === 'mine' || eb.kind === 'lumber') weight *= 0.45;
       } else if (eb.kind === 'road') {
         weight *= 2.8; // Normal troops ignore roads unless nothing else is near
       }
@@ -1216,7 +1372,8 @@ function stepAiCommander(state, owner, dt) {
   const ai = state.players[owner];
   ai.aiTimer -= dt;
   if (ai.aiTimer > 0) return;
-  ai.aiTimer = state.time < 12 ? 1.5 : (state.difficulty === 'hard' ? 1.7 : 2.5);
+  const baseTimer = state.time < 12 ? 1.5 : (state.difficulty === 'hard' ? 1.7 : 2.5);
+  ai.aiTimer = state.challenge?.mod === 'raider_waves' ? baseTimer * 0.75 : baseTimer;
 
   const myBldgs = state.buildings.filter(b => b.hp > 0 && b.owner === owner);
   const countOf = k => myBldgs.filter(b => b.kind === k).length;
@@ -1285,6 +1442,8 @@ export function applyRtsCommand(state, entry) {
     if (cmd === 'skill') return castCommanderSkill(state, owner, args.skillId, args.x, args.y);
     if (cmd === 'rally') return setRallyPoint(state, owner, args.x, args.y);
     if (cmd === 'repair') return repairBuilding(state, owner, args.x, args.y);
+    if (cmd === 'upgrade') return upgradeBuilding(state, owner, args.x, args.y);
+    if (cmd === 'stance') return setArmyStance(state, owner, args.stance);
     return { ok: false, reason: 'unknown_cmd' };
   } finally {
     state.recordCommands = prevRec;

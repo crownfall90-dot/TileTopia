@@ -127,6 +127,7 @@ export function normalizeRtsMeta(raw) {
     questDay: typeof raw.questDay === 'string' ? raw.questDay : '',
     quests,
     claimedQuests,
+    claimedChallengeDay: typeof raw.claimedChallengeDay === 'string' ? raw.claimedChallengeDay : '',
   };
 }
 
@@ -272,4 +273,55 @@ export function buyOrEquipSkin(meta, skinId) {
   next.ownedSkins.push(skinId);
   next.skin = skinId;
   return { ok: true, action: 'bought', skin: spec, meta: next };
+}
+
+export const RTS_CHALLENGES = [
+  {
+    mod: 'age1_only',
+    location: 'valley',
+    aiArchetype: 'imperial',
+    title: 'Только I эпоха',
+    desc: 'Эволюция эпох заблокирована — победите базовыми войсками!',
+    reward: 150,
+  },
+  {
+    mod: 'double_bridge_gold',
+    location: 'siberia',
+    aiArchetype: 'engineer',
+    title: 'Золотой Мост',
+    desc: 'Контроль центрального моста приносит +6 🪙/сек',
+    reward: 150,
+  },
+  {
+    mod: 'raider_waves',
+    location: 'desert',
+    aiArchetype: 'raider',
+    title: 'Натиск Рейдера',
+    desc: 'ИИ действует на 25% быстрее в условиях песчаных бурь',
+    reward: 150,
+  },
+];
+
+export function getDailyChallenge(date = new Date()) {
+  const day = getTodayKey(date);
+  let h = 0;
+  for (let i = 0; i < day.length; i++) {
+    h = (h * 31 + day.charCodeAt(i)) >>> 0;
+  }
+  const tpl = RTS_CHALLENGES[h % RTS_CHALLENGES.length];
+  return {
+    day,
+    seed: (h % 900000) + 100000,
+    ...tpl,
+  };
+}
+
+export function claimDailyChallenge(meta, dayKey = getTodayKey()) {
+  const next = normalizeRtsMeta(meta);
+  if (next.claimedChallengeDay === dayKey) {
+    return { ok: false, reason: 'already_claimed', meta: next };
+  }
+  next.claimedChallengeDay = dayKey;
+  next.gold += 150;
+  return { ok: true, reward: 150, meta: next };
 }
