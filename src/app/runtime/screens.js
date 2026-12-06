@@ -53,7 +53,8 @@ let _outgoingScr = null;
 
 const ALL_TRANS_CLASSES = [
   'screen-exit-to-left', 'screen-exit-to-right', 'screen-enter-from-left', 'screen-enter-from-right',
-  'tab-exit-to-left', 'tab-exit-to-right', 'tab-enter-from-left', 'tab-enter-from-right'
+  'tab-exit-to-left', 'tab-exit-to-right', 'tab-enter-from-left', 'tab-enter-from-right',
+  'clash-pop-in', 'clash-pop-out'
 ];
 
 function clearScreenTransitions() {
@@ -91,7 +92,22 @@ function show(name, instant = false) {
   }
 
   const targetScr = $('#scr-' + name);
-  if (animDir && curScr && targetScr && curScr !== targetScr) {
+  const isLandscape = typeof window !== 'undefined' && (window.innerWidth >= window.innerHeight || window.innerWidth >= 640);
+  if (!instant && isLandscape && curScr && targetScr && curScr !== targetScr) {
+    clearScreenTransitions();
+    _outgoingScr = curScr;
+    curScr.hidden = false;
+    targetScr.hidden = false;
+    curScr.classList.add('clash-pop-out');
+    targetScr.classList.add('clash-pop-in');
+    document.querySelectorAll('.screen').forEach(s => {
+      if (s !== curScr && s !== targetScr) s.hidden = true;
+    });
+    _screenAnimTimer = setTimeout(() => {
+      clearScreenTransitions();
+      if (targetScr) targetScr.hidden = false;
+    }, 220);
+  } else if (animDir && curScr && targetScr && curScr !== targetScr) {
     clearScreenTransitions();
     _outgoingScr = curScr;
     curScr.hidden = false;
