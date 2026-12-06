@@ -410,3 +410,26 @@ test('RTS Sprint B: computeRtsStateHash, PvP emotes, auto-matchmaking fallback, 
   assert.equal(list.length, 5);
   assert.equal(list[0].id, 'r7');
 });
+
+test('RTS Sprint C: 12-island Campaign and Artery Pass tiers unlock sequentially', async () => {
+  const meta = await import('../src/rts/meta.js');
+  assert.equal(meta.RTS_CAMPAIGN_ISLANDS.length, 12);
+  assert.equal(meta.RTS_PASS_TIERS.length, 10);
+
+  const m0 = meta.createDefaultRtsMeta();
+  assert.equal(meta.completeCampaignIsland(m0, 'c2').ok, false);
+  const c1 = meta.completeCampaignIsland(m0, 'c1');
+  assert.equal(c1.ok, true);
+  assert.equal(c1.firstClear, true);
+  assert.equal(c1.meta.gold, 160);
+  const c2 = meta.completeCampaignIsland(c1.meta, 'c2');
+  assert.equal(c2.ok, true);
+
+  // Pass tier 1 requires 2 wins
+  assert.equal(meta.claimPassTier(m0, 1).ok, false);
+  const mWin = { ...m0, wins: 2 };
+  const p1 = meta.claimPassTier(mWin, 1);
+  assert.equal(p1.ok, true);
+  assert.equal(p1.reward, 70);
+  assert.equal(meta.claimPassTier(p1.meta, 1).ok, false);
+});

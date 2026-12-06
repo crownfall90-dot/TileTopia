@@ -53,7 +53,8 @@ function renderProgressRoad() {
   if (roadScroll) {   // opening the tab: bring the level the player is at into view
     roadScroll = false;
     const el = track.querySelector('.rd-player-marker') || track.querySelector('.rd-n.current-milestone') || track.querySelector('.rd-n.unlocked') || track.querySelector('.rd-n.next');
-    if (el) requestAnimationFrame(() => el.scrollIntoView({block: 'center', behavior: 'smooth'}));
+    const isHoriz = !!track.querySelector('.rd-map.rd-horiz');
+    if (el) requestAnimationFrame(() => el.scrollIntoView(isHoriz ? { inline: 'center', block: 'nearest', behavior: 'smooth' } : { block: 'center', behavior: 'smooth' }));
   }
 }
 

@@ -58,6 +58,9 @@ export function createDefaultRtsMeta() {
     questDay: '',
     quests: { build5: 0, carts6: 0, win1: 0 },
     claimedQuests: [],
+    claimedChallengeDay: '',
+    campaignCleared: [],
+    passClaimed: [],
   };
 }
 
@@ -128,6 +131,8 @@ export function normalizeRtsMeta(raw) {
     quests,
     claimedQuests,
     claimedChallengeDay: typeof raw.claimedChallengeDay === 'string' ? raw.claimedChallengeDay : '',
+    campaignCleared: Array.isArray(raw.campaignCleared) ? [...new Set(raw.campaignCleared.map(String))] : [],
+    passClaimed: Array.isArray(raw.passClaimed) ? [...new Set(raw.passClaimed.map(Number).filter(Number.isFinite))] : [],
   };
 }
 
@@ -360,4 +365,53 @@ export function saveRtsReplay(replay, existingList = null, storage = typeof loca
     storage?.setItem(RTS_REPLAYS_KEY, JSON.stringify(next));
   } catch {}
   return next;
+}
+
+export const RTS_CAMPAIGN_ISLANDS = [
+  { id: 'c1', num: 1, location: 'valley', title: 'Тихая Застава', aiArchetype: 'imperial', difficulty: 'normal', reward: 80, boss: false },
+  { id: 'c2', num: 2, location: 'valley', title: 'Лесной Перевал', aiArchetype: 'raider', difficulty: 'normal', reward: 100, boss: false },
+  { id: 'c3', num: 3, location: 'valley', title: 'Босс: Барон Рощи', aiArchetype: 'engineer', difficulty: 'hard', reward: 160, boss: true },
+  { id: 'c4', num: 4, location: 'siberia', title: 'Ледяной Брод', aiArchetype: 'raider', difficulty: 'normal', reward: 110, boss: false },
+  { id: 'c5', num: 5, location: 'siberia', title: 'Снежный Редут', aiArchetype: 'engineer', difficulty: 'normal', reward: 120, boss: false },
+  { id: 'c6', num: 6, location: 'siberia', title: 'Босс: Ярл Фьорда', aiArchetype: 'imperial', difficulty: 'hard', reward: 190, boss: true },
+  { id: 'c7', num: 7, location: 'desert', title: 'Песчаный Форпост', aiArchetype: 'raider', difficulty: 'normal', reward: 130, boss: false },
+  { id: 'c8', num: 8, location: 'desert', title: 'Каньон Бурь', aiArchetype: 'imperial', difficulty: 'normal', reward: 140, boss: false },
+  { id: 'c9', num: 9, location: 'desert', title: 'Босс: Эмир Дюн', aiArchetype: 'raider', difficulty: 'hard', reward: 220, boss: true },
+  { id: 'c10', num: 10, location: 'jungle', title: 'Берег Пролива', aiArchetype: 'imperial', difficulty: 'normal', reward: 150, boss: false },
+  { id: 'c11', num: 11, location: 'jungle', title: 'Тайная Тропа', aiArchetype: 'engineer', difficulty: 'normal', reward: 170, boss: false },
+  { id: 'c12', num: 12, location: 'jungle', title: 'Босс: Император Моста', aiArchetype: 'imperial', difficulty: 'hard', reward: 250, boss: true },
+];
+
+export const RTS_PASS_TIERS = Array.from({ length: 10 }, (_, i) => ({
+  tier: i + 1,
+  winsRequired: (i + 1) * 2,
+  reward: 70 + i * 25,
+  title: i === 9 ? '👑 Корона Артерий' : `🎖️ Этап ${i + 1}`,
+}));
+
+export function completeCampaignIsland(meta, islandId) {
+  const next = normalizeRtsMeta(meta);
+  const idx = RTS_CAMPAIGN_ISLANDS.findIndex(x => x.id === islandId);
+  if (idx < 0) return { ok: false, reason: 'unknown_island', meta: next };
+  if (idx > 0 && !next.campaignCleared.includes(RTS_CAMPAIGN_ISLANDS[idx - 1].id)) {
+    return { ok: false, reason: 'locked', meta: next };
+  }
+  const isl = RTS_CAMPAIGN_ISLANDS[idx];
+  const firstClear = !next.campaignCleared.includes(islandId);
+  if (firstClear) {
+    next.campaignCleared.push(islandId);
+    next.gold += isl.reward;
+  }
+  return { ok: true, firstClear, reward: firstClear ? isl.reward : 0, island: isl, meta: next };
+}
+
+export function claimPassTier(meta, tierNumber) {
+  const next = normalizeRtsMeta(meta);
+  const spec = RTS_PASS_TIERS.find(t => t.tier === Number(tierNumber));
+  if (!spec) return { ok: false, reason: 'unknown_tier', meta: next };
+  if (next.wins < spec.winsRequired) return { ok: false, reason: 'locked', meta: next };
+  if (next.passClaimed.includes(spec.tier)) return { ok: false, reason: 'already_claimed', meta: next };
+  next.passClaimed.push(spec.tier);
+  next.gold += spec.reward;
+  return { ok: true, reward: spec.reward, tier: spec.tier, meta: next };
 }

@@ -28,22 +28,35 @@ function renderMenuQuestBanner() {
 // The map is drawn 360 wide and stretched to the screen: turn each bridge to the road's direction as it looks on screen.
 function roadBridges() {
   const map = document.querySelector('.rd-map'); if (!map || !map.clientWidth) return;
-  const sx = map.clientWidth / 360;
+  const sx = map.classList.contains('rd-horiz') ? 1 : (map.clientWidth / 360);
   map.querySelectorAll('.rd-bridge').forEach(b => b.style.setProperty('--a', (Math.atan2(+b.dataset.dy, +b.dataset.dx * sx) * 180 / Math.PI).toFixed(1) + 'deg'));
 }
 addEventListener('resize', roadBridges);
 function roadMapHtml(ms, unlockedFn, claimed) {
   injectSceneryArt();
-  const W = 360, ROW = 186, TOP = 130, n = ms.length, H = TOP + (n - 1) * ROW + 280;
-  const P = ms.map((m, i) => ({x: i % 2 ? 284 : 76, y: TOP + i * ROW}));
+  const isHoriz = typeof window !== 'undefined' && (window.innerWidth >= window.innerHeight || window.innerWidth >= 640);
+  const n = ms.length;
+  const W = isHoriz ? (120 + (n - 1) * 215 + 240) : 360;
+  const H = isHoriz ? 340 : (130 + (n - 1) * 186 + 280);
+  const P = isHoriz
+    ? ms.map((m, i) => ({ x: 120 + i * 215, y: i % 2 ? 234 : 108 }))
+    : ms.map((m, i) => ({ x: i % 2 ? 284 : 76, y: 130 + i * 186 }));
   const cub = (p0, c1, c2, p1, t) => { const u = 1 - t; return [u * u * u * p0[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * p1[0], u * u * u * p0[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * p1[1]]; };
   const segs = [];
   for (let i = 0; i < n - 1; i++) {
-    const d = P[i + 1].x > P[i].x ? 1 : -1;
-    segs.push([[P[i].x, P[i].y], [P[i].x + d * 125, P[i].y + 6], [P[i + 1].x - d * 125, P[i + 1].y - 6], [P[i + 1].x, P[i + 1].y]]);
+    if (isHoriz) {
+      segs.push([[P[i].x, P[i].y], [P[i].x + 95, P[i].y], [P[i + 1].x - 95, P[i + 1].y], [P[i + 1].x, P[i + 1].y]]);
+    } else {
+      const d = P[i + 1].x > P[i].x ? 1 : -1;
+      segs.push([[P[i].x, P[i].y], [P[i].x + d * 125, P[i].y + 6], [P[i + 1].x - d * 125, P[i + 1].y - 6], [P[i + 1].x, P[i + 1].y]]);
+    }
   }
-  const head = [[-10, P[0].y - 72], [34, P[0].y - 72], [44, P[0].y], [P[0].x, P[0].y]];                    // in from the top-left corner
-  const tail = [[P[n - 1].x, P[n - 1].y], [P[n - 1].x, P[n - 1].y + 60], [180, P[n - 1].y + 130], [180, H + 40]];   // and on to new seasons
+  const head = isHoriz
+    ? [[-20, P[0].y], [30, P[0].y], [70, P[0].y], [P[0].x, P[0].y]]
+    : [[-10, P[0].y - 72], [34, P[0].y - 72], [44, P[0].y], [P[0].x, P[0].y]];
+  const tail = isHoriz
+    ? [[P[n - 1].x, P[n - 1].y], [P[n - 1].x + 80, P[n - 1].y], [W - 40, H * 0.5], [W + 40, H * 0.5]]
+    : [[P[n - 1].x, P[n - 1].y], [P[n - 1].x, P[n - 1].y + 60], [180, P[n - 1].y + 130], [180, H + 40]];
   const all = [head, ...segs, tail];
   const pathD = c => `M${c[0][0]} ${c[0][1]}C${c[1][0]} ${c[1][1]} ${c[2][0]} ${c[2][1]} ${c[3][0]} ${c[3][1]}`;
   const samples = []; all.forEach(c => { for (let k = 0; k <= 36; k++) samples.push(cub(c[0], c[1], c[2], c[3], k / 36)); });
@@ -83,10 +96,14 @@ function roadMapHtml(ms, unlockedFn, claimed) {
   [1, 4, 7].filter(k => k < segs.length).forEach(k => {
     const c = segs[k], m = cub(c[0], c[1], c[2], c[3], .5), t1 = cub(c[0], c[1], c[2], c[3], .53), t0 = cub(c[0], c[1], c[2], c[3], .47);
     // the river crosses the road square-on at the bridge, then bends away to both edges of the map
-    const tx = t1[0] - t0[0], ty = t1[1] - t0[1], tl = Math.hypot(tx, ty) || 1, px = -ty / tl, py = tx / tl, s0 = py > 0 ? 1 : -1;
+    const tx = t1[0] - t0[0], ty = t1[1] - t0[1], tl = Math.hypot(tx, ty) || 1, px = -ty / tl, py = tx / tl, s0 = isHoriz ? (px > 0 ? 1 : -1) : (py > 0 ? 1 : -1);
     const a = [m[0] - px * 46 * s0, m[1] - py * 46 * s0], b = [m[0] + px * 46 * s0, m[1] + py * 46 * s0];
-    const r1 = [[-24, m[1] - 70], [40, m[1] - 70], [a[0] - px * 40 * s0, a[1] - py * 40 * s0], [m[0], m[1]]];
-    const r2 = [[m[0], m[1]], [b[0] + px * 40 * s0, b[1] + py * 40 * s0], [320, m[1] + 70], [384, m[1] + 70]];
+    const r1 = isHoriz
+      ? [[m[0] - 50, -24], [m[0] - 30, 40], [a[0], a[1]], [m[0], m[1]]]
+      : [[-24, m[1] - 70], [40, m[1] - 70], [a[0] - px * 40 * s0, a[1] - py * 40 * s0], [m[0], m[1]]];
+    const r2 = isHoriz
+      ? [[m[0], m[1]], [b[0], b[1]], [m[0] + 30, H - 40], [m[0] + 50, H + 24]]
+      : [[m[0], m[1]], [b[0] + px * 40 * s0, b[1] + py * 40 * s0], [320, m[1] + 70], [384, m[1] + 70]];
     rivers.push({r1, r2, m, dx: tx, dy: ty});
   });
   const riverSamples = []; rivers.forEach(r => [r.r1, r.r2].forEach(c => { for (let k = 0; k <= 30; k++) riverSamples.push(cub(c[0], c[1], c[2], c[3], k / 30)); }));
@@ -152,13 +169,14 @@ function roadMapHtml(ms, unlockedFn, claimed) {
     put(k, x, y, k === 'bush' || k === 'rock' || k === 'hay' ? 9 : 14);
   }
   spr.sort((a, b) => a.y - b.y);
-  const sprHtml = spr.map(o => `<i class="rd-spr s-${o.k}" style="left:${(100 * o.x / W).toFixed(2)}%;top:${o.y}px;width:${o.w}px;height:${o.h}px"></i>`).join('');
+  const posStyle = (x, y) => isHoriz ? `left:${Math.round(x)}px;top:${Math.round(y)}px` : `left:${(100 * x / W).toFixed(2)}%;top:${Math.round(y)}px`;
+  const sprHtml = spr.map(o => `<i class="rd-spr s-${o.k}" style="${posStyle(o.x, o.y)};width:${o.w}px;height:${o.h}px"></i>`).join('');
   // the bridge lies along the road; its angle on screen depends on how wide the map is drawn (roadBridges sets it)
-  const bridges = rivers.map(r => `<i class="rd-bridge" data-dx="${r.dx.toFixed(2)}" data-dy="${r.dy.toFixed(2)}" style="left:${(100 * r.m[0] / W).toFixed(2)}%;top:${Math.round(r.m[1])}px"></i>`).join('');
+  const bridges = rivers.map(r => `<i class="rd-bridge" data-dx="${r.dx.toFixed(2)}" data-dy="${r.dy.toFixed(2)}" style="${posStyle(r.m[0], r.m[1])}"></i>`).join('');
   // the levels
   const curFig = (typeof wallet !== 'undefined' && wallet.fig) || 'classic';
   const playerFigUrl = typeof figPreview === 'function' ? figPreview(curFig) : '';
-  const playerMarkerHtml = '<div class="rd-player-marker" style="left:' + (100 * playerX / W).toFixed(2) + '%;top:' + playerY.toFixed(1) + 'px">'
+  const playerMarkerHtml = `<div class="rd-player-marker" style="${posStyle(playerX, playerY)}">`
     + '<div class="rd-player-bubble"><span class="rd-player-dot"></span><b>Вы здесь</b><small>' + myLvl + ' ур.</small></div>'
     + '<div class="rd-player-fig">' + (playerFigUrl ? '<img src="' + playerFigUrl + '" alt="">' : '<span style="font-size:20px">👤</span>') + '</div></div>';
   const nodes = ms.map((m, i) => {
@@ -167,11 +185,11 @@ function roadMapHtml(ms, unlockedFn, claimed) {
     const cls = got ? 'claimed' : open ? 'unlocked' : 'locked';
     const herePill = isCur ? '<span class="rd-here-pill">📍 Вы здесь</span>' : '';
     const act = got ? '<span class="rd-tag">✓ Получено</span>' : open ? `<button class="chip pri" data-claimroad="${m.id}">Забрать</button>` : `<span class="rd-tag">🔒 ${m.lvl} ур. и ${m.cups} 🏆</span>`;
-    return `<div class="rd-n ${cls}${isCur ? ' current-milestone' : ''}${i === last + 1 || (last === n - 1 && i === n - 1) ? ' next' : ''}" style="left:${(100 * q.x / W).toFixed(2)}%;top:${q.y}px">`
+    return `<div class="rd-n ${cls}${isCur ? ' current-milestone' : ''}${i === last + 1 || (last === n - 1 && i === n - 1) ? ' next' : ''}" style="${posStyle(q.x, q.y)}">`
       + `<div class="rd-sign"><b>${m.title}</b><small>${m.desc}</small>${herePill}</div>`
       + `<span class="rd-med"><em>${m.lvl}</em>${got ? '✓' : m.ic}</span>${act}</div>`;
   }).join('');
-  return `<div class="rd-map" style="height:${H}px">${svg}${bridges}${sprHtml}${playerMarkerHtml}${nodes}</div>`;
+  return `<div class="rd-map${isHoriz ? ' rd-horiz' : ''}" style="${isHoriz ? `width:${W}px;` : ''}height:${H}px">${svg}${bridges}${sprHtml}${playerMarkerHtml}${nodes}</div>`;
 }
 let roadScroll = false;
 function renderAchievements() {

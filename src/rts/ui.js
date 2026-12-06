@@ -10,6 +10,7 @@ import {
   upgradeCard, getCardUpgradeCost, computeMatchStars, UPGRADABLE_CARDS, statMultiplierForLevel,
   RTS_SKINS, RTS_DAILY_QUESTS, syncDailyQuests, applyMatchStatsToQuests, claimRtsQuest, buyOrEquipSkin, getSkinById,
   getDailyChallenge, claimDailyChallenge, loadRtsReplays, saveRtsReplay,
+  RTS_CAMPAIGN_ISLANDS, RTS_PASS_TIERS, completeCampaignIsland, claimPassTier,
 } from './meta.js';
 import { createRtsPvpChannel, newRtsRoomCode, startRtsMatchmaking } from './pvp.js';
 
@@ -80,6 +81,10 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
   let lastSentCmdIdx = 0;
   let mmHandle = null;
   let savedReplays = loadRtsReplays();
+  let selectedCampaignId = 'c1';
+  let activeCampaignId = null;
+  let introTimer = 0;
+  let introActive = false;
   const heldKeys = new Set();
   const buzz = (ms = 18) => { try { navigator.vibrate?.(ms); } catch {} };
 
@@ -147,6 +152,11 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     emotePop: root.querySelector('#rtsEmotePop'),
     emoteItems: [...root.querySelectorAll('[data-rts-emote]')],
     replayList: root.querySelector('#rtsReplayList'),
+    passStrip: root.querySelector('#rtsPassStrip'),
+    campaignRow: root.querySelector('#rtsCampaignRow'),
+    introOverlay: root.querySelector('#rtsIntroOverlay'),
+    introNum: root.querySelector('#rtsIntroNum'),
+    introSub: root.querySelector('#rtsIntroSub'),
     weatherPill: root.querySelector('#rtsWeatherPill'),
     stanceBtn: root.querySelector('#rtsStanceBtn'),
     inspUpgrade: root.querySelector('#rtsInspUpgrade'),
@@ -264,6 +274,16 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
         return `<button type="button" class="rts-skin-card${eq ? ' equipped' : ''}" data-skin-id="${s.id}">
           <span>${s.icon} ${s.name}</span>
           <small>${eq ? '✓ Выбран' : owned ? 'Надеть' : `🪙 ${s.cost}`}</small>
+        </button>`;
+      }).join('');
+    }
+    if (els.passStrip) {
+      els.passStrip.innerHTML = RTS_PASS_TIERS.map(t => {
+        const done = (meta.passClaimed || []).includes(t.tier);
+        const ready = !done && (meta.wins || 0) >= t.winsRequired;
+        return `<button type="button" class="rts-pass-chip${done ? ' done' : ready ? ' ready' : ''}" data-claim-pass="${t.tier}" ${ready ? '' : 'disabled'}>
+          <b>${t.title}</b>
+          <small>${done ? '✓ Получено' : ready ? `Забрать +${t.reward} 🪙` : `🔒 ${meta.wins || 0}/${t.winsRequired} побед`}</small>
         </button>`;
       }).join('');
     }
@@ -495,6 +515,13 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
           if (chRes.ok) {
             meta = chRes.meta;
             chBonus = chRes.reward;
+          }
+        }
+        if (won && activeCampaignId) {
+          const campRes = completeCampaignIsland(meta, activeCampaignId);
+          if (campRes.ok) {
+            meta = campRes.meta;
+            chBonus += campRes.reward;
           }
         }
         meta = saveRtsMeta(meta);
@@ -993,10 +1020,53 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
       els.cmdPicks.forEach(c => c.classList.toggle('on', c === btn));
     };
   });
+  const renderCampaignRow = () => {
+    if (!els.campaignRow) return;
+    const cleared = meta.campaignCleared || [];
+    els.campaignRow.innerHTML = RTS_CAMPAIGN_ISLANDS.map((isl, idx) => {
+      const done = cleared.includes(isl.id);
+      const unlocked = idx === 0 || cleared.includes(RTS_CAMPAIGN_ISLANDS[idx - 1].id);
+      const on = selectedCampaignId === isl.id;
+      return `<button type="button" class="rts-camp-chip${on ? ' on' : ''}${done ? ' done' : ''}" data-camp-id="${isl.id}" ${unlocked ? '' : 'disabled'}>
+        <b>${isl.boss ? '👑 ' : ''}${isl.num}. ${isl.title}</b>
+        <small>${done ? '✓ Пройден' : unlocked ? `+${isl.reward} 🪙` : '🔒 Закрыт'}</small>
+      </button>`;
+    }).join('');
+  };
+  if (els.campaignRow) {
+    els.campaignRow.addEventListener('click', e => {
+      const btn = e.target.closest('[data-camp-id]');
+      if (!btn || btn.disabled) return;
+      selectedCampaignId = btn.dataset.campId;
+      const isl = RTS_CAMPAIGN_ISLANDS.find(x => x.id === selectedCampaignId);
+      if (isl) {
+        const idx = BIOMES.findIndex(b => b.id === isl.location);
+        if (idx >= 0) biomeIdx = idx;
+        els.locCards.forEach(c => c.classList.toggle('on', c.dataset.rtsLoc === isl.location));
+      }
+      renderCampaignRow();
+    });
+  }
+  if (els.passStrip) {
+    els.passStrip.addEventListener('click', e => {
+      const btn = e.target.closest('[data-claim-pass]');
+      if (!btn || btn.disabled) return;
+      const res = claimPassTier(meta, btn.dataset.claimPass);
+      if (!res.ok) return;
+      meta = saveRtsMeta(res.meta);
+      syncMetaHud();
+      playSfx('big');
+      setHint(`🎖️ Награда пропуска: +${res.reward} 🪙!`);
+    });
+  }
   els.modeTabs.forEach(btn => {
     btn.onclick = () => {
       matchMode = btn.dataset.rtsMode || 'ai';
       els.modeTabs.forEach(c => c.classList.toggle('on', c === btn));
+      if (els.campaignRow) {
+        els.campaignRow.hidden = matchMode !== 'campaign';
+        if (matchMode === 'campaign') renderCampaignRow();
+      }
       if (els.dailyBox) {
         els.dailyBox.hidden = matchMode !== 'daily';
         if (matchMode === 'daily') {
@@ -1082,7 +1152,18 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
   if (els.startMatchBtn) {
     els.startMatchBtn.onclick = () => {
       if (els.preMatch) els.preMatch.hidden = true;
-      if (matchMode === 'daily') {
+      activeCampaignId = null;
+      if (matchMode === 'campaign') {
+        const isl = RTS_CAMPAIGN_ISLANDS.find(x => x.id === selectedCampaignId) || RTS_CAMPAIGN_ISLANDS[0];
+        activeCampaignId = isl.id;
+        startNewMatch({
+          seed: 9000 + isl.num * 77,
+          biome: isl.location,
+          aiArchetype: isl.aiArchetype,
+          difficulty: isl.difficulty,
+          commander: commanderId,
+        });
+      } else if (matchMode === 'daily') {
         dailyChallenge = getDailyChallenge();
         startNewMatch({
           seed: dailyChallenge.seed,
@@ -1223,19 +1304,21 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     lastTs = ts;
     accum += elapsed;
     while (accum >= 0.05) {
-      stepRts(state, 0.05);
-      if (pvpChannel && Array.isArray(state.commandLog)) {
-        while (lastSentCmdIdx < state.commandLog.length) {
-          const entry = state.commandLog[lastSentCmdIdx++];
-          if (entry && entry.owner === 0) pvpChannel.sendCommand(entry);
+      if (!introActive) {
+        stepRts(state, 0.05);
+        if (pvpChannel && Array.isArray(state.commandLog)) {
+          while (lastSentCmdIdx < state.commandLog.length) {
+            const entry = state.commandLog[lastSentCmdIdx++];
+            if (entry && entry.owner === 0) pvpChannel.sendCommand(entry);
+          }
         }
-      }
-      if (replayState) {
-        while (replayState.cursor < replayState.log.length && replayState.log[replayState.cursor].tick <= state.tick) {
-          applyRtsCommand(state, replayState.log[replayState.cursor++]);
-        }
-        if (state.tick >= replayState.endTick && state.winner === null) {
-          state.winner = 'draw';
+        if (replayState) {
+          while (replayState.cursor < replayState.log.length && replayState.log[replayState.cursor].tick <= state.tick) {
+            applyRtsCommand(state, replayState.log[replayState.cursor++]);
+          }
+          if (state.tick >= replayState.endTick && state.winner === null) {
+            state.winner = 'draw';
+          }
         }
       }
       accum -= 0.05;
@@ -1279,6 +1362,34 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     renderDeckCards();
     updateTopHud();
     setHint('Постройте Лесопилку у леса 🌲, Рудник у гор ⛏️ и соедините их Дорогой 🛤️ с Цитаделью!');
+    clearInterval(introTimer);
+    introActive = false;
+    if (els.introOverlay && !opts.skipIntro && !replayState) {
+      introActive = true;
+      let count = 3;
+      els.introOverlay.hidden = false;
+      els.introOverlay.classList.remove('parting');
+      if (els.introSub) els.introSub.textContent = 'Разведка острова...';
+      if (els.introNum) els.introNum.textContent = '3';
+      playSfx('place');
+      introTimer = setInterval(() => {
+        count -= 1;
+        if (count > 0) {
+          if (els.introNum) els.introNum.textContent = String(count);
+          if (count === 1) els.introOverlay?.classList.add('parting');
+          playSfx('place');
+        } else if (count === 0) {
+          if (els.introNum) els.introNum.textContent = '⚔️ В БОЙ!';
+          if (els.introSub) els.introSub.textContent = 'Удачи, Командир!';
+          playSfx('big');
+          buzz(30);
+        } else {
+          clearInterval(introTimer);
+          introActive = false;
+          if (els.introOverlay) els.introOverlay.hidden = true;
+        }
+      }, 650);
+    }
     lastTs = 0;
     accum = 0;
     rafId = requestAnimationFrame(frame);
@@ -1289,6 +1400,9 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     rafId = 0;
     heldKeys.clear();
     clearTimeout(alertTimer);
+    clearInterval(introTimer);
+    introActive = false;
+    if (els.introOverlay) els.introOverlay.hidden = true;
     mmHandle?.cancel?.();
     mmHandle = null;
     pvpChannel?.close?.();

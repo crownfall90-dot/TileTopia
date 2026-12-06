@@ -124,8 +124,19 @@
               <div class="rts-quest-list" id="rtsQuestList"></div>
               <h4 class="rts-meta-sec">🎨 Скины Цитадели и Артерий</h4>
               <div class="rts-skin-grid" id="rtsSkinGrid"></div>
+              <h4 class="rts-meta-sec">🎖️ Тропа Артерий (пропуск побед)</h4>
+              <div class="rts-pass-strip" id="rtsPassStrip"></div>
               <h4 class="rts-meta-sec">🎬 Последние повторы</h4>
               <div class="rts-replay-list" id="rtsReplayList"></div>
+            </div>
+          </div>
+
+          <div class="rts-intro-overlay" id="rtsIntroOverlay" hidden>
+            <div class="rts-cloud-l"></div>
+            <div class="rts-cloud-r"></div>
+            <div class="rts-intro-box">
+              <div class="rts-intro-sub" id="rtsIntroSub">Подготовка острова...</div>
+              <div class="rts-intro-num" id="rtsIntroNum">3</div>
             </div>
           </div>
 
@@ -133,16 +144,19 @@
             <div class="rts-meta-card rts-pre-card">
               <div class="rts-meta-head">
                 <div>
-                  <h3>Выбор локации и Командира</h3>
-                  <small>Режим, масштаб и тактика фиксируются до начала боя</small>
+                  <h3>Подготовка к сражению</h3>
+                  <small>Выберите режим, остров, бонус Командира и соперника</small>
                 </div>
                 <button type="button" class="iconbtn" id="rtsPreBackBtn" aria-label="В меню">✕</button>
               </div>
+              <div class="rts-pre-sec">1. Режим игры</div>
               <div class="rts-mode-tabs" id="rtsModeTabs">
                 <button type="button" class="rts-mode-tab on" data-rts-mode="ai">🤖 Против ИИ</button>
+                <button type="button" class="rts-mode-tab" data-rts-mode="campaign">🗺️ Кампания</button>
                 <button type="button" class="rts-mode-tab" data-rts-mode="daily">🏆 Вызов дня</button>
                 <button type="button" class="rts-mode-tab" data-rts-mode="pvp">🌐 Онлайн 1v1</button>
               </div>
+              <div class="rts-campaign-row" id="rtsCampaignRow" hidden></div>
               <div class="rts-daily-box" id="rtsDailyBox" hidden>
                 <b id="rtsDailyTitle">🏆 Вызов дня</b>
                 <small id="rtsDailyDesc"></small>
@@ -154,32 +168,40 @@
                 <button type="button" class="rts-ai-pill" id="rtsPvpJoinBtn">Войти</button>
                 <span class="rts-pvp-status" id="rtsPvpStatus"></span>
               </div>
+              <div class="rts-pre-sec">2. Локация и особенность карты</div>
               <div class="rts-loc-grid" id="rtsLocGrid">
                 <button type="button" class="rts-loc-card on" data-rts-loc="valley">
                   <div class="rts-loc-top"><span class="rts-loc-ico">🌲</span><span class="rts-loc-scale">22×14</span></div>
                   <div class="rts-loc-name">Изумрудная Долина</div>
-                  <div class="rts-loc-desc">Овальный остров · классический баланс</div>
+                  <div class="rts-loc-perk">🌲 Лесопилки +20% · Овал</div>
                 </button>
                 <button type="button" class="rts-loc-card" data-rts-loc="siberia">
                   <div class="rts-loc-top"><span class="rts-loc-ico">❄️</span><span class="rts-loc-scale">24×14</span></div>
                   <div class="rts-loc-name">Морозный Фьорд</div>
-                  <div class="rts-loc-desc">Широкий фьорд с бухтами</div>
+                  <div class="rts-loc-perk">❄️ Река замерзает каждые 45с</div>
                 </button>
                 <button type="button" class="rts-loc-card" data-rts-loc="desert">
                   <div class="rts-loc-top"><span class="rts-loc-ico">🏜️</span><span class="rts-loc-scale">20×16</span></div>
                   <div class="rts-loc-name">Плато Дюн</div>
-                  <div class="rts-loc-desc">Компактное восьмиугольное плато</div>
+                  <div class="rts-loc-perk">🏜️ Буря: −30% дальности башен</div>
                 </button>
                 <button type="button" class="rts-loc-card" data-rts-loc="jungle">
                   <div class="rts-loc-top"><span class="rts-loc-ico">🌴</span><span class="rts-loc-scale">22×16</span></div>
                   <div class="rts-loc-name">Два Материка</div>
-                  <div class="rts-loc-desc">Два острова через центральный мост</div>
+                  <div class="rts-loc-perk">⚡ Святилища дают 2× энергии</div>
                 </button>
               </div>
+              <div class="rts-pre-sec">3. Командир (пассивный бонус) и тактика ИИ</div>
               <div class="rts-cmd-picks" id="rtsCmdPicks">
-                <button type="button" class="rts-ai-pill on" data-rts-cmd="logist" title="Дороги −30% дерева, обозы +25% скорости">📦 Логист</button>
-                <button type="button" class="rts-ai-pill" data-rts-cmd="assault" title="Отряды −15% золота, Арт-залп +25%">🔥 Штурмовик</button>
-                <button type="button" class="rts-ai-pill" data-rts-cmd="fortifier" title="Оборона +20% HP, авторемонт">🏰 Фортификатор</button>
+                <button type="button" class="rts-cmd-card on" data-rts-cmd="logist">
+                  <b>📦 Логист</b><small>Дороги −30% 🌲 · Обозы +25%</small>
+                </button>
+                <button type="button" class="rts-cmd-card" data-rts-cmd="assault">
+                  <b>🔥 Штурмовик</b><small>Отряды −15% 🪙 · Залп +25%</small>
+                </button>
+                <button type="button" class="rts-cmd-card" data-rts-cmd="fortifier">
+                  <b>🏰 Фортификатор</b><small>Оборона +20% HP · Авторемонт</small>
+                </button>
               </div>
               <div class="rts-pre-foot">
                 <div class="rts-ai-picks" id="rtsAiPicks">
