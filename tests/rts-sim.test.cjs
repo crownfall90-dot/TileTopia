@@ -161,3 +161,18 @@ test('RTS cardLevels scale HP and stats track buildingsBuilt & unitsTrained', as
   assert.equal(lv5.stats[0].buildingsBuilt, 1);
   assert.equal(lv5.stats[0].unitsTrained, 2);
 });
+
+test('RTS autoConnectRoads connects an unsupplied extractor in 1 call', async () => {
+  const rts = await import('../src/rts/sim.js');
+  const state = rts.createRtsMatch({ seed: 4242, vsBot: false });
+  state.players[0].wood = 300;
+  const built = rts.buildStructure(state, 0, 'lumber', 2, 3);
+  assert.equal(built.ok, true);
+  assert.equal(built.building.supplied, false);
+
+  const autoRes = rts.autoConnectRoads(state, 0);
+  assert.equal(autoRes.ok, true);
+  assert.ok(autoRes.built >= 5);
+  assert.equal(autoRes.connected, true);
+  assert.equal(built.building.supplied, true);
+});

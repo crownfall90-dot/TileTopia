@@ -19,7 +19,7 @@
             <button type="button" class="rts-biome-btn" id="rtsBiomeBtn" title="Сменить биом карты">🌲 Долина</button>
             <button type="button" class="rts-biome-btn" id="rtsAiBtn" title="Стиль ИИ соперника">🤖 Имперец</button>
             <button type="button" class="rts-biome-btn rts-meta-btn" id="rtsMetaBtn" title="Лига, Сундук и Прокачка армии">🥉 0 🏆</button>
-            <span class="rts-supply-pill" id="rtsSupplyBadge" title="Подключённые здания к Цитадели">🔗 0/0</span>
+            <button type="button" class="rts-supply-pill" id="rtsSupplyBadge" title="Нажмите, чтобы автоматически соединить здания дорогами">🔗 0/0</button>
           </div>
 
           <!-- Floating Top-Center: 60-Second Interactive Tutorial Pill & Tactical Alerts -->
@@ -33,10 +33,10 @@
           <!-- Floating Top-Right: Clash-style Resources & Age Upgrade -->
           <div class="rts-hud-tr">
             <div class="rts-res-strip">
-              <span title="Дерево (Лесопилки у леса)">🌲 <b id="rtsWood">150</b></span>
-              <span title="Руда (Рудники у гор)">⛏️ <b id="rtsOre">90</b></span>
-              <span title="Золото (Мельницы и торговля)">🪙 <b id="rtsGold">120</b></span>
-              <span class="rts-en" title="Энергия приказов штаба">⚡ <b id="rtsEnergy">35</b></span>
+              <span title="Дерево (Лесопилки у леса)">🌲 <b id="rtsWood">180</b></span>
+              <span title="Руда (Рудники у гор)">⛏️ <b id="rtsOre">100</b></span>
+              <span title="Золото (Мельницы и торговля)">🪙 <b id="rtsGold">140</b></span>
+              <span class="rts-en" title="Энергия приказов штаба">⚡ <b id="rtsEnergy">45</b></span>
             </div>
             <button type="button" class="rts-biome-btn rts-speed-btn" id="rtsSpeedBtn" title="Скорость боя">×1</button>
             <button type="button" class="rts-age-btn" id="rtsAgeBtn">⬆️ В Эпоху 2</button>
@@ -47,7 +47,11 @@
             <canvas id="rtsMinimap" width="136" height="86" aria-label="Тактическая миникарта"></canvas>
           </div>
 
-          <!-- Floating Bottom-Right: Zoom & Camera Home -->
+          <!-- Floating Right: Quick-Army 1-Tap & Zoom Controls -->
+          <div class="rts-quick-col" aria-label="Быстрый найм">
+            <button type="button" class="rts-quick-btn" id="rtsQuickMilitia" title="Быстро отправить Ополченцев">⚔️<small>35</small></button>
+            <button type="button" class="rts-quick-btn" id="rtsQuickSaboteur" title="Быстро отправить Диверсантов">🧨<small>40</small></button>
+          </div>
           <div class="rts-fab-col">
             <button type="button" class="rts-fab-btn" id="rtsZoomIn" title="Приблизить" aria-label="Приблизить">+</button>
             <button type="button" class="rts-fab-btn" id="rtsZoomOut" title="Отдалить" aria-label="Отдалить">−</button>

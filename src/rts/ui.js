@@ -1,7 +1,7 @@
 // Interactive controller & tactical HUD for "Living Arteries" (Живые Артерии 1v1 RTS).
 import {
   AGES, BUILDINGS, UNITS, SKILLS, AI_ARCHETYPES, GRID_W, GRID_H,
-  createRtsMatch, stepRts, buildStructure, demolishBuilding, upgradeAge, trainSquad, castCommanderSkill, applyRtsCommand,
+  createRtsMatch, stepRts, buildStructure, demolishBuilding, upgradeAge, trainSquad, castCommanderSkill, applyRtsCommand, autoConnectRoads,
 } from './sim.js';
 import { createSpriteBank, gridToIso, screenToGrid, renderRtsFrame, renderRtsMinimap } from './render25d.js';
 import {
@@ -117,6 +117,8 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     aiBtn: root.querySelector('#rtsAiBtn'),
     metaBtn: root.querySelector('#rtsMetaBtn'),
     supplyBadge: root.querySelector('#rtsSupplyBadge'),
+    quickMilitia: root.querySelector('#rtsQuickMilitia'),
+    quickSaboteur: root.querySelector('#rtsQuickSaboteur'),
     minimap: root.querySelector('#rtsMinimap'),
     zoomInBtn: root.querySelector('#rtsZoomIn'),
     zoomOutBtn: root.querySelector('#rtsZoomOut'),
@@ -351,12 +353,20 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     if (els.supplyBadge) {
       const myB = state.buildings.filter(b => b.hp > 0 && b.owner === 0 && b.kind !== 'road' && b.kind !== 'bridge' && b.kind !== 'wall');
       const sup = myB.filter(b => b.supplied).length;
-      els.supplyBadge.textContent = `🔗 ${sup}/${myB.length}`;
+      els.supplyBadge.textContent = sup < myB.length ? `🔗 ${sup}/${myB.length} · Проложить!` : `🔗 ${sup}/${myB.length}`;
       els.supplyBadge.classList.toggle('warn', sup < myB.length);
       if (prevSuppliedCount !== null && sup < prevSuppliedCount && sup < myB.length && state.winner === null) {
         showAlert('⚠️ Артерия снабжения перерезана!');
       }
       prevSuppliedCount = sup;
+    }
+    if (els.quickMilitia) {
+      const cm = UNITS.militia.cost;
+      els.quickMilitia.classList.toggle('dim', me.wood < cm.wood || me.gold < cm.gold);
+    }
+    if (els.quickSaboteur) {
+      const cs = UNITS.saboteur.cost;
+      els.quickSaboteur.classList.toggle('dim', me.wood < cs.wood || me.ore < cs.ore || me.gold < cs.gold);
     }
     if (c0 && prevCitadelHp !== null && c0.hp < prevCitadelHp - 15 && state.winner === null) {
       showAlert('🚨 Ваша Цитадель под атакой!');
@@ -618,6 +628,36 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
   }
 
   if (els.homeBtn) els.homeBtn.onclick = centerOnPlayerCitadel;
+  if (els.supplyBadge) {
+    els.supplyBadge.onclick = () => {
+      if (!state || replayState) return;
+      const res = autoConnectRoads(state, 0);
+      if (res.ok) {
+        playSfx('place');
+        advanceTut(1);
+        renderDeckCards();
+        updateTopHud();
+        setHint(`🛤️ Авто-дорога проложена (${res.built} звеньев)!`);
+      } else {
+        setHint(res.reason === 'all_supplied' ? 'Все ваши здания уже подключены к Цитадели!' : 'Не хватает дерева или нет пути для дороги');
+      }
+    };
+  }
+  const quickTrain = unitId => {
+    if (!state || replayState) return;
+    const res = trainSquad(state, 0, unitId);
+    if (res.ok) {
+      playSfx('meeple');
+      advanceTut(2);
+      setHint(`Отряд «${UNITS[unitId].name}» выступил в поход!`);
+      renderDeckCards();
+      updateTopHud();
+    } else {
+      setHint('Не хватает ресурсов на отряд');
+    }
+  };
+  if (els.quickMilitia) els.quickMilitia.onclick = () => quickTrain('militia');
+  if (els.quickSaboteur) els.quickSaboteur.onclick = () => quickTrain('saboteur');
   if (els.zoomInBtn) els.zoomInBtn.onclick = () => { uiState.cam.zoom = clampZoom(uiState.cam.zoom * 1.18); };
   if (els.zoomOutBtn) els.zoomOutBtn.onclick = () => { uiState.cam.zoom = clampZoom(uiState.cam.zoom * 0.84); };
   if (els.biomeBtn) {

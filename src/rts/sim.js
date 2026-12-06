@@ -198,12 +198,12 @@ export function createRtsMatch({ seed = 'arteries-1v1', biome = 'valley', vsBot 
     players: [
       {
         id: 0, name: 'Вы', color: '#3b82f6', age: 1,
-        wood: 150, ore: 90, gold: 120, energy: 35, maxEnergy: 100,
+        wood: 180, ore: 100, gold: 140, energy: 45, maxEnergy: 100,
         flare: null, rally: null, aiTimer: 0,
       },
       {
         id: 1, name: vsBot ? 'Командир Валькор' : 'Соперник', color: '#ef4444', age: 1,
-        wood: 150, ore: 90, gold: 120, energy: 35, maxEnergy: 100,
+        wood: 180, ore: 100, gold: 140, energy: 45, maxEnergy: 100,
         flare: null, rally: null, aiTimer: 1.2,
       },
     ],
@@ -342,6 +342,72 @@ export function buildStructure(state, owner, kindId, x, y) {
   state.effects.push({ kind: 'build', x, y, ttl: 0.55, maxTtl: 0.55 });
   logCmd(state, owner, 'build', { kindId, x, y });
   return { ok: true, building: b };
+}
+
+export function autoConnectRoads(state, owner, targetBuilding = null) {
+  const target = targetBuilding || state.buildings.find(
+    b => b.hp > 0 && b.owner === owner && !b.supplied && b.kind !== 'road' && b.kind !== 'bridge' && b.kind !== 'wall'
+  );
+  if (!target) return { ok: false, reason: 'all_supplied', built: 0, connected: true };
+
+  // BFS from all supplied road/bridge/citadel cells to find shortest road path to a neighbor of target
+  const queue = [];
+  const parent = new Map();
+  const isSuppliedSeed = b => b.hp > 0 && b.owner === owner && b.supplied && (b.kind === 'citadel' || b.kind === 'road' || b.kind === 'bridge');
+  for (const b of state.buildings) {
+    if (isSuppliedSeed(b)) {
+      const k = cellKey(b.x, b.y);
+      parent.set(k, null);
+      queue.push({ x: b.x, y: b.y });
+    }
+  }
+  if (!queue.length) return { ok: false, reason: 'no_citadel', built: 0, connected: false };
+
+  let goal = null;
+  let head = 0;
+  while (head < queue.length) {
+    const cur = queue[head++];
+    if (Math.abs(cur.x - target.x) + Math.abs(cur.y - target.y) === 1) {
+      goal = cur;
+      break;
+    }
+    for (const [dx, dy] of DIRS4) {
+      const nx = cur.x + dx;
+      const ny = cur.y + dy;
+      if (!inBounds(nx, ny)) continue;
+      const k = cellKey(nx, ny);
+      if (parent.has(k)) continue;
+      const existing = getBuildingAt(state, nx, ny);
+      const canPass = existing
+        ? (existing.owner === owner && (existing.kind === 'road' || existing.kind === 'bridge' || existing.kind === 'citadel'))
+        : canPlaceBuilding(state, owner, 'road', nx, ny).ok;
+      if (!canPass) continue;
+      parent.set(k, cur);
+      queue.push({ x: nx, y: ny });
+    }
+  }
+
+  if (!goal) return { ok: false, reason: 'no_path', built: 0, connected: false };
+
+  const path = [];
+  let cur = goal;
+  while (cur) {
+    if (!getBuildingAt(state, cur.x, cur.y)) path.push(cur);
+    cur = parent.get(cellKey(cur.x, cur.y));
+  }
+  path.reverse();
+
+  let built = 0;
+  let lastReason = null;
+  for (const step of path) {
+    const res = buildStructure(state, owner, 'road', step.x, step.y);
+    if (!res.ok) {
+      lastReason = res.reason;
+      break;
+    }
+    built += 1;
+  }
+  return { ok: built > 0, built, connected: target.supplied, reason: lastReason };
 }
 
 export function demolishBuilding(state, owner, x, y) {

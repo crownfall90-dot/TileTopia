@@ -104,6 +104,41 @@ function drawDiamond(ctx, cx, cy, w, h) {
   ctx.closePath();
 }
 
+function drawHpBar(ctx, cx, cy, w, h, hp, maxHp, isFriendly, showText = false) {
+  const ratio = Math.max(0, Math.min(1, hp / Math.max(1, maxHp)));
+  const x = cx - w * 0.5;
+  const r = Math.min(3, h * 0.5);
+  ctx.save();
+  ctx.fillStyle = 'rgba(8, 15, 30, 0.86)';
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(x, cy, w, h, r);
+  ctx.fill();
+  ctx.stroke();
+
+  if (ratio > 0) {
+    ctx.fillStyle = isFriendly
+      ? (ratio < 0.22 ? '#ef4444' : ratio < 0.45 ? '#facc15' : '#22c55e')
+      : (ratio < 0.35 ? '#f97316' : '#ef4444');
+    ctx.beginPath();
+    ctx.roundRect(x + 1, cy + 1, Math.max(2, (w - 2) * ratio), Math.max(1.5, h - 2), Math.max(1, r - 0.8));
+    ctx.fill();
+  }
+
+  if (showText) {
+    ctx.font = 'bold 9.5px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = 'rgba(8, 15, 30, 0.92)';
+    const txt = String(Math.max(0, Math.ceil(hp)));
+    ctx.strokeText(txt, cx, cy - 2);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText(txt, cx, cy - 2);
+  }
+  ctx.restore();
+}
+
 function drawSpriteOrFallback(ctx, images, key, x, y, size, ownerColor) {
   const img = key && images[key];
   if (img && img.complete && img.naturalWidth > 0) {
@@ -374,15 +409,11 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
       const baseSize = b.kind === 'citadel' ? 88 : b.kind === 'bridge' ? 66 : 68;
       drawSpriteOrFallback(ctx, images, spriteKeyForBuilding(b), p.x, p.y + 8, baseSize * popScale, col);
 
-      // HP Bar (always visible on Citadels or damaged structures)
-      if (b.kind === 'citadel' || b.hp < b.maxHp) {
-        const bw = b.kind === 'citadel' ? 52 : 36;
-        const by = p.y - (b.kind === 'citadel' ? 54 : 38);
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-        ctx.fillRect(p.x - bw * 0.5, by, bw, 5.5);
-        ctx.fillStyle = b.owner === 0 ? '#38bdf8' : '#f87171';
-        ctx.fillRect(p.x - bw * 0.5 + 1, by + 1, Math.max(0, (bw - 2) * (b.hp / b.maxHp)), 3.5);
-      }
+      // Always-visible HP Bar above every building (except roads)
+      const bw = b.kind === 'citadel' ? 58 : 38;
+      const bh = b.kind === 'citadel' ? 7 : 5;
+      const by = p.y - (b.kind === 'citadel' ? 56 : 40);
+      drawHpBar(ctx, p.x, by, bw, bh, b.hp, b.maxHp, b.owner === 0, b.kind === 'citadel' || b.hp < b.maxHp);
 
       // Age III Citadel rising steam puffs & player Citadel skin aura
       if (b.kind === 'citadel') {
@@ -417,11 +448,12 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
       const p = gridToIso(c.x, c.y);
       const col = state.players[c.owner].color;
       drawSpriteOrFallback(ctx, images, 'cart', p.x, p.y + 6, 38, col);
-      // Floating cargo icon
+      // Floating cargo icon & mini HP bar
       const cargoIcon = c.res === 'gold' ? '🪙' : c.res === 'ore' ? '⛏️' : '🌲';
       ctx.font = '11px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(cargoIcon, p.x, p.y - 16 + Math.sin(state.time * 6 + c.id) * 1.8);
+      ctx.fillText(cargoIcon, p.x, p.y - 21 + Math.sin(state.time * 6 + c.id) * 1.8);
+      drawHpBar(ctx, p.x, p.y - 16, 20, 3.2, c.hp, c.maxHp || 80, c.owner === 0, false);
     } else if (item.kind === 'unit') {
       const u = item.u;
       const p = gridToIso(u.x, u.y);
@@ -435,13 +467,10 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
       const bob = Math.abs(Math.sin(state.time * 7 + u.id)) * 2.2;
       drawSpriteOrFallback(ctx, images, `unit_${u.kind}`, p.x, p.y + 6 - bob, uSize, col);
 
-      if (u.hp < u.maxHp) {
-        const bw = 24;
-        ctx.fillStyle = 'rgba(0,0,0,0.75)';
-        ctx.fillRect(p.x - bw * 0.5, p.y - 26, bw, 3.5);
-        ctx.fillStyle = u.owner === 0 ? '#4ade80' : '#fb7185';
-        ctx.fillRect(p.x - bw * 0.5, p.y - 26, bw * (u.hp / u.maxHp), 3.5);
-      }
+      // Always-visible HP Bar above every unit
+      const ubw = u.kind === 'golem' ? 34 : 24;
+      const uby = p.y - (u.kind === 'golem' ? 36 : 27) - bob;
+      drawHpBar(ctx, p.x, uby, ubw, 4.5, u.hp, u.maxHp, u.owner === 0, false);
     }
   }
 
