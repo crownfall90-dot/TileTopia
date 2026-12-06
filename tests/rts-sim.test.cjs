@@ -373,3 +373,40 @@ test('RTS Sprint A: archer ranged combat, knight shield vs tesla counter, golem 
   rts.stepRts(sib, 0.05);
   assert.equal(sib.players[1].stance, 'raid');
 });
+
+test('RTS Sprint B: computeRtsStateHash, PvP emotes, auto-matchmaking fallback, and 5-replay cap', async () => {
+  const rts = await import('../src/rts/sim.js');
+  const meta = await import('../src/rts/meta.js');
+  const pvp = await import('../src/rts/pvp.js');
+
+  // 1. State hash determinism
+  const a = rts.createRtsMatch({ seed: 101, vsBot: false });
+  const b = rts.createRtsMatch({ seed: 101, vsBot: false });
+  assert.equal(rts.computeRtsStateHash(a), rts.computeRtsStateHash(b));
+  a.players[0].gold += 50;
+  assert.notEqual(rts.computeRtsStateHash(a), rts.computeRtsStateHash(b));
+
+  // 2. PvP Emotes
+  const emotes = [];
+  const host = pvp.createRtsPvpChannel({ roomCode: 'EMO1', role: 'host' });
+  const guest = pvp.createRtsPvpChannel({ roomCode: 'EMO1', role: 'guest', onRemoteEmote: em => emotes.push(em) });
+  host.sendEmote('🔥');
+  assert.deepEqual(emotes, ['🔥']);
+  host.close();
+  guest.close();
+
+  // 3. Auto-matchmaking bot fallback
+  const matched = await new Promise(resolve => {
+    pvp.startRtsMatchmaking({ trophies: 300, location: 'desert', botFallbackMs: 20, onMatched: resolve });
+  });
+  assert.equal(matched.mode, 'bot_fallback');
+  assert.equal(matched.difficulty, 'hard');
+
+  // 4. Saved replays capped at 5
+  let list = [];
+  for (let i = 1; i <= 7; i++) {
+    list = meta.saveRtsReplay({ id: `r${i}`, seed: i, location: 'valley', winner: 0, duration: 60, endTick: 100, commandLog: [] }, list, null);
+  }
+  assert.equal(list.length, 5);
+  assert.equal(list[0].id, 'r7');
+});

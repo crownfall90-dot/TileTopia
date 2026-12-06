@@ -9,9 +9,9 @@ import {
   loadRtsMeta, saveRtsMeta, getLeagueForTrophies, recordRtsMatchResult, claimVictoryChest,
   upgradeCard, getCardUpgradeCost, computeMatchStars, UPGRADABLE_CARDS, statMultiplierForLevel,
   RTS_SKINS, RTS_DAILY_QUESTS, syncDailyQuests, applyMatchStatsToQuests, claimRtsQuest, buyOrEquipSkin, getSkinById,
-  getDailyChallenge, claimDailyChallenge,
+  getDailyChallenge, claimDailyChallenge, loadRtsReplays, saveRtsReplay,
 } from './meta.js';
-import { createRtsPvpChannel, newRtsRoomCode } from './pvp.js';
+import { createRtsPvpChannel, newRtsRoomCode, startRtsMatchmaking } from './pvp.js';
 
 const BUILD_ORDER = ['road', 'bridge', 'pontoon', 'lumber', 'mine', 'farm', 'barracks', 'wall', 'tower', 'mortar', 'tesla'];
 const UNIT_ORDER = ['militia', 'archer', 'saboteur', 'knight', 'engineer', 'golem'];
@@ -78,6 +78,8 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
   let pvpSeed = 0;
   let dailyChallenge = getDailyChallenge();
   let lastSentCmdIdx = 0;
+  let mmHandle = null;
+  let savedReplays = loadRtsReplays();
   const heldKeys = new Set();
   const buzz = (ms = 18) => { try { navigator.vibrate?.(ms); } catch {} };
 
@@ -136,10 +138,15 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     dailyTitle: root.querySelector('#rtsDailyTitle'),
     dailyDesc: root.querySelector('#rtsDailyDesc'),
     pvpRow: root.querySelector('#rtsPvpRow'),
+    pvpFindBtn: root.querySelector('#rtsPvpFindBtn'),
     pvpCreateBtn: root.querySelector('#rtsPvpCreateBtn'),
     pvpCodeInput: root.querySelector('#rtsPvpCodeInput'),
     pvpJoinBtn: root.querySelector('#rtsPvpJoinBtn'),
     pvpStatus: root.querySelector('#rtsPvpStatus'),
+    emoteBtn: root.querySelector('#rtsEmoteBtn'),
+    emotePop: root.querySelector('#rtsEmotePop'),
+    emoteItems: [...root.querySelectorAll('[data-rts-emote]')],
+    replayList: root.querySelector('#rtsReplayList'),
     weatherPill: root.querySelector('#rtsWeatherPill'),
     stanceBtn: root.querySelector('#rtsStanceBtn'),
     inspUpgrade: root.querySelector('#rtsInspUpgrade'),
@@ -259,6 +266,15 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
           <small>${eq ? '✓ Выбран' : owned ? 'Надеть' : `🪙 ${s.cost}`}</small>
         </button>`;
       }).join('');
+    }
+    if (els.replayList) {
+      savedReplays = loadRtsReplays();
+      els.replayList.innerHTML = savedReplays.length
+        ? savedReplays.map((r, i) => `<div class="rts-replay-row">
+            <span>${r.winner === 0 ? '🏆 Победа' : r.winner === 1 ? '💀 Поражение' : '🤝 Ничья'} · ${r.location} · ${r.duration}с</span>
+            <button type="button" class="rts-upg-btn" data-play-replay="${i}">🎬 Повтор</button>
+          </div>`).join('')
+        : '<small style="color:#94a3b8">Сыграйте бой, чтобы сохранить повтор</small>';
     }
   }
 
@@ -490,6 +506,16 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
         if (els.overStats) {
           els.overStats.innerHTML = `<span>🛒 Обозы: <b>${st0.cartsDelivered}</b></span><span>🏗️ Стройки: <b>${st0.buildingsBuilt}</b></span><span>⚔️ Отряды: <b>${st0.unitsTrained}</b></span><span>💥 Снесено: <b>${st0.enemyDestroyed}</b></span>`;
         }
+        savedReplays = saveRtsReplay({
+          seed: state.seed,
+          location: state.location || state.biome,
+          aiArchetype: state.aiArchetype,
+          commander: state.players[0]?.commander || commanderId,
+          winner: state.winner,
+          duration: state.time,
+          endTick: state.tick,
+          commandLog: state.commandLog || [],
+        }, savedReplays);
       }
       if (els.replayBtn) els.replayBtn.hidden = !(state.commandLog && state.commandLog.length > 0) && !replayState;
       renderTutBanner();
@@ -816,6 +842,42 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
       setHint('Не хватает ресурсов на отряд');
     }
   };
+  if (els.emoteBtn && els.emotePop) {
+    els.emoteBtn.onclick = () => { els.emotePop.hidden = !els.emotePop.hidden; };
+    els.emoteItems.forEach(btn => {
+      btn.onclick = () => {
+        const em = btn.dataset.rtsEmote;
+        els.emotePop.hidden = true;
+        if (!state || !em) return;
+        const c0 = state.buildings.find(b => b.owner === 0 && b.kind === 'citadel');
+        if (c0) state.effects.push({ kind: 'loot', x: c0.x, y: c0.y, text: em, color: '#fde047', ttl: 1.6, maxTtl: 1.6 });
+        pvpChannel?.sendEmote(em);
+        playSfx('place');
+      };
+    });
+  }
+  if (els.replayList) {
+    els.replayList.addEventListener('click', e => {
+      const btn = e.target.closest('[data-play-replay]');
+      if (!btn) return;
+      const rep = savedReplays[Number(btn.dataset.playReplay)];
+      if (!rep) return;
+      if (els.metaModal) els.metaModal.hidden = true;
+      if (els.preMatch) els.preMatch.hidden = true;
+      startNewMatch({
+        seed: rep.seed,
+        biome: rep.location,
+        aiArchetype: rep.aiArchetype,
+        commander: rep.commander,
+        vsBot: false,
+        recordCommands: false,
+      });
+      replayState = { log: rep.commandLog || [], cursor: 0, endTick: rep.endTick || 100 };
+      simSpeed = 2;
+      syncSpeedBtn();
+      setHint('🎬 Просмотр сохранённого повтора (×2)');
+    });
+  }
   if (els.quickMilitia) els.quickMilitia.onclick = () => quickTrain('militia');
   if (els.quickSaboteur) els.quickSaboteur.onclick = () => quickTrain('saboteur');
 
@@ -974,9 +1036,42 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
       onRemoteCommand: entry => {
         if (state && entry) applyRtsCommand(state, { ...entry, owner: 1 });
       },
+      onRemoteEmote: em => {
+        if (!state || !em) return;
+        const c1 = state.buildings.find(b => b.owner === 1 && b.kind === 'citadel');
+        if (c1) state.effects.push({ kind: 'loot', x: c1.x, y: c1.y, text: em, color: '#fca5a5', ttl: 1.6, maxTtl: 1.6 });
+      },
     });
     pvpChannel.start();
   };
+  if (els.pvpFindBtn) {
+    els.pvpFindBtn.onclick = () => {
+      mmHandle?.cancel?.();
+      mmHandle = startRtsMatchmaking({
+        trophies: meta.trophies || 0,
+        location: BIOMES[biomeIdx].id,
+        commander: commanderId,
+        db: window.firebaseDb || null,
+        botFallbackMs: 10000,
+        onStatus: msg => { if (els.pvpStatus) els.pvpStatus.textContent = msg; },
+        onMatched: m => {
+          if (m.mode === 'pvp') {
+            initPvpRoom(m.role, m.roomCode);
+          } else {
+            if (els.preMatch) els.preMatch.hidden = true;
+            startNewMatch({
+              seed: m.seed,
+              biome: m.location || BIOMES[biomeIdx].id,
+              aiArchetype: m.aiArchetype || 'imperial',
+              difficulty: m.difficulty || 'normal',
+              commander: commanderId,
+              vsBot: true,
+            });
+          }
+        },
+      });
+    };
+  }
   if (els.pvpCreateBtn) els.pvpCreateBtn.onclick = () => initPvpRoom('host', '');
   if (els.pvpJoinBtn) {
     els.pvpJoinBtn.onclick = () => {
@@ -1194,6 +1289,8 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     rafId = 0;
     heldKeys.clear();
     clearTimeout(alertTimer);
+    mmHandle?.cancel?.();
+    mmHandle = null;
     pvpChannel?.close?.();
     pvpChannel = null;
     state = null;

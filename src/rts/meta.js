@@ -325,3 +325,39 @@ export function claimDailyChallenge(meta, dayKey = getTodayKey()) {
   next.gold += 150;
   return { ok: true, reward: 150, meta: next };
 }
+
+export const RTS_REPLAYS_KEY = 'rtsReplaysV1';
+export const RTS_EMOTES = ['👍', '⚔️', '🔥', '😅'];
+
+export function loadRtsReplays(storage = typeof localStorage !== 'undefined' ? localStorage : null) {
+  try {
+    const raw = storage?.getItem(RTS_REPLAYS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.slice(0, 5) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveRtsReplay(replay, existingList = null, storage = typeof localStorage !== 'undefined' ? localStorage : null) {
+  if (!replay || !Array.isArray(replay.commandLog)) return loadRtsReplays(storage);
+  const base = Array.isArray(existingList) ? existingList.slice() : loadRtsReplays(storage);
+  const entry = {
+    id: replay.id || `rep_${Date.now()}`,
+    ts: replay.ts || Date.now(),
+    seed: replay.seed,
+    location: replay.location || replay.biome || 'valley',
+    aiArchetype: replay.aiArchetype || 'imperial',
+    commander: replay.commander || 'logist',
+    winner: replay.winner ?? 'draw',
+    duration: Math.round(Number(replay.duration) || 0),
+    endTick: Math.max(1, Number(replay.endTick) || 1),
+    commandLog: replay.commandLog.slice(0, 600),
+  };
+  const next = [entry, ...base.filter(r => r && r.id !== entry.id)].slice(0, 5);
+  try {
+    storage?.setItem(RTS_REPLAYS_KEY, JSON.stringify(next));
+  } catch {}
+  return next;
+}

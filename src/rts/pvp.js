@@ -21,6 +21,7 @@ export function createRtsPvpChannel({
   commander = 'logist',
   db = null,
   onRemoteCommand = null,
+  onRemoteEmote = null,
   onPeerReady = null,
   onStatus = null,
 } = {}) {
@@ -45,6 +46,12 @@ export function createRtsPvpChannel({
           commander: pkt.commander ?? 'logist',
           role: pkt.role,
         });
+      }
+      return;
+    }
+    if (pkt.type === 'emote' && pkt.owner !== myOwner) {
+      if (typeof onRemoteEmote === 'function') {
+        onRemoteEmote(pkt.emoteId);
       }
       return;
     }
@@ -123,11 +130,93 @@ export function createRtsPvpChannel({
       seq += 1;
       dispatch({ type: 'cmd', owner: myOwner, seq, entry });
     },
+    sendEmote(emoteId) {
+      if (closed || !emoteId) return;
+      dispatch({ type: 'emote', owner: myOwner, emoteId: String(emoteId) });
+    },
     close() {
       if (closed) return;
       closed = true;
       bc?.close?.();
       for (const off of listeners) off();
+    },
+  };
+}
+
+export function startRtsMatchmaking({
+  trophies = 0,
+  location = 'valley',
+  commander = 'logist',
+  db = null,
+  botFallbackMs = 10000,
+  onMatched = null,
+  onStatus = null,
+} = {}) {
+  let cancelled = false;
+  let timer = 0;
+  let queueRef = null;
+  const myId = `q_${Date.now()}_${(Math.random() * 1e5) | 0}`;
+
+  const emitStatus = (msg) => {
+    if (!cancelled && typeof onStatus === 'function') onStatus(msg);
+  };
+  const finish = (match) => {
+    if (cancelled) return;
+    cancelled = true;
+    clearTimeout(timer);
+    if (queueRef) { try { queueRef.remove?.(); } catch {} }
+    if (typeof onMatched === 'function') onMatched(match);
+  };
+
+  emitStatus('🔍 Поиск соперника...');
+
+  if (db && typeof db.ref === 'function') {
+    const qRoot = db.ref('rts_queue');
+    qRoot.once?.('value')?.then?.(snap => {
+      if (cancelled) return;
+      const all = snap?.val?.() || {};
+      const peerEntry = Object.entries(all).find(([k, v]) => (
+        k !== myId && v && !v.matched && Math.abs((v.trophies || 0) - trophies) <= 200
+      ));
+      if (peerEntry) {
+        const [peerId, peer] = peerEntry;
+        const code = newRtsRoomCode();
+        const seed = Date.now() & 0x7fffffff;
+        db.ref(`rts_queue/${peerId}`).update({ matched: true, roomCode: code, seed, location: peer.location || location });
+        finish({ mode: 'pvp', role: 'guest', roomCode: code, seed, location: peer.location || location });
+      } else {
+        queueRef = db.ref(`rts_queue/${myId}`);
+        queueRef.set?.({ trophies, location, commander, ts: Date.now(), matched: false });
+        const onVal = (s) => {
+          const v = s?.val?.();
+          if (v && v.matched && v.roomCode) {
+            queueRef.off?.('value', onVal);
+            finish({ mode: 'pvp', role: 'host', roomCode: v.roomCode, seed: v.seed, location: v.location || location });
+          }
+        };
+        queueRef.on?.('value', onVal);
+      }
+    })?.catch?.(() => {});
+  }
+
+  timer = setTimeout(() => {
+    const archetypes = ['imperial', 'raider', 'engineer'];
+    const arch = archetypes[(Math.random() * archetypes.length) | 0];
+    finish({
+      mode: 'bot_fallback',
+      seed: Date.now() & 0x7fffffff,
+      location,
+      aiArchetype: arch,
+      difficulty: trophies >= 250 ? 'hard' : 'normal',
+    });
+  }, Math.max(10, Number(botFallbackMs) || 10000));
+
+  return {
+    cancel() {
+      if (cancelled) return;
+      cancelled = true;
+      clearTimeout(timer);
+      if (queueRef) { try { queueRef.remove?.(); } catch {} }
     },
   };
 }

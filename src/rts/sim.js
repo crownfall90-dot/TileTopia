@@ -1539,3 +1539,28 @@ export function replayRtsMatch({ seed, biome = 'valley', aiArchetype = 'imperial
   }
   return state;
 }
+
+export function computeRtsStateHash(state) {
+  if (!state) return '00000000';
+  let h = 2166136261 >>> 0;
+  const mix = (n) => {
+    h ^= (Math.round(n) | 0);
+    h = Math.imul(h, 16777619) >>> 0;
+  };
+  mix(state.tick || 0);
+  for (const pl of (state.players || [])) {
+    mix(pl.wood || 0);
+    mix(pl.ore || 0);
+    mix(pl.gold || 0);
+    mix(pl.age || 1);
+  }
+  let bHp = 0;
+  for (const b of (state.buildings || [])) bHp += Math.max(0, Math.round(b.hp || 0));
+  let uHp = 0;
+  for (const u of (state.units || [])) uHp += Math.max(0, Math.round(u.hp || 0));
+  mix(state.buildings?.length || 0);
+  mix(bHp);
+  mix(state.units?.length || 0);
+  mix(uHp);
+  return h.toString(16).padStart(8, '0');
+}

@@ -51,6 +51,13 @@
             <button type="button" class="rts-quick-btn" id="rtsQuickMilitia" title="Быстро отправить Ополченцев">⚔️<small>40</small></button>
             <button type="button" class="rts-quick-btn" id="rtsQuickSaboteur" title="Быстро отправить Диверсантов">🧨<small>45</small></button>
             <button type="button" class="rts-quick-btn rts-stance-btn" id="rtsStanceBtn" title="Стойка армии: Штурм / Оборона / Рейд">⚔️<small>Штурм</small></button>
+            <button type="button" class="rts-quick-btn" id="rtsEmoteBtn" title="Боевая эмоция">💬<small>Эмо</small></button>
+            <div class="rts-emote-pop" id="rtsEmotePop" hidden>
+              <button type="button" data-rts-emote="👍">👍</button>
+              <button type="button" data-rts-emote="⚔️">⚔️</button>
+              <button type="button" data-rts-emote="🔥">🔥</button>
+              <button type="button" data-rts-emote="😅">😅</button>
+            </div>
           </div>
           <div class="rts-fab-col">
             <button type="button" class="rts-fab-btn rts-fs-btn" id="rtsFsBtn" title="На весь экран" aria-label="На весь экран">⛶</button>
@@ -117,6 +124,8 @@
               <div class="rts-quest-list" id="rtsQuestList"></div>
               <h4 class="rts-meta-sec">🎨 Скины Цитадели и Артерий</h4>
               <div class="rts-skin-grid" id="rtsSkinGrid"></div>
+              <h4 class="rts-meta-sec">🎬 Последние повторы</h4>
+              <div class="rts-replay-list" id="rtsReplayList"></div>
             </div>
           </div>
 
@@ -139,6 +148,7 @@
                 <small id="rtsDailyDesc"></small>
               </div>
               <div class="rts-pvp-row" id="rtsPvpRow" hidden>
+                <button type="button" class="rts-ai-pill on" id="rtsPvpFindBtn">🔍 Найти соперника</button>
                 <button type="button" class="rts-ai-pill" id="rtsPvpCreateBtn">Создать комнату</button>
                 <input type="text" id="rtsPvpCodeInput" class="rts-pvp-input" maxlength="6" placeholder="КОД" aria-label="Код комнаты">
                 <button type="button" class="rts-ai-pill" id="rtsPvpJoinBtn">Войти</button>
