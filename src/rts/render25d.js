@@ -331,8 +331,8 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
     ctx.stroke();
   }
 
-  // Animated Waterfall where river (x = 10..11) exits southern cliff!
-  const wfTop = gridToIso(10.5, GRID_H - 0.45);
+  // Animated Waterfall where river (x = 8..9) exits southern cliff!
+  const wfTop = gridToIso(8.5, GRID_H - 0.45);
   ctx.fillStyle = 'rgba(56, 189, 248, 0.78)';
   ctx.fillRect(wfTop.x - 14, wfTop.y - 2, 28, 25);
   ctx.strokeStyle = 'rgba(240, 249, 255, 0.85)';
@@ -434,9 +434,11 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
         ctx.arc(p.x + sx, p.y + sy, 1.5, 0, Math.PI * 2);
         ctx.fill();
       } else if (t === 'water') {
-        // Recessed riverbanks on NW (y-1) and NE (x-1) edges bordering land
+        // Recessed riverbanks on all 4 edges bordering land
         const nwLand = y > 0 && state.terrain[y - 1][x] !== 'water';
         const neLand = x > 0 && state.terrain[y][x - 1] !== 'water';
+        const seLand = y < GRID_H - 1 && state.terrain[y + 1][x] !== 'water';
+        const swLand = x < GRID_W - 1 && state.terrain[y][x + 1] !== 'water';
         if (nwLand) {
           ctx.strokeStyle = palette.sandB;
           ctx.lineWidth = 3.6;
@@ -453,13 +455,29 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
           ctx.lineTo(p.x + TILE_W * 0.5, p.y);
           ctx.stroke();
         }
+        if (seLand) {
+          ctx.strokeStyle = 'rgba(240, 249, 255, 0.35)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(p.x + TILE_W * 0.5, p.y);
+          ctx.lineTo(p.x, p.y + TILE_H * 0.5);
+          ctx.stroke();
+        }
+        if (swLand) {
+          ctx.strokeStyle = 'rgba(240, 249, 255, 0.35)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y + TILE_H * 0.5);
+          ctx.lineTo(p.x - TILE_W * 0.5, p.y);
+          ctx.stroke();
+        }
 
         // Deeper azure inner channel
         drawDiamond(ctx, p.x, p.y + 1, TILE_W * 0.64, TILE_H * 0.64);
         ctx.fillStyle = 'rgba(12, 74, 110, 0.34)';
         ctx.fill();
 
-        // Animated flowing current ribbons gliding southward
+        // Animated flowing current ribbons gliding southward + sun glint
         const flow = ((state.time * 18 + (h % 20)) % 18) - 9;
         ctx.strokeStyle = 'rgba(186, 230, 253, 0.52)';
         ctx.lineWidth = 1.6;
@@ -467,6 +485,14 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
         ctx.moveTo(p.x - 8 - flow * 0.35, p.y - 4 + flow * 0.25);
         ctx.lineTo(p.x + 6 - flow * 0.35, p.y + 3 + flow * 0.25);
         ctx.stroke();
+
+        const glint = Math.sin(state.time * 3.8 + h) * 0.5 + 0.5;
+        if (glint > 0.72) {
+          ctx.fillStyle = `rgba(255, 255, 255, ${(glint - 0.72) * 2.2})`;
+          ctx.beginPath();
+          ctx.arc(p.x - 4 + (h % 9), p.y - 2 + (h % 5), 1.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
 
         // River pebbles near bank or occasional lilypad with lotus
         if ((h & 7) === 2) {
@@ -653,7 +679,7 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
     } else if (item.kind === 'building') {
       const b = item.b;
       const p = gridToIso(b.x, b.y);
-      const col = state.players[b.owner].color;
+      const col = b.owner >= 0 ? state.players[b.owner].color : '#eab308';
 
       // Grounded contact shadow & team-colored isometric base aura
       if (b.kind !== 'bridge') {
@@ -672,11 +698,13 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
       const baseSize = b.kind === 'citadel' ? 88 : b.kind === 'bridge' ? 66 : 68;
       drawSpriteOrFallback(ctx, images, spriteKeyForBuilding(b), p.x, p.y + 8, baseSize * popScale, col);
 
-      // Always-visible HP Bar above every building (except roads)
-      const bw = b.kind === 'citadel' ? 58 : 38;
-      const bh = b.kind === 'citadel' ? 7 : 5;
-      const by = p.y - (b.kind === 'citadel' ? 56 : 40);
-      drawHpBar(ctx, p.x, by, bw, bh, b.hp, b.maxHp, b.owner === 0, b.kind === 'citadel' || b.hp < b.maxHp);
+      // Always-visible HP Bar above every building (except roads & permanent bridges)
+      if (!b.permanent) {
+        const bw = b.kind === 'citadel' ? 58 : 38;
+        const bh = b.kind === 'citadel' ? 7 : 5;
+        const by = p.y - (b.kind === 'citadel' ? 56 : 40);
+        drawHpBar(ctx, p.x, by, bw, bh, b.hp, b.maxHp, b.owner === 0, b.kind === 'citadel' || b.hp < b.maxHp);
+      }
 
       // Age III Citadel rising steam puffs & player Citadel skin aura
       if (b.kind === 'citadel') {
@@ -930,7 +958,7 @@ export function renderRtsMinimap(ctx, canvas, state, cam, mainW, mainH) {
   for (const b of state.buildings) {
     if (b.hp <= 0) continue;
     if (b.kind === 'road' || b.kind === 'bridge') {
-      ctx.fillStyle = b.supplied ? '#fbbf24' : '#94a3b8';
+      ctx.fillStyle = b.permanent ? '#fde047' : b.supplied ? '#fbbf24' : '#94a3b8';
       ctx.fillRect(b.x * cw + 1, b.y * ch + 1, Math.max(2, cw - 2), Math.max(2, ch - 2));
     } else {
       ctx.fillStyle = b.owner === 0 ? '#3b82f6' : '#ef4444';

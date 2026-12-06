@@ -202,3 +202,29 @@ test('RTS contested shrines, repairBuilding, and final-minute overdrive', async 
   rts.stepRts(state, 0.05);
   assert.equal(state.overdrive, true);
 });
+
+test('RTS winding river is 100% point-symmetric and central permanent bridge is equidistant', async () => {
+  const rts = await import('../src/rts/sim.js');
+  const state = rts.createRtsMatch({ seed: 123, vsBot: false });
+
+  for (let y = 0; y < rts.GRID_H; y++) {
+    for (let x = 0; x < rts.GRID_W; x++) {
+      const isWater = state.terrain[y][x] === 'water';
+      const mirrorWater = state.terrain[rts.GRID_H - 1 - y][rts.GRID_W - 1 - x] === 'water';
+      assert.equal(isWater, mirrorWater, `River symmetry at (${x},${y})`);
+    }
+  }
+
+  const permBridges = state.buildings.filter(b => b.permanent && b.kind === 'bridge');
+  assert.equal(permBridges.length, 4);
+
+  const c0 = state.buildings.find(b => b.owner === 0 && b.kind === 'citadel');
+  const c1 = state.buildings.find(b => b.owner === 1 && b.kind === 'citadel');
+  const minDist = c => Math.min(...permBridges.map(b => Math.abs(b.x - c.x) + Math.abs(b.y - c.y)));
+  assert.equal(minDist(c0), minDist(c1), 'Permanent bridge is equidistant from both Citadels');
+
+  // Permanent bridge survives Commander Barrage undamaged
+  state.players[0].energy = 100;
+  rts.castCommanderSkill(state, 0, 'barrage', 10, 6);
+  assert.ok(permBridges.every(b => b.hp === b.maxHp));
+});

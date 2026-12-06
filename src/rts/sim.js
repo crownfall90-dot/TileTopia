@@ -82,27 +82,27 @@ export const BUILDINGS = {
 export const UNITS = {
   militia: {
     id: 'militia', name: 'Ополченцы', icon: '⚔️', minAge: 1, count: 2,
-    cost: { wood: 20, ore: 0, gold: 40 }, hp: 145, speed: 1.5, dmg: 16, range: 0.75, cd: 0.85,
+    cost: { wood: 20, ore: 0, gold: 40 }, hp: 145, speed: 0.95, dmg: 16, range: 0.75, cd: 0.85,
     role: 'frontline', desc: 'Отряд из 2 бойцов ближнего боя',
   },
   saboteur: {
     id: 'saboteur', name: 'Диверсанты', icon: '🧨', minAge: 1, count: 2,
-    cost: { wood: 15, ore: 20, gold: 45 }, hp: 105, speed: 2.35, dmg: 15, roadBonus: 3.0, range: 0.75, cd: 0.75,
+    cost: { wood: 15, ore: 20, gold: 45 }, hp: 105, speed: 1.48, dmg: 15, roadBonus: 3.0, range: 0.75, cd: 0.75,
     role: 'saboteur', desc: 'Быстрые рейдеры · x3.0 урона дорогам, мостам и обозам!',
   },
   knight: {
     id: 'knight', name: 'Латники', icon: '🛡️', minAge: 2, count: 2,
-    cost: { wood: 20, ore: 50, gold: 65 }, hp: 340, speed: 1.32, dmg: 34, range: 0.8, cd: 0.9,
+    cost: { wood: 20, ore: 50, gold: 65 }, hp: 340, speed: 0.85, dmg: 34, range: 0.8, cd: 0.9,
     role: 'heavy', desc: 'Тяжёлая броня II эпохи для прорыва башен',
   },
   engineer: {
     id: 'engineer', name: 'Инженер', icon: '🔧', minAge: 2, count: 1,
-    cost: { wood: 25, ore: 20, gold: 40 }, hp: 190, speed: 1.65, healRate: 36, range: 0.9, cd: 0.8,
+    cost: { wood: 25, ore: 20, gold: 40 }, hp: 190, speed: 1.05, healRate: 36, range: 0.9, cd: 0.8,
     role: 'engineer', desc: 'Чинит повреждённые мосты, башни и Цитадель',
   },
   golem: {
     id: 'golem', name: 'Паровой голем', icon: '🤖', minAge: 3, count: 1,
-    cost: { wood: 45, ore: 105, gold: 115 }, hp: 960, speed: 0.95, dmg: 92, bldgBonus: 1.7, range: 0.95, cd: 1.25,
+    cost: { wood: 45, ore: 105, gold: 115 }, hp: 960, speed: 0.62, dmg: 92, bldgBonus: 1.7, range: 0.95, cd: 1.25,
     role: 'siege', desc: 'Осадный гигант III эпохи · сокрушает укрепления',
   },
 };
@@ -139,11 +139,14 @@ export function createRtsMatch({ seed = 'arteries-1v1', biome = 'valley', vsBot 
   const rnd = rng(sNum);
   const terrain = Array.from({ length: GRID_H }, () => Array(GRID_W).fill('grass'));
 
-  // River winding vertically near the center (x = 10..11)
+  // 100% point-symmetric winding S-curve river around the center
+  const RIVER_COLS = [
+    [12, 13], [12, 13], [11, 12], [11, 12], [10, 11], [9, 10],
+    [10, 11], [10, 11],
+    [11, 12], [10, 11], [9, 10], [9, 10], [8, 9], [8, 9],
+  ];
   for (let y = 0; y < GRID_H; y++) {
-    const rx = 10 + (y >= 4 && y <= 9 ? 1 : 0);
-    terrain[y][rx] = 'water';
-    if (y % 4 === 1 && rx + 1 < GRID_W - 4) terrain[y][rx + 1] = 'water';
+    for (const rx of RIVER_COLS[y]) terrain[y][rx] = 'water';
   }
 
   // Symmetric resource clusters so 1v1 is 100% fair!
@@ -175,11 +178,10 @@ export function createRtsMatch({ seed = 'arteries-1v1', biome = 'valley', vsBot 
     if (terrain[sy][sx] === 'grass') stampMirror(sx, sy, rnd() < 0.55 ? 'forest' : 'sand');
   }
 
-  // Clear natural shallow bridges / river approaches at y = 3 and y = 10
-  for (const fy of [3, 10]) {
-    for (let x = 9; x <= 12; x++) {
-      if (terrain[fy][x] === 'water' && x !== 10 && x !== 11) terrain[fy][x] = 'sand';
-    }
+  // Sandy approaches to the permanent central bridge (y = 6..7)
+  for (const fy of [6, 7]) {
+    if (terrain[fy][9] === 'grass') terrain[fy][9] = 'sand';
+    if (terrain[fy][12] === 'grass') terrain[fy][12] = 'sand';
   }
 
   const state = {
@@ -239,11 +241,13 @@ export function createRtsMatch({ seed = 'arteries-1v1', biome = 'valley', vsBot 
   placeBuildingInternal(state, 1, 'road', GRID_W - 5, 3);
   placeBuildingInternal(state, 1, 'road', GRID_W - 4, 4);
 
-  // Pre-built neutral/contested wooden bridges on one crossing so early raids can start immediately,
-  // while the second crossing invites building your own strategic bridge!
-  for (let x = 9; x <= 12; x++) {
-    if (state.terrain[10][x] === 'water') placeBuildingInternal(state, 0, 'bridge', x, 10);
-    if (state.terrain[3][x] === 'water') placeBuildingInternal(state, 1, 'bridge', x, 3);
+  // ONE permanent, indestructible central stone bridge equidistant (dist=10) from both Citadels
+  for (const [bx, by] of [[10, 6], [11, 6], [10, 7], [11, 7]]) {
+    const br = placeBuildingInternal(state, -1, 'bridge', bx, by);
+    br.permanent = true;
+    br.hp = 99999;
+    br.maxHp = 99999;
+    br.supplied = true;
   }
 
   recomputeAllSupply(state);
@@ -557,7 +561,7 @@ export function castCommanderSkill(state, owner, skillId, x, y) {
     }
     let roadBroken = false;
     for (const b of state.buildings) {
-      if (b.hp > 0 && b.owner !== owner && Math.hypot(b.x - x, b.y - y) <= spec.radius) {
+      if (b.hp > 0 && !b.permanent && b.owner >= 0 && b.owner !== owner && Math.hypot(b.x - x, b.y - y) <= spec.radius) {
         b.hp -= spec.dmg;
         if (b.hp <= 0) roadBroken = true;
       }
@@ -580,8 +584,8 @@ export function recomputeAllSupply(state) {
     const roadSet = new Set();
     for (const b of state.buildings) {
       if (b.hp <= 0) continue;
-      // Bridges can be used by their owner (or anyone for troop movement, owner for supply network)
-      if (b.owner === owner && (b.kind === 'road' || b.kind === 'bridge' || b.kind === 'citadel')) {
+      // Bridges can be used by their owner, plus neutral permanent bridges are open to both sides
+      if ((b.owner === owner || (b.permanent && b.kind === 'bridge')) && (b.kind === 'road' || b.kind === 'bridge' || b.kind === 'citadel')) {
         roadSet.add(cellKey(b.x, b.y));
       }
     }
@@ -771,10 +775,10 @@ export function stepRts(state, dt = TICK_DT) {
         }
       }
       if (c0 > c1) {
-        sh.capture = Math.min(1, sh.capture + 0.28 * dt);
+        sh.capture = Math.min(1, sh.capture + 0.5 * dt);
         if (sh.capture >= 1) sh.owner = 0;
       } else if (c1 > c0) {
-        sh.capture = Math.max(-1, sh.capture - 0.28 * dt);
+        sh.capture = Math.max(-1, sh.capture - 0.5 * dt);
         if (sh.capture <= -1) sh.owner = 1;
       }
       if (sh.owner !== null) {
@@ -885,7 +889,7 @@ export function stepRts(state, dt = TICK_DT) {
       // Verify road cell ahead still exists!
       const [nx, ny] = c.path[c.seg];
       const roadAhead = getBuildingAt(state, nx, ny);
-      if (!roadAhead || roadAhead.owner !== c.owner) {
+      if (!roadAhead || (roadAhead.owner !== c.owner && !(roadAhead.permanent && roadAhead.kind === 'bridge'))) {
         c.hp = 0;
         break;
       }
@@ -1019,7 +1023,7 @@ export function stepRts(state, dt = TICK_DT) {
     // Pick best enemy building (Saboteurs prefer Bridges/Roads/Extractors; Siege/Heavy prefer Towers/Citadel)
     let bestBldg = null, bestScore = Infinity;
     for (const eb of state.buildings) {
-      if (eb.hp <= 0 || eb.owner === u.owner) continue;
+      if (eb.hp <= 0 || eb.permanent || eb.owner < 0 || eb.owner === u.owner) continue;
       const d = Math.hypot(eb.x - u.x, eb.y - u.y);
       let weight = d;
       if (spec.role === 'saboteur') {
@@ -1103,7 +1107,7 @@ function stepAiCommander(state, owner, dt) {
   const ai = state.players[owner];
   ai.aiTimer -= dt;
   if (ai.aiTimer > 0) return;
-  ai.aiTimer = state.time < 12 ? 1.85 : (state.difficulty === 'hard' ? 1.7 : 2.5);
+  ai.aiTimer = state.time < 12 ? 1.5 : (state.difficulty === 'hard' ? 1.7 : 2.5);
 
   const myBldgs = state.buildings.filter(b => b.hp > 0 && b.owner === owner);
   const countOf = k => myBldgs.filter(b => b.kind === k).length;
@@ -1152,7 +1156,7 @@ function stepAiCommander(state, owner, dt) {
 
   // 6. Use Commander Barrage on player's bridge or tower when energy >= 65
   if (ai.energy >= 65) {
-    const enemyTarget = state.buildings.find(b => b.hp > 0 && b.owner !== owner && (b.kind === 'tower' || b.kind === 'bridge' || b.kind === 'mortar'));
+    const enemyTarget = state.buildings.find(b => b.hp > 0 && !b.permanent && b.owner >= 0 && b.owner !== owner && (b.kind === 'tower' || b.kind === 'bridge' || b.kind === 'mortar'));
     if (enemyTarget) castCommanderSkill(state, owner, 'barrage', enemyTarget.x, enemyTarget.y);
   }
 }
