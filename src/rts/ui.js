@@ -2,6 +2,7 @@
 import {
   AGES, BUILDINGS, UNITS, SKILLS, AI_ARCHETYPES, GRID_W, GRID_H,
   createRtsMatch, stepRts, buildStructure, demolishBuilding, upgradeAge, trainSquad, castCommanderSkill, applyRtsCommand, autoConnectRoads,
+  repairBuilding, setRallyPoint, getBuildingAt,
 } from './sim.js';
 import { createSpriteBank, gridToIso, screenToGrid, renderRtsFrame, renderRtsMinimap } from './render25d.js';
 import {
@@ -92,6 +93,8 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     tab: 'build', // 'build' | 'units' | 'skills'
     selectedBuild: 'lumber',
     selectedSkill: null,
+    selectedBuildingId: null,
+    settingRally: false,
     hoverCell: null,
     cam: { x: 0, y: 0, zoom: 0.92 },
   };
@@ -146,6 +149,13 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     questList: root.querySelector('#rtsQuestList'),
     skinGrid: root.querySelector('#rtsSkinGrid'),
     alertBanner: root.querySelector('#rtsAlert'),
+    inspectBar: root.querySelector('#rtsInspectBar'),
+    inspTitle: root.querySelector('#rtsInspTitle'),
+    inspRepair: root.querySelector('#rtsInspRepair'),
+    inspConnect: root.querySelector('#rtsInspConnect'),
+    inspRally: root.querySelector('#rtsInspRally'),
+    inspDemolish: root.querySelector('#rtsInspDemolish'),
+    inspClose: root.querySelector('#rtsInspClose'),
     metaClose: root.querySelector('#rtsMetaClose'),
     backBtn: root.querySelector('#rtsBackBtn'),
     homeBtn: root.querySelector('#rtsHomeBtn'),
@@ -229,6 +239,28 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     if (!els.speedBtn) return;
     els.speedBtn.textContent = `×${simSpeed}`;
     els.speedBtn.classList.toggle('fast', simSpeed > 1);
+  }
+
+  function syncInspectBar() {
+    if (!els.inspectBar || !state) return;
+    const b = uiState.selectedBuildingId
+      ? state.buildings.find(x => x.hp > 0 && x.id === uiState.selectedBuildingId)
+      : null;
+    if (!b) {
+      uiState.selectedBuildingId = null;
+      els.inspectBar.hidden = true;
+      return;
+    }
+    const spec = BUILDINGS[b.kind] || { name: b.kind };
+    const isMine = b.owner === 0;
+    els.inspectBar.hidden = false;
+    if (els.inspTitle) {
+      els.inspTitle.textContent = `${spec.name} · ${Math.ceil(b.hp)}/${b.maxHp} HP${isMine && !b.supplied && b.kind !== 'wall' && b.kind !== 'bridge' ? ' · ⚡Нет дороги' : ''}`;
+    }
+    if (els.inspRepair) els.inspRepair.hidden = !isMine || b.hp >= b.maxHp;
+    if (els.inspConnect) els.inspConnect.hidden = !isMine || b.supplied || b.kind === 'road' || b.kind === 'bridge' || b.kind === 'wall';
+    if (els.inspRally) els.inspRally.hidden = !isMine || (b.kind !== 'barracks' && b.kind !== 'citadel');
+    if (els.inspDemolish) els.inspDemolish.hidden = !isMine || b.kind === 'citadel';
   }
 
   function renderTutBanner() {
@@ -330,7 +362,8 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     els.energy.textContent = Math.floor(me.energy);
 
     const left = state.maxTime - state.time;
-    els.timer.textContent = state.suddenDeath ? '⚡ ШТУРМ!' : fmtTime(left);
+    els.timer.textContent = state.suddenDeath ? '⚡ ШТУРМ!' : state.overdrive ? `⚡×1.5 ${fmtTime(left)}` : fmtTime(left);
+    syncInspectBar();
 
     const c0 = state.buildings.find(b => b.owner === 0 && b.kind === 'citadel');
     const c1 = state.buildings.find(b => b.owner === 1 && b.kind === 'citadel');
@@ -482,6 +515,16 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     const tx = Math.round(gx);
     const ty = Math.round(gy);
 
+    if (uiState.settingRally) {
+      const res = setRallyPoint(state, 0, tx, ty);
+      uiState.settingRally = false;
+      if (res.ok) {
+        playSfx('score');
+        setHint('🚩 Точка сбора установлена!');
+      }
+      return;
+    }
+
     if (uiState.tab === 'skills' && uiState.selectedSkill) {
       const res = castCommanderSkill(state, 0, uiState.selectedSkill, gx, gy);
       if (res.ok) {
@@ -502,22 +545,35 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
         playSfx('place');
         setHint('Постройка разобрана · возвращено 50% ресурсов');
         renderDeckCards();
+        syncInspectBar();
       } else {
         setHint('Нажмите на свою постройку (кроме Цитадели) для сноса');
       }
       return;
     }
 
+    const existing = getBuildingAt(state, tx, ty);
+    if (existing) {
+      uiState.selectedBuildingId = existing.id;
+      syncInspectBar();
+      return;
+    }
+    uiState.selectedBuildingId = null;
+    syncInspectBar();
+
     if (uiState.tab === 'build' && uiState.selectedBuild) {
-      const res = buildStructure(state, 0, uiState.selectedBuild, tx, ty);
+      const kindToBuild = (uiState.selectedBuild === 'road' && state.terrain[ty]?.[tx] === 'water')
+        ? 'bridge'
+        : uiState.selectedBuild;
+      const res = buildStructure(state, 0, kindToBuild, tx, ty);
       if (res.ok) {
         playSfx('place');
-        const b = BUILDINGS[uiState.selectedBuild];
+        const b = BUILDINGS[kindToBuild];
         setHint(b.harvest && !res.building.supplied
           ? `${b.name} построена! Протяните к ней дорогу 🛤️ от Цитадели для обозов!`
           : `${b.name} построена!`);
-        if (uiState.selectedBuild === 'lumber' || uiState.selectedBuild === 'mine' || uiState.selectedBuild === 'farm') advanceTut(0);
-        else if (uiState.selectedBuild === 'road' || uiState.selectedBuild === 'bridge') advanceTut(1);
+        if (kindToBuild === 'lumber' || kindToBuild === 'mine' || kindToBuild === 'farm') advanceTut(0);
+        else if (kindToBuild === 'road' || kindToBuild === 'bridge') advanceTut(1);
         renderDeckCards();
       } else {
         const reasons = {
@@ -668,6 +724,65 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
   };
   if (els.quickMilitia) els.quickMilitia.onclick = () => quickTrain('militia');
   if (els.quickSaboteur) els.quickSaboteur.onclick = () => quickTrain('saboteur');
+
+  if (els.inspClose) {
+    els.inspClose.onclick = () => { uiState.selectedBuildingId = null; syncInspectBar(); };
+  }
+  if (els.inspRepair) {
+    els.inspRepair.onclick = () => {
+      if (!state || replayState) return;
+      const b = state.buildings.find(x => x.hp > 0 && x.id === uiState.selectedBuildingId);
+      if (!b) return;
+      const res = repairBuilding(state, 0, b.x, b.y);
+      if (res.ok) {
+        playSfx('score');
+        syncInspectBar();
+        updateTopHud();
+        setHint('🔧 Постройка отремонтирована!');
+      } else {
+        setHint('Нужно 20 🌲 и 15 🪙 для ремонта');
+      }
+    };
+  }
+  if (els.inspConnect) {
+    els.inspConnect.onclick = () => {
+      if (!state || replayState) return;
+      const b = state.buildings.find(x => x.hp > 0 && x.id === uiState.selectedBuildingId);
+      if (!b) return;
+      const res = autoConnectRoads(state, 0, b);
+      if (res.ok) {
+        playSfx('place');
+        advanceTut(1);
+        syncInspectBar();
+        updateTopHud();
+        setHint('🛤️ Дорога к зданию проложена!');
+      } else {
+        setHint('Не хватает дерева или нет пути для дороги');
+      }
+    };
+  }
+  if (els.inspRally) {
+    els.inspRally.onclick = () => {
+      uiState.settingRally = true;
+      setHint('🚩 Нажмите на любую точку карты для установки точки сбора!');
+    };
+  }
+  if (els.inspDemolish) {
+    els.inspDemolish.onclick = () => {
+      if (!state || replayState) return;
+      const b = state.buildings.find(x => x.hp > 0 && x.id === uiState.selectedBuildingId);
+      if (!b) return;
+      const res = demolishBuilding(state, 0, b.x, b.y);
+      if (res.ok) {
+        playSfx('place');
+        uiState.selectedBuildingId = null;
+        syncInspectBar();
+        renderDeckCards();
+        updateTopHud();
+        setHint('Постройка разобрана · возвращено 50% ресурсов');
+      }
+    };
+  }
   if (els.zoomInBtn) els.zoomInBtn.onclick = () => { uiState.cam.zoom = clampZoom(uiState.cam.zoom * 1.18); };
   if (els.zoomOutBtn) els.zoomOutBtn.onclick = () => { uiState.cam.zoom = clampZoom(uiState.cam.zoom * 0.84); };
   if (els.biomeBtn) {
@@ -845,6 +960,9 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     uiState.tab = 'build';
     uiState.selectedBuild = 'lumber';
     uiState.selectedSkill = null;
+    uiState.selectedBuildingId = null;
+    uiState.settingRally = false;
+    syncInspectBar();
     centerOnPlayerCitadel();
     renderTutBanner();
     renderDeckCards();

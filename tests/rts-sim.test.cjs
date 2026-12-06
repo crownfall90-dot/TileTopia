@@ -176,3 +176,29 @@ test('RTS autoConnectRoads connects an unsupplied extractor in 1 call', async ()
   assert.equal(autoRes.connected, true);
   assert.equal(built.building.supplied, true);
 });
+
+test('RTS contested shrines, repairBuilding, and final-minute overdrive', async () => {
+  const rts = await import('../src/rts/sim.js');
+  const state = rts.createRtsMatch({ seed: 555, vsBot: false });
+  state.players[0].wood = 300;
+  state.players[0].gold = 300;
+
+  // Repair damaged building
+  const twr = rts.buildStructure(state, 0, 'tower', 5, 9);
+  assert.equal(twr.ok, true);
+  twr.building.hp = 100;
+  const rep = rts.repairBuilding(state, 0, 5, 9);
+  assert.equal(rep.ok, true);
+  assert.ok(twr.building.hp > 100);
+  assert.ok(state.commandLog.some(e => e.cmd === 'repair'));
+
+  // Capture contested shrine #1 at (8, 3)
+  state.units.push({ id: 9991, owner: 0, kind: 'militia', x: 8, y: 3, hp: 100, maxHp: 100, cd: 0 });
+  for (let i = 0; i < 80; i++) rts.stepRts(state, 0.05);
+  assert.equal(state.shrines[0].owner, 0);
+
+  // Final-minute overdrive
+  state.time = state.maxTime - 59;
+  rts.stepRts(state, 0.05);
+  assert.equal(state.overdrive, true);
+});

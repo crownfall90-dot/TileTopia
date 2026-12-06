@@ -191,10 +191,15 @@ export function createRtsMatch({ seed = 'arteries-1v1', biome = 'valley', vsBot 
     tick: 0,
     time: 0,
     maxTime: MATCH_DURATION,
+    overdrive: false,
     suddenDeath: false,
     winner: null, // null | 0 | 1 | 'draw'
     nextId: 1,
     terrain,
+    shrines: [
+      { id: 1, x: 8, y: 3, owner: null, capture: 0, radius: 2.2 },
+      { id: 2, x: 13, y: 10, owner: null, capture: 0, radius: 2.2 },
+    ],
     players: [
       {
         id: 0, name: 'Вы', color: '#3b82f6', age: 1,
@@ -437,6 +442,21 @@ export function setRallyPoint(state, owner, x, y) {
   state.players[owner].rally = { x: Math.round(x), y: Math.round(y) };
   logCmd(state, owner, 'rally', { x: Math.round(x), y: Math.round(y) });
   return { ok: true, rally: state.players[owner].rally };
+}
+
+export function repairBuilding(state, owner, x, y) {
+  const b = getBuildingAt(state, x, y);
+  if (!b || b.owner !== owner) return { ok: false, reason: 'not_found' };
+  if (b.hp >= b.maxHp) return { ok: false, reason: 'full_hp' };
+  const pl = state.players[owner];
+  if (pl.wood < 20 || pl.gold < 15) return { ok: false, reason: 'no_resources' };
+  pl.wood -= 20;
+  pl.gold -= 15;
+  const heal = Math.round(b.maxHp * 0.45);
+  b.hp = Math.min(b.maxHp, b.hp + heal);
+  state.effects.push({ kind: 'loot', x, y, text: `+${heal} 🔧`, color: '#4ade80', ttl: 0.9, maxTtl: 0.9 });
+  logCmd(state, owner, 'repair', { x, y });
+  return { ok: true, hp: b.hp };
 }
 
 export function upgradeAge(state, owner) {
@@ -716,12 +736,13 @@ export function stepRts(state, dt = TICK_DT) {
 
   state.tick += 1;
   state.time += dt;
+  state.overdrive = state.time >= state.maxTime - 60;
   if (state.time >= state.maxTime && !state.suddenDeath) {
     state.suddenDeath = true;
   }
 
-  // 1. Passive HQ trickles + Commander energy + flare countdown
-  const trickleMult = state.suddenDeath ? 2.0 : 1.0;
+  // 1. Passive HQ trickles + Commander energy + flare countdown + Overdrive
+  const trickleMult = state.suddenDeath ? 2.0 : state.overdrive ? 1.5 : 1.0;
   for (const pl of state.players) {
     pl.wood += 1.6 * dt * trickleMult;
     pl.gold += 1.8 * dt * trickleMult;
@@ -735,6 +756,32 @@ export function stepRts(state, dt = TICK_DT) {
       // Sudden death drains Citadels slowly, forcing decisive climax
       const cit = state.buildings.find(b => b.hp > 0 && b.owner === pl.id && b.kind === 'citadel');
       if (cit) cit.hp -= 18 * dt;
+    }
+  }
+
+  // 1b. Contested Bridge Shrines capture & income
+  if (Array.isArray(state.shrines)) {
+    for (const sh of state.shrines) {
+      let c0 = 0, c1 = 0;
+      for (const u of state.units) {
+        if (u.hp <= 0) continue;
+        if (Math.hypot(u.x - sh.x, u.y - sh.y) <= sh.radius) {
+          if (u.owner === 0) c0++;
+          else c1++;
+        }
+      }
+      if (c0 > c1) {
+        sh.capture = Math.min(1, sh.capture + 0.28 * dt);
+        if (sh.capture >= 1) sh.owner = 0;
+      } else if (c1 > c0) {
+        sh.capture = Math.max(-1, sh.capture - 0.28 * dt);
+        if (sh.capture <= -1) sh.owner = 1;
+      }
+      if (sh.owner !== null) {
+        const spl = state.players[sh.owner];
+        spl.gold += 5 * dt;
+        spl.energy = Math.min(spl.maxEnergy, spl.energy + 2.5 * dt);
+      }
     }
   }
 
@@ -830,7 +877,7 @@ export function stepRts(state, dt = TICK_DT) {
   const nextCarts = [];
   for (const c of state.carts) {
     if (c.hp <= 0) continue;
-    const speed = state.players[c.owner].age >= 3 ? 2.4 : 1.75;
+    const speed = (state.players[c.owner].age >= 3 ? 2.4 : 1.75) * (state.overdrive ? 1.4 : 1.0);
     c.t += speed * dt;
     while (c.t >= 1 && c.seg < c.path.length - 1) {
       c.t -= 1;
@@ -872,11 +919,17 @@ export function stepRts(state, dt = TICK_DT) {
         for (const u of state.units) {
           if (u.hp > 0 && u.owner !== p.owner && Math.hypot(u.x - p.tx, u.y - p.ty) <= p.splash) {
             u.hp -= p.dmg;
+            u.hitFlash = 0.14;
+            state.effects.push({ kind: 'dmg', x: u.x, y: u.y, text: `-${p.dmg}`, color: '#fca5a5', ttl: 0.6, maxTtl: 0.6 });
           }
         }
       } else {
         const tgt = state.units.find(u => u.id === p.targetId && u.hp > 0);
-        if (tgt) tgt.hp -= p.dmg;
+        if (tgt) {
+          tgt.hp -= p.dmg;
+          tgt.hitFlash = 0.14;
+          state.effects.push({ kind: 'dmg', x: tgt.x, y: tgt.y, text: `-${p.dmg}`, color: '#fca5a5', ttl: 0.6, maxTtl: 0.6 });
+        }
       }
     } else {
       liveProj.push(p);
@@ -1114,6 +1167,7 @@ export function applyRtsCommand(state, entry) {
     if (cmd === 'train') return trainSquad(state, owner, args.unitId);
     if (cmd === 'skill') return castCommanderSkill(state, owner, args.skillId, args.x, args.y);
     if (cmd === 'rally') return setRallyPoint(state, owner, args.x, args.y);
+    if (cmd === 'repair') return repairBuilding(state, owner, args.x, args.y);
     return { ok: false, reason: 'unknown_cmd' };
   } finally {
     state.recordCommands = prevRec;

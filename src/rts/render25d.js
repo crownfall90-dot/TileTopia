@@ -486,14 +486,15 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
         }
       }
 
-      // Build placement green highlight overlay!
+      // Build placement green highlight overlay! (Smart Road also highlights buildable Bridge water!)
       if (uiState.selectedBuild && uiState.selectedBuild !== '_demolish') {
-        const ok = canPlaceBuilding(state, 0, uiState.selectedBuild, x, y).ok;
+        const ok = canPlaceBuilding(state, 0, uiState.selectedBuild, x, y).ok
+          || (uiState.selectedBuild === 'road' && t === 'water' && canPlaceBuilding(state, 0, 'bridge', x, y).ok);
         if (ok) {
           drawDiamond(ctx, p.x, p.y, TILE_W - 4, TILE_H - 3);
-          ctx.fillStyle = 'rgba(74, 222, 128, 0.28)';
+          ctx.fillStyle = t === 'water' ? 'rgba(56, 189, 248, 0.34)' : 'rgba(74, 222, 128, 0.28)';
           ctx.fill();
-          ctx.strokeStyle = 'rgba(134, 239, 172, 0.85)';
+          ctx.strokeStyle = t === 'water' ? 'rgba(125, 211, 252, 0.9)' : 'rgba(134, 239, 172, 0.85)';
           ctx.lineWidth = 1.4;
           ctx.stroke();
         }
@@ -573,7 +574,35 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
     }
   }
 
-  // 4b. Shattered Ruins from destroyed buildings
+  // 4b. Contested Bridge Shrines
+  if (Array.isArray(state.shrines)) {
+    for (const sh of state.shrines) {
+      const sp = gridToIso(sh.x, sh.y);
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+      ctx.beginPath();
+      ctx.ellipse(sp.x, sp.y + 2, 22, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = sh.owner === 0 ? '#38bdf8' : sh.owner === 1 ? '#f87171' : '#fbbf24';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(sp.x, sp.y + 2, 20, 10, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      if (Math.abs(sh.capture) > 0.02) {
+        ctx.strokeStyle = sh.capture > 0 ? '#60a5fa' : '#fb7185';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.ellipse(sp.x, sp.y + 2, 24, 13, 0, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * Math.abs(sh.capture));
+        ctx.stroke();
+      }
+      ctx.font = '14px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(sh.owner === 0 ? '👑' : sh.owner === 1 ? '🏴' : '🪙', sp.x, sp.y - 6 + Math.sin(state.time * 3 + sh.id) * 2);
+      ctx.restore();
+    }
+  }
+
+  // 4c. Shattered Ruins from destroyed buildings
   if (Array.isArray(state.ruins)) {
     for (const r of state.ruins) {
       const rp = gridToIso(r.x, r.y);
@@ -708,7 +737,45 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
     }
   }
 
-  // 6b. Ghost Building Preview + Supply Artery Connection Line on hover
+  // 6b. Selected Building Highlight & Range Ring + Visible Rally Flag
+  if (uiState.selectedBuildingId) {
+    const sb = state.buildings.find(b => b.hp > 0 && b.id === uiState.selectedBuildingId);
+    if (sb) {
+      const sp = gridToIso(sb.x, sb.y);
+      ctx.save();
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.ellipse(sp.x, sp.y + 2, 28 + Math.sin(state.time * 5) * 2, 15, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      const spec = BUILDINGS[sb.kind];
+      if (spec?.range) {
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.55)';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.ellipse(sp.x, sp.y, spec.range * TILE_W * 0.5, spec.range * TILE_H * 0.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+  const rally = state.players[0]?.rally;
+  if (rally) {
+    const rp = gridToIso(rally.x, rally.y);
+    ctx.save();
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(rp.x, rp.y + 2, 16, 9, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.font = '18px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('🚩', rp.x, rp.y - 6 + Math.sin(state.time * 4) * 1.5);
+    ctx.restore();
+  }
+
+  // 6c. Ghost Building Preview + Supply Artery Connection Line on hover
   if (uiState.selectedBuild && uiState.selectedBuild !== '_demolish' && uiState.hoverCell) {
     const hx = uiState.hoverCell.x, hy = uiState.hoverCell.y;
     const hp = gridToIso(hx, hy);
@@ -747,18 +814,23 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
     ctx.restore();
   }
 
-  // 7. Projectiles (Arrows, Bolts, Parabolic Mortar Shells)
+  // 7. Projectiles (Arrows, Bolts, Parabolic Mortar Shells with ground shadow)
   for (const pr of state.projectiles) {
     const a = gridToIso(pr.x, pr.y);
     const b = gridToIso(pr.tx, pr.ty);
     const t = pr.progress;
-    const arc = pr.splash > 0 ? Math.sin(t * Math.PI) * 38 : Math.sin(t * Math.PI) * 12;
-    const px = a.x + (b.x - a.x) * t;
-    const py = a.y - 18 + (b.y - a.y) * t - arc;
-
+    const gx = a.x + (b.x - a.x) * t;
+    const gy = a.y + (b.y - a.y) * t;
+    const arc = pr.splash > 0 ? Math.sin(t * Math.PI) * 52 : Math.sin(t * Math.PI) * 12;
+    if (pr.splash > 0) {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+      ctx.beginPath();
+      ctx.ellipse(gx, gy, 5, 2.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.fillStyle = pr.splash > 0 ? '#fb923c' : '#fde047';
     ctx.beginPath();
-    ctx.arc(px, py, pr.splash > 0 ? 4.8 : 3.0, 0, Math.PI * 2);
+    ctx.arc(gx, gy - 18 - arc, pr.splash > 0 ? 5.2 : 3.0, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -804,13 +876,17 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
       ctx.beginPath();
       ctx.arc(p.x, p.y - 8, r, 0, Math.PI * 2);
       ctx.fill();
-    } else if (ef.kind === 'loot' || ef.kind === 'age_up') {
+    } else if (ef.kind === 'loot' || ef.kind === 'age_up' || ef.kind === 'dmg') {
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.font = ef.kind === 'age_up' ? 'bold 14px sans-serif' : 'bold 12px sans-serif';
+      ctx.font = ef.kind === 'age_up' ? 'bold 14px sans-serif' : ef.kind === 'dmg' ? 'bold 11px sans-serif' : 'bold 12px sans-serif';
       ctx.textAlign = 'center';
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = 'rgba(8, 15, 30, 0.88)';
+      const dy = p.y - 24 - (1 - alpha) * 22;
+      ctx.strokeText(ef.text, p.x, dy);
       ctx.fillStyle = ef.color || '#fde047';
-      ctx.fillText(ef.text, p.x, p.y - 24 - (1 - alpha) * 22);
+      ctx.fillText(ef.text, p.x, dy);
       ctx.restore();
     }
   }

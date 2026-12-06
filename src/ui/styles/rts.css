@@ -624,6 +624,48 @@
 }
 .rts-quick-btn.dim { opacity: 0.45; }
 
+.rts-inspect {
+  position: absolute;
+  bottom: 112px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(10, 18, 36, 0.92);
+  border: 1.5px solid rgba(253, 224, 71, 0.72);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.58);
+  backdrop-filter: blur(8px);
+  max-width: min(540px, 86vw);
+}
+.rts-inspect[hidden] { display: none !important; }
+.rts-insp-title {
+  font: 800 11.5px var(--f-body);
+  color: #fef3c7;
+  white-space: nowrap;
+}
+.rts-insp-btns {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.rts-insp-btns button {
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(30, 41, 59, 0.92);
+  color: #f8fafc;
+  font: 700 11px var(--f-body);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.rts-insp-btns button:hover {
+  border-color: #fbbf24;
+}
+
 /* Home screen Living Arteries featured launch banner */
 .menu-rts-banner {
   width: 100%;
