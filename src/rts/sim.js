@@ -160,15 +160,20 @@ export const UNITS = {
     cost: { wood: 20, ore: 0, gold: 40 }, hp: 145, speed: 0.95, dmg: 16, range: 0.75, cd: 0.85,
     role: 'frontline', desc: 'Отряд из 2 бойцов ближнего боя',
   },
+  archer: {
+    id: 'archer', name: 'Лучники', icon: '🏹', minAge: 1, count: 2,
+    cost: { wood: 30, ore: 0, gold: 45 }, hp: 95, speed: 0.92, dmg: 18, range: 2.8, cd: 0.95,
+    role: 'ranged', desc: 'Дальний бой поверх стен и моста · слабы против Латников',
+  },
   saboteur: {
     id: 'saboteur', name: 'Диверсанты', icon: '🧨', minAge: 1, count: 2,
     cost: { wood: 15, ore: 20, gold: 45 }, hp: 105, speed: 1.48, dmg: 15, roadBonus: 3.0, range: 0.75, cd: 0.75,
     role: 'saboteur', desc: 'Быстрые рейдеры · x3.0 урона дорогам, мостам и обозам!',
   },
   knight: {
-    id: 'knight', name: 'Латники', icon: '🛡️', minAge: 2, count: 2,
+    id: 'knight', name: 'Латники', icon: '🛡️', minAge: 2, count: 2, shielded: true,
     cost: { wood: 20, ore: 50, gold: 65 }, hp: 340, speed: 0.85, dmg: 34, range: 0.8, cd: 0.9,
-    role: 'heavy', desc: 'Тяжёлая броня II эпохи для прорыва башен',
+    role: 'heavy', desc: 'Щит −40% урона от стрел и башен · уязвимы к Тесле',
   },
   engineer: {
     id: 'engineer', name: 'Инженер', icon: '🔧', minAge: 2, count: 1,
@@ -176,9 +181,9 @@ export const UNITS = {
     role: 'engineer', desc: 'Чинит повреждённые мосты, башни и Цитадель',
   },
   golem: {
-    id: 'golem', name: 'Паровой голем', icon: '🤖', minAge: 3, count: 1,
+    id: 'golem', name: 'Паровой голем', icon: '🤖', minAge: 3, count: 1, taunt: true,
     cost: { wood: 45, ore: 105, gold: 115 }, hp: 960, speed: 0.62, dmg: 92, bldgBonus: 1.7, range: 0.95, cd: 1.25,
-    role: 'siege', desc: 'Осадный гигант III эпохи · сокрушает укрепления',
+    role: 'siege', desc: 'Осадный танк · притягивает огонь башен на себя',
   },
 };
 
@@ -348,6 +353,12 @@ export function createRtsMatch({ seed = 'arteries-1v1', biome = 'valley', locati
     shrines: [
       { id: 1, x: midX - 2, y: 3, owner: null, capture: 0, radius: 2.2 },
       { id: 2, x: W - 1 - (midX - 2), y: H - 4, owner: null, capture: 0, radius: 2.2 },
+    ],
+    outposts: [
+      { id: 1, kind: 'goldmine', x: 5, y: 3, owner: null, capture: 0, radius: 2.0 },
+      { id: 2, kind: 'goldmine', x: W - 6, y: H - 4, owner: null, capture: 0, radius: 2.0 },
+      { id: 3, kind: 'watchtower', x: midX - 1, y: Math.max(1, midY - 2), owner: null, capture: 0, radius: 2.0 },
+      { id: 4, kind: 'watchtower', x: W - 1 - (midX - 1), y: H - 1 - Math.max(1, midY - 2), owner: null, capture: 0, radius: 2.0 },
     ],
     players: [
       {
@@ -1014,7 +1025,34 @@ export function stepRts(state, dt = TICK_DT) {
     }
   }
 
-  // 1c. Daily Challenge: double_bridge_gold
+  // 1c. Neutral Outposts (Abandoned Goldmines & Watchtowers)
+  if (Array.isArray(state.outposts)) {
+    for (const op of state.outposts) {
+      let c0 = 0, c1 = 0;
+      for (const u of state.units) {
+        if (u.hp <= 0) continue;
+        if (Math.hypot(u.x - op.x, u.y - op.y) <= op.radius) {
+          if (u.owner === 0) c0++;
+          else c1++;
+        }
+      }
+      if (c0 > c1) {
+        op.capture = Math.min(1, op.capture + 0.5 * dt);
+        if (op.capture >= 1) op.owner = 0;
+      } else if (c1 > c0) {
+        op.capture = Math.max(-1, op.capture - 0.5 * dt);
+        if (op.capture <= -1) op.owner = 1;
+      }
+      if (op.owner !== null && op.kind === 'goldmine') {
+        const linked = state.buildings.some(
+          b => b.hp > 0 && b.owner === op.owner && b.supplied && Math.hypot(b.x - op.x, b.y - op.y) <= 2.2
+        );
+        state.players[op.owner].gold += (linked ? 9 : 6) * dt;
+      }
+    }
+  }
+
+  // 1d. Daily Challenge: double_bridge_gold
   if (state.challenge?.mod === 'double_bridge_gold') {
     const cx = (state.gridW || GRID_W) / 2;
     const cy = (state.gridH || GRID_H) / 2;
@@ -1096,23 +1134,27 @@ export function stepRts(state, dt = TICK_DT) {
         if (spec.chain) {
           const targets = state.units
             .filter(u => u.hp > 0 && u.owner !== b.owner && !isUnitSmoked(state, u) && Math.hypot(u.x - b.x, u.y - b.y) <= effRange)
+            .sort((a, z) => (UNITS[z.kind]?.taunt ? 1 : 0) - (UNITS[a.kind]?.taunt ? 1 : 0))
             .slice(0, spec.chain);
           if (targets.length > 0) {
             b.fireCd = spec.cooldown / (b.supplied ? 1.0 : 0.55);
             const dmgEach = Math.round(spec.dmg * supplyMult * ageMult * (b.lvlMult || 1));
             for (const tgt of targets) {
-              tgt.hp -= dmgEach;
+              const vsShield = UNITS[tgt.kind]?.shielded ? 1.35 : 1.0;
+              tgt.hp -= Math.round(dmgEach * vsShield);
               state.effects.push({ kind: 'lightning', x: b.x, y: b.y, tx: tgt.x, ty: tgt.y, ttl: 0.25, maxTtl: 0.25 });
             }
           }
         } else {
-          const target = state.units.find(
+          const inRange = state.units.filter(
             u => u.hp > 0 && u.owner !== b.owner && !isUnitSmoked(state, u) && Math.hypot(u.x - b.x, u.y - b.y) <= effRange
           );
+          const target = inRange.find(u => UNITS[u.kind]?.taunt) || inRange[0];
           if (target) {
             b.fireCd = spec.cooldown / (b.supplied ? 1.0 : 0.55);
             state.projectiles.push({
               owner: b.owner,
+              sourceKind: b.kind,
               x: b.x,
               y: b.y,
               tx: target.x,
@@ -1185,9 +1227,11 @@ export function stepRts(state, dt = TICK_DT) {
       } else {
         const tgt = state.units.find(u => u.id === p.targetId && u.hp > 0);
         if (tgt) {
-          tgt.hp -= p.dmg;
+          const shieldMult = (UNITS[tgt.kind]?.shielded && (p.sourceKind === 'tower' || p.sourceKind === 'archer')) ? 0.6 : 1.0;
+          const finalDmg = Math.round(p.dmg * shieldMult);
+          tgt.hp -= finalDmg;
           tgt.hitFlash = 0.14;
-          state.effects.push({ kind: 'dmg', x: tgt.x, y: tgt.y, text: `-${p.dmg}`, color: '#fca5a5', ttl: 0.6, maxTtl: 0.6 });
+          state.effects.push({ kind: 'dmg', x: tgt.x, y: tgt.y, text: `-${finalDmg}`, color: '#fca5a5', ttl: 0.6, maxTtl: 0.6 });
         }
       }
     } else {
@@ -1252,22 +1296,42 @@ export function stepRts(state, dt = TICK_DT) {
       continue;
     }
 
-    // Check nearby enemy unit
-    let bestUnit = null, bestUDist = pl.stance === 'defend' ? 5.5 : 2.6;
+    // Check nearby enemy unit (prefer Taunt units like Golem; Ranged units fire over walls/water)
+    const searchDist = spec.role === 'ranged' ? Math.max(spec.range + 1.2, 3.6) : (pl.stance === 'defend' ? 5.5 : 2.6);
+    let bestUnit = null, bestUDist = searchDist;
     for (const eu of state.units) {
       if (eu.hp <= 0 || eu.owner === u.owner) continue;
       const d = Math.hypot(eu.x - u.x, eu.y - u.y);
-      if (d < bestUDist) {
-        bestUDist = d;
+      const effD = UNITS[eu.kind]?.taunt ? d * 0.55 : d;
+      if (effD < bestUDist) {
+        bestUDist = effD;
         bestUnit = eu;
       }
     }
 
     if (bestUnit && spec.role !== 'siege') {
-      if (bestUDist <= spec.range) {
+      const actualDist = Math.hypot(bestUnit.x - u.x, bestUnit.y - u.y);
+      if (actualDist <= spec.range) {
         if (u.cd <= 0) {
           u.cd = spec.cd;
-          bestUnit.hp -= Math.round(spec.dmg * (u.lvlMult || 1));
+          const rawDmg = Math.round(spec.dmg * (u.lvlMult || 1));
+          if (spec.role === 'ranged') {
+            state.projectiles.push({
+              owner: u.owner,
+              sourceKind: 'archer',
+              x: u.x,
+              y: u.y,
+              tx: bestUnit.x,
+              ty: bestUnit.y,
+              targetId: bestUnit.id,
+              dmg: rawDmg,
+              splash: 0,
+              progress: 0,
+              speed: 4.5,
+            });
+          } else {
+            bestUnit.hp -= rawDmg;
+          }
         }
       } else {
         stepTowards(state, u, bestUnit.x, bestUnit.y, spec.speed, dt);
@@ -1398,27 +1462,38 @@ function stepAiCommander(state, owner, dt) {
   };
 
   const arch = state.aiArchetype || 'imperial';
+  const enemySabs = state.units.filter(u => u.hp > 0 && u.owner !== owner && u.kind === 'saboteur').length;
+  const enemyKnights = state.units.filter(u => u.hp > 0 && u.owner !== owner && u.kind === 'knight').length;
+  if (state.weather?.kind === 'freeze' && state.weather.active) {
+    ai.stance = 'raid';
+  } else if (enemySabs >= 2) {
+    ai.stance = 'defend';
+  } else {
+    ai.stance = 'assault';
+  }
+
   if (countOf('lumber') < 1 && tryBuildNear('lumber')) return;
   if (countOf('mine') < 1 && tryBuildNear('mine')) return;
   if (countOf('farm') < 1 && tryBuildNear('farm')) return;
   if (countOf('barracks') < 1 && tryBuildNear('barracks')) return;
-  if (countOf('tower') < (arch === 'engineer' ? 2 : 1) && tryBuildNear('tower')) return;
+  if (countOf('tower') < (arch === 'engineer' || enemySabs >= 2 ? 2 : 1) && tryBuildNear('tower')) return;
   if (arch === 'engineer' && countOf('wall') < 2 && tryBuildNear('wall')) return;
 
   // 3. Age Evolution when affordable!
   if (ai.age < 3 && upgradeAge(state, owner).ok) return;
 
-  // 4. Extra economy & Age III defenses
+  // 4. Extra economy & Age III defenses (counter Knights with Tesla!)
   if (ai.age >= 2 && countOf('mine') < 2 && tryBuildNear('mine')) return;
+  if (ai.age >= 3 && (arch === 'engineer' || enemyKnights >= 2) && countOf('tesla') < 1 && tryBuildNear('tesla')) return;
   if (ai.age >= 3 && countOf('mortar') < 1 && tryBuildNear('mortar')) return;
-  if (ai.age >= 3 && arch === 'engineer' && countOf('tesla') < 1 && tryBuildNear('tesla')) return;
 
   // 5. Train raid & assault squads per archetype (after initial 18s economy setup; save for Age II around 45s)
   if (state.time >= 18 && !(ai.age === 1 && state.time >= 45 && ai.gold < 95)) {
     if (arch === 'engineer' && ai.age >= 2 && myBldgs.some(b => b.hp < b.maxHp) && trainSquad(state, owner, 'engineer').ok) return;
     if (ai.age >= 3 && trainSquad(state, owner, 'golem').ok) return;
     if (ai.age >= 2 && Math.random() < (arch === 'imperial' ? 0.68 : 0.45) && trainSquad(state, owner, 'knight').ok) return;
-    if (Math.random() < (arch === 'raider' ? 0.65 : 0.35) && trainSquad(state, owner, 'saboteur').ok) return;
+    if (Math.random() < (arch === 'raider' || ai.stance === 'raid' ? 0.65 : 0.35) && trainSquad(state, owner, 'saboteur').ok) return;
+    if (Math.random() < 0.35 && trainSquad(state, owner, 'archer').ok) return;
     trainSquad(state, owner, 'militia');
   }
 

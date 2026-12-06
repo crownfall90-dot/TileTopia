@@ -13,7 +13,7 @@ export const RTS_LEAGUES = [
 ];
 
 export const UPGRADABLE_CARDS = [
-  'militia', 'saboteur', 'knight', 'engineer', 'golem',
+  'militia', 'archer', 'saboteur', 'knight', 'engineer', 'golem',
   'tower', 'mortar', 'tesla',
 ];
 

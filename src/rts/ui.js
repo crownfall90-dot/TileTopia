@@ -14,7 +14,7 @@ import {
 import { createRtsPvpChannel, newRtsRoomCode } from './pvp.js';
 
 const BUILD_ORDER = ['road', 'bridge', 'pontoon', 'lumber', 'mine', 'farm', 'barracks', 'wall', 'tower', 'mortar', 'tesla'];
-const UNIT_ORDER = ['militia', 'saboteur', 'knight', 'engineer', 'golem'];
+const UNIT_ORDER = ['militia', 'archer', 'saboteur', 'knight', 'engineer', 'golem'];
 const SKILL_ORDER = ['flare', 'smoke', 'heal', 'barrage'];
 
 const BUILD_THUMBS = {

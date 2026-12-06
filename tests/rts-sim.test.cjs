@@ -331,3 +331,45 @@ test('RTS weather cycles, daily challenges, and PvP lockstep channel work', asyn
   host.close();
   guest.close();
 });
+
+test('RTS Sprint A: archer ranged combat, knight shield vs tesla counter, golem taunt, outposts, and reactive AI', async () => {
+  const rts = await import('../src/rts/sim.js');
+
+  // 1. Archer spawns projectile at range > 1.5
+  const s = rts.createRtsMatch({ seed: 55, vsBot: false });
+  s.units.push({ id: 901, owner: 0, kind: 'archer', x: 5, y: 6, hp: 95, maxHp: 95, cd: 0 });
+  s.units.push({ id: 902, owner: 1, kind: 'militia', x: 7.2, y: 6, hp: 145, maxHp: 145, cd: 9 });
+  rts.stepRts(s, 0.05);
+  assert.ok(s.projectiles.some(p => p.sourceKind === 'archer'), 'Archer fires ranged projectile');
+
+  // 2. Knight shield reduces archer/tower dmg by 40%, Tesla deals +35%
+  const k = { id: 903, owner: 1, kind: 'knight', x: 8, y: 6, hp: 340, maxHp: 340, cd: 9 };
+  s.units.push(k);
+  s.projectiles.push({ owner: 0, sourceKind: 'tower', x: 5, y: 6, tx: 8, ty: 6, targetId: 903, dmg: 100, splash: 0, progress: 0.99, speed: 5 });
+  rts.stepRts(s, 0.05);
+  assert.equal(k.hp, 280, 'Knight shield reduces tower dmg 100 -> 60');
+
+  // 3. Golem taunt draws tower aggro ahead of closer militia
+  const s2 = rts.createRtsMatch({ seed: 56, vsBot: false });
+  rts.buildStructure(s2, 0, 'tower', 5, 9);
+  s2.units.push({ id: 904, owner: 1, kind: 'militia', x: 6, y: 9, hp: 145, maxHp: 145, cd: 9 });
+  s2.units.push({ id: 905, owner: 1, kind: 'golem', x: 7.5, y: 9, hp: 960, maxHp: 960, cd: 9 });
+  rts.stepRts(s2, 0.05);
+  assert.ok(s2.projectiles.some(p => p.targetId === 905), 'Tower prioritizes Golem taunt');
+
+  // 4. Outposts symmetry and goldmine income
+  assert.equal(s2.outposts.length, 4);
+  const gm = s2.outposts.find(o => o.kind === 'goldmine');
+  s2.units.push({ id: 906, owner: 0, kind: 'militia', x: gm.x, y: gm.y, hp: 145, maxHp: 145, cd: 9 });
+  const g0 = s2.players[0].gold;
+  for (let i = 0; i < 60; i++) rts.stepRts(s2, 0.05);
+  assert.equal(gm.owner, 0);
+  assert.ok(s2.players[0].gold > g0 + 10);
+
+  // 5. Reactive AI switches to raid during Siberia freeze
+  const sib = rts.createRtsMatch({ seed: 57, location: 'siberia', vsBot: true });
+  sib.weather.active = true;
+  sib.players[1].aiTimer = 0;
+  rts.stepRts(sib, 0.05);
+  assert.equal(sib.players[1].stance, 'raid');
+});

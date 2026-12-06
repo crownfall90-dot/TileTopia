@@ -170,6 +170,71 @@ function drawSpriteOrFallback(ctx, images, key, x, y, size, ownerColor) {
   return false;
 }
 
+let _terrainCache = { key: '', canvas: null, ox: 0, oy: 0 };
+
+function getStaticTerrainLayer(state, palette, GW, GH) {
+  if (typeof document === 'undefined') return null;
+  const key = `${state.seed}:${state.location || state.biome}:${GW}x${GH}`;
+  if (_terrainCache.key === key && _terrainCache.canvas) return _terrainCache;
+
+  const padX = Math.ceil((GW + GH) * (TILE_W * 0.5)) + 160;
+  const padY = Math.ceil((GW + GH) * (TILE_H * 0.5)) + 180;
+  const ox = Math.ceil(GH * (TILE_W * 0.5)) + 80;
+  const oy = 70;
+
+  const off = document.createElement('canvas');
+  off.width = padX;
+  off.height = padY;
+  const octx = off.getContext('2d');
+  if (!octx) return null;
+
+  const isSolid = (gx, gy) => gx >= 0 && gx < GW && gy >= 0 && gy < GH && state.terrain[gy][gx] !== 'void';
+  const cliffH = 22;
+
+  octx.save();
+  octx.translate(ox, oy);
+  for (let y = 0; y < GH; y++) {
+    for (let x = 0; x < GW; x++) {
+      const t = state.terrain[y][x];
+      if (t === 'void') continue;
+      const p = gridToIso(x, y);
+      if (!isSolid(x, y + 1)) {
+        octx.fillStyle = palette.cliffL;
+        octx.beginPath();
+        octx.moveTo(p.x - TILE_W * 0.5, p.y);
+        octx.lineTo(p.x, p.y + TILE_H * 0.5);
+        octx.lineTo(p.x, p.y + TILE_H * 0.5 + cliffH);
+        octx.lineTo(p.x - TILE_W * 0.5, p.y + cliffH);
+        octx.closePath();
+        octx.fill();
+      }
+      if (!isSolid(x + 1, y)) {
+        octx.fillStyle = palette.cliffR;
+        octx.beginPath();
+        octx.moveTo(p.x, p.y + TILE_H * 0.5);
+        octx.lineTo(p.x + TILE_W * 0.5, p.y);
+        octx.lineTo(p.x + TILE_W * 0.5, p.y + cliffH);
+        octx.lineTo(p.x, p.y + TILE_H * 0.5 + cliffH);
+        octx.closePath();
+        octx.fill();
+      }
+      if (t !== 'water') {
+        const checker = (x + y) % 2 === 0;
+        drawDiamond(octx, p.x, p.y, TILE_W + 0.8, TILE_H + 0.8);
+        octx.fillStyle = t === 'grass' ? (checker ? palette.grassA : palette.grassB)
+          : t === 'sand' ? (checker ? palette.sandA : palette.sandB)
+          : t === 'forest' ? palette.forestBase
+          : palette.mountainBase;
+        octx.fill();
+      }
+    }
+  }
+  octx.restore();
+
+  _terrainCache = { key, canvas: off, ox, oy };
+  return _terrainCache;
+}
+
 export function renderRtsFrame(ctx, canvas, state, uiState, images) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const cw = canvas.clientWidth || 360;
@@ -399,10 +464,20 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
     for (const u of state.units) {
       if (u.hp > 0 && u.owner === 0 && Math.hypot(u.x - gx, u.y - gy) <= 4.5) return true;
     }
+    if (Array.isArray(state.outposts)) {
+      for (const op of state.outposts) {
+        if (op.owner === 0 && op.kind === 'watchtower' && Math.hypot(op.x - gx, op.y - gy) <= 6.5) return true;
+      }
+    }
     const fl = state.players[0]?.flare;
     if (fl && Math.hypot(fl.x - gx, fl.y - gy) <= 5.0) return true;
     return false;
   };
+
+  const cachedTerrain = getStaticTerrainLayer(state, palette, GW, GH);
+  if (cachedTerrain?.canvas) {
+    ctx.drawImage(cachedTerrain.canvas, -cachedTerrain.ox, -cachedTerrain.oy);
+  }
 
   // 3. Isometric Terrain Cells (Clash two-tone lawn, flowers/tufts, wet sand, river shimmer)
   for (let y = 0; y < GH; y++) {
@@ -656,6 +731,34 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
     }
   }
 
+  // 4b-2. Neutral Outposts (Abandoned Goldmines & Watchtowers)
+  if (Array.isArray(state.outposts)) {
+    for (const op of state.outposts) {
+      const sp = gridToIso(op.x, op.y);
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+      ctx.beginPath();
+      ctx.ellipse(sp.x, sp.y + 2, 20, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = op.owner === 0 ? '#38bdf8' : op.owner === 1 ? '#f87171' : '#94a3b8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(sp.x, sp.y + 2, 18, 9, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      if (Math.abs(op.capture) > 0.02) {
+        ctx.strokeStyle = op.capture > 0 ? '#60a5fa' : '#fb7185';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(sp.x, sp.y + 2, 22, 11, 0, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * Math.abs(op.capture));
+        ctx.stroke();
+      }
+      ctx.font = '14px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(op.kind === 'watchtower' ? '🗼' : '⛏️', sp.x, sp.y - 5 + Math.sin(state.time * 2.5 + op.id) * 1.5);
+      ctx.restore();
+    }
+  }
+
   // 4c. Shattered Ruins from destroyed buildings
   if (Array.isArray(state.ruins)) {
     for (const r of state.ruins) {
@@ -796,7 +899,12 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
 
       const uSize = u.kind === 'golem' ? 54 : 40;
       const bob = Math.abs(Math.sin(state.time * 7 + u.id)) * 2.2;
-      drawSpriteOrFallback(ctx, images, `unit_${u.kind}`, p.x, p.y + 6 - bob, uSize, col);
+      const drew = drawSpriteOrFallback(ctx, images, `unit_${u.kind}`, p.x, p.y + 6 - bob, uSize, col);
+      if (!drew && u.kind === 'archer') {
+        ctx.font = '14px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('🏹', p.x, p.y - 4 - bob);
+      }
 
       // Always-visible HP Bar above every unit
       const ubw = u.kind === 'golem' ? 34 : 24;
