@@ -415,6 +415,15 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     return Math.max(0.55, Math.min(2.1, z));
   }
 
+  const minCamX = -gridToIso(GRID_W, 0).x - 120;
+  const maxCamX = -gridToIso(0, GRID_H).x + 120;
+  const minCamY = -gridToIso(GRID_W, GRID_H).y - 100;
+  const maxCamY = -gridToIso(0, 0).y + 140;
+  function clampCamera() {
+    uiState.cam.x = Math.max(minCamX, Math.min(maxCamX, uiState.cam.x));
+    uiState.cam.y = Math.max(minCamY, Math.min(maxCamY, uiState.cam.y));
+  }
+
   canvas.addEventListener('pointerdown', e => {
     canvas.setPointerCapture?.(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -452,6 +461,7 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     if (drag.moved) {
       uiState.cam.x = drag.cx + dx / uiState.cam.zoom;
       uiState.cam.y = drag.cy + dy / uiState.cam.zoom;
+      clampCamera();
     }
   });
 
@@ -764,6 +774,7 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
       const iso = gridToIso(gx, gy);
       uiState.cam.x = -iso.x;
       uiState.cam.y = -iso.y;
+      clampCamera();
     };
     els.minimap.addEventListener('pointerdown', e => { mmDrag = true; els.minimap.setPointerCapture?.(e.pointerId); panToMinimap(e); });
     els.minimap.addEventListener('pointermove', e => { if (mmDrag) panToMinimap(e); });
@@ -788,6 +799,7 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
       if (heldKeys.has('ArrowRight')) uiState.cam.x -= pan;
       if (heldKeys.has('ArrowUp')) uiState.cam.y += pan;
       if (heldKeys.has('ArrowDown')) uiState.cam.y -= pan;
+      clampCamera();
     }
     const elapsed = rawDt * simSpeed;
     lastTs = ts;

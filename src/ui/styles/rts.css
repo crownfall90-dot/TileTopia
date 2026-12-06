@@ -36,8 +36,10 @@
   top: max(8px, var(--it, 0px));
   left: max(10px, var(--il, 0px));
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  max-width: 52%;
   z-index: 6;
   pointer-events: none;
 }
@@ -100,8 +102,11 @@
   top: max(8px, var(--it, 0px));
   right: max(10px, var(--ir, 0px));
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 7px;
+  max-width: 46%;
   z-index: 6;
   pointer-events: none;
 }
@@ -323,7 +328,7 @@
 
 .rts-tut {
   position: absolute;
-  top: max(6px, env(safe-area-inset-top));
+  top: max(54px, calc(var(--it, 0px) + 46px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 12;
@@ -517,7 +522,7 @@
 
 .rts-alert {
   position: absolute;
-  top: 52px;
+  top: max(90px, calc(var(--it, 0px) + 82px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 13;

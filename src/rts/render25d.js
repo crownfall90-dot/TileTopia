@@ -104,6 +104,25 @@ function drawDiamond(ctx, cx, cy, w, h) {
   ctx.closePath();
 }
 
+function tileHash(x, y) {
+  return ((x * 73856093) ^ (y * 19349663)) >>> 0;
+}
+
+function roundRectPath(ctx, x, y, w, h, r) {
+  const rad = Math.min(r, w * 0.5, h * 0.5);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.lineTo(x + w - rad, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+  ctx.lineTo(x + w, y + h - rad);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+  ctx.lineTo(x + rad, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+  ctx.lineTo(x, y + rad);
+  ctx.quadraticCurveTo(x, y, x + rad, y);
+  ctx.closePath();
+}
+
 function drawHpBar(ctx, cx, cy, w, h, hp, maxHp, isFriendly, showText = false) {
   const ratio = Math.max(0, Math.min(1, hp / Math.max(1, maxHp)));
   const x = cx - w * 0.5;
@@ -112,8 +131,7 @@ function drawHpBar(ctx, cx, cy, w, h, hp, maxHp, isFriendly, showText = false) {
   ctx.fillStyle = 'rgba(8, 15, 30, 0.86)';
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
   ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.roundRect(x, cy, w, h, r);
+  roundRectPath(ctx, x, cy, w, h, r);
   ctx.fill();
   ctx.stroke();
 
@@ -121,8 +139,7 @@ function drawHpBar(ctx, cx, cy, w, h, hp, maxHp, isFriendly, showText = false) {
     ctx.fillStyle = isFriendly
       ? (ratio < 0.22 ? '#ef4444' : ratio < 0.45 ? '#facc15' : '#22c55e')
       : (ratio < 0.35 ? '#f97316' : '#ef4444');
-    ctx.beginPath();
-    ctx.roundRect(x + 1, cy + 1, Math.max(2, (w - 2) * ratio), Math.max(1.5, h - 2), Math.max(1, r - 0.8));
+    roundRectPath(ctx, x + 1, cy + 1, Math.max(2, (w - 2) * ratio), Math.max(1.5, h - 2), Math.max(1, r - 0.8));
     ctx.fill();
   }
 
@@ -167,13 +184,23 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
 
   const palette = BIOME_PALETTES[state.biome] || BIOME_PALETTES.valley;
 
-  // 1. Deep sunlit ocean / Boom-Beach archipelago backdrop
+  // 1. Deep sunlit ocean / Boom-Beach archipelago backdrop + gentle ocean wave arcs
   const skyGrad = ctx.createLinearGradient(0, 0, 0, ch);
   skyGrad.addColorStop(0, palette.sky[0]);
   skyGrad.addColorStop(0.5, palette.sky[1]);
   skyGrad.addColorStop(1, palette.sky[2]);
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, cw, ch);
+
+  ctx.strokeStyle = 'rgba(186, 230, 253, 0.08)';
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i < 8; i++) {
+    const wy = ((i * 85 + state.time * 9) % (ch + 40)) - 20;
+    const wx = ((i * 190 + Math.sin(state.time * 0.7 + i) * 28) % cw);
+    ctx.beginPath();
+    ctx.arc(wx, wy, 38 + (i % 3) * 14, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+  }
 
   const cam = uiState.cam;
   let shakeX = 0, shakeY = 0;
@@ -188,29 +215,49 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
   ctx.scale(cam.zoom, cam.zoom);
   ctx.translate(cam.x, cam.y);
 
-  // 2. 3D Island Cliff Rim underneath the 22x14 grid
+  // 2. Boom-Beach 3-Layer Lagoon, Animated Seafoam Surf, Sandy Beach Apron & Sculpted 3D Cliffs
   const topCorner = gridToIso(-0.5, -0.5);
   const rightCorner = gridToIso(GRID_W - 0.5, -0.5);
   const botCorner = gridToIso(GRID_W - 0.5, GRID_H - 0.5);
   const leftCorner = gridToIso(-0.5, GRID_H - 0.5);
+  const surf = Math.sin(state.time * 1.9) * 3.5;
 
-  // Outer shallow turquoise reef halo
-  ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+  // Outer deep-turquoise reef glow
+  ctx.fillStyle = 'rgba(34, 211, 238, 0.14)';
   ctx.beginPath();
-  ctx.moveTo(topCorner.x, topCorner.y - 16);
-  ctx.lineTo(rightCorner.x + 26, rightCorner.y);
-  ctx.lineTo(botCorner.x, botCorner.y + 34);
-  ctx.lineTo(leftCorner.x - 26, leftCorner.y);
+  ctx.moveTo(topCorner.x, topCorner.y - 28 - surf * 0.4);
+  ctx.lineTo(rightCorner.x + 48 + surf, rightCorner.y);
+  ctx.lineTo(botCorner.x, botCorner.y + 58 + surf * 0.7);
+  ctx.lineTo(leftCorner.x - 48 - surf, leftCorner.y);
   ctx.closePath();
   ctx.fill();
 
-  // Left & Right 3D earthen cliff faces
+  // Mid bright-cyan shallow lagoon
+  ctx.fillStyle = 'rgba(56, 189, 248, 0.24)';
+  ctx.beginPath();
+  ctx.moveTo(topCorner.x, topCorner.y - 16);
+  ctx.lineTo(rightCorner.x + 28 + surf * 0.5, rightCorner.y);
+  ctx.lineTo(botCorner.x, botCorner.y + 40 + surf * 0.5);
+  ctx.lineTo(leftCorner.x - 28 - surf * 0.5, leftCorner.y);
+  ctx.closePath();
+  ctx.fill();
+
+  // Animated white seafoam surf ring
+  ctx.strokeStyle = 'rgba(240, 249, 255, 0.48)';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(leftCorner.x - 16 - surf * 0.4, leftCorner.y + 18);
+  ctx.lineTo(botCorner.x, botCorner.y + 30 + surf * 0.4);
+  ctx.lineTo(rightCorner.x + 16 + surf * 0.4, rightCorner.y + 18);
+  ctx.stroke();
+
+  // Left & Right 3D sculpted earthen cliff faces (2 rock strata + vertical facets)
   ctx.fillStyle = palette.cliffL;
   ctx.beginPath();
   ctx.moveTo(leftCorner.x, leftCorner.y);
   ctx.lineTo(botCorner.x, botCorner.y);
-  ctx.lineTo(botCorner.x, botCorner.y + 18);
-  ctx.lineTo(leftCorner.x, leftCorner.y + 18);
+  ctx.lineTo(botCorner.x, botCorner.y + 22);
+  ctx.lineTo(leftCorner.x, leftCorner.y + 22);
   ctx.closePath();
   ctx.fill();
 
@@ -218,18 +265,86 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
   ctx.beginPath();
   ctx.moveTo(botCorner.x, botCorner.y);
   ctx.lineTo(rightCorner.x, rightCorner.y);
-  ctx.lineTo(rightCorner.x, rightCorner.y + 18);
-  ctx.lineTo(botCorner.x, botCorner.y + 18);
+  ctx.lineTo(rightCorner.x, rightCorner.y + 22);
+  ctx.lineTo(botCorner.x, botCorner.y + 22);
   ctx.closePath();
   ctx.fill();
 
-  // 3. Isometric Terrain Cells (Clash two-tone lawn, river shimmer, sandy shores)
-  const wave = Math.sin(state.time * 2.6) * 2.5;
+  // Darker lower rock stratum & vertical cliff facets
+  ctx.fillStyle = 'rgba(10, 14, 24, 0.28)';
+  ctx.beginPath();
+  ctx.moveTo(leftCorner.x, leftCorner.y + 11);
+  ctx.lineTo(botCorner.x, botCorner.y + 11);
+  ctx.lineTo(rightCorner.x, rightCorner.y + 11);
+  ctx.lineTo(rightCorner.x, rightCorner.y + 22);
+  ctx.lineTo(botCorner.x, botCorner.y + 22);
+  ctx.lineTo(leftCorner.x, leftCorner.y + 22);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.28)';
+  ctx.lineWidth = 1.4;
+  for (let i = 2; i < GRID_W; i += 2) {
+    const fp = gridToIso(i - 0.5, GRID_H - 0.5);
+    ctx.beginPath();
+    ctx.moveTo(fp.x, fp.y + 2);
+    ctx.lineTo(fp.x - 2, fp.y + 20);
+    ctx.stroke();
+  }
+
+  // Animated Waterfall where river (x = 10..11) exits southern cliff!
+  const wfTop = gridToIso(10.5, GRID_H - 0.45);
+  ctx.fillStyle = 'rgba(56, 189, 248, 0.78)';
+  ctx.fillRect(wfTop.x - 14, wfTop.y - 2, 28, 25);
+  ctx.strokeStyle = 'rgba(240, 249, 255, 0.85)';
+  ctx.lineWidth = 2;
+  for (let s = 0; s < 3; s++) {
+    const sx = wfTop.x - 8 + s * 8;
+    const off = (state.time * 26 + s * 7) % 14;
+    ctx.beginPath();
+    ctx.moveTo(sx, wfTop.y + off * 0.4);
+    ctx.lineTo(sx, wfTop.y + off * 0.4 + 10);
+    ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(240, 249, 255, 0.65)';
+  ctx.beginPath();
+  ctx.ellipse(wfTop.x, wfTop.y + 24, 18 + Math.sin(state.time * 5) * 2.5, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Boom-Beach Wooden Pier & Bobbing Boat on player's south-western shore
+  const pierBase = gridToIso(3, GRID_H - 0.4);
+  ctx.strokeStyle = '#78350f';
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.moveTo(pierBase.x, pierBase.y + 2);
+  ctx.lineTo(pierBase.x - 16, pierBase.y + 26);
+  ctx.stroke();
+  ctx.strokeStyle = '#b45309';
+  ctx.lineWidth = 5.5;
+  ctx.beginPath();
+  ctx.moveTo(pierBase.x, pierBase.y + 2);
+  ctx.lineTo(pierBase.x - 16, pierBase.y + 26);
+  ctx.stroke();
+  const boatBob = Math.sin(state.time * 2.5) * 2;
+  ctx.fillStyle = '#92400e';
+  ctx.beginPath();
+  ctx.ellipse(pierBase.x - 28, pierBase.y + 30 + boatBob, 10, 4.5, -0.35, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fef3c7';
+  ctx.beginPath();
+  ctx.moveTo(pierBase.x - 28, pierBase.y + 29 + boatBob);
+  ctx.lineTo(pierBase.x - 28, pierBase.y + 16 + boatBob);
+  ctx.lineTo(pierBase.x - 20, pierBase.y + 24 + boatBob);
+  ctx.closePath();
+  ctx.fill();
+
+  // 3. Isometric Terrain Cells (Clash two-tone lawn, flowers/tufts, wet sand, river shimmer)
   for (let y = 0; y < GRID_H; y++) {
     for (let x = 0; x < GRID_W; x++) {
       const t = state.terrain[y][x];
       const p = gridToIso(x, y);
       const checker = (x + y) % 2 === 0;
+      const h = tileHash(x, y);
 
       drawDiamond(ctx, p.x, p.y, TILE_W + 0.8, TILE_H + 0.8);
       if (t === 'grass') {
@@ -250,9 +365,38 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
       ctx.lineWidth = 0.8;
       ctx.stroke();
 
-      if (t === 'water') {
+      // Deterministic Clash-of-Clans terrain micro-details
+      if (t === 'grass') {
+        if ((h & 3) === 0) {
+          const ox = ((h >> 3) % 18) - 9;
+          const oy = ((h >> 7) % 8) - 4;
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(p.x + ox, p.y + oy);
+          ctx.lineTo(p.x + ox - 2, p.y + oy - 3.5);
+          ctx.moveTo(p.x + ox, p.y + oy);
+          ctx.lineTo(p.x + ox + 2, p.y + oy - 3);
+          ctx.stroke();
+        }
+        if ((h & 15) === 5) {
+          const fx = ((h >> 5) % 20) - 10;
+          const fy = ((h >> 9) % 10) - 5;
+          ctx.fillStyle = state.biome === 'siberia' ? '#f8fafc' : (h & 16 ? '#fde047' : '#f472b6');
+          ctx.beginPath();
+          ctx.arc(p.x + fx, p.y + fy, 1.7, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (t === 'sand' && (h & 7) < 3) {
+        const sx = ((h >> 4) % 18) - 9;
+        const sy = ((h >> 8) % 8) - 4;
+        ctx.fillStyle = 'rgba(120, 53, 15, 0.22)';
+        ctx.beginPath();
+        ctx.arc(p.x + sx, p.y + sy, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (t === 'water') {
         const localWave = Math.sin(state.time * 2.4 + x * 0.9 + y * 1.3) * 3.0;
-        ctx.strokeStyle = 'rgba(186, 230, 253, 0.38)';
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.42)';
         ctx.lineWidth = 1.6;
         ctx.beginPath();
         ctx.moveTo(p.x - 10 + localWave, p.y - 2);
@@ -390,14 +534,22 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
       const p = gridToIso(item.x, item.y);
       const spriteKey = item.terrain === 'mountain' ? 'prop_mountain' : palette.forestProp;
       const sz = item.terrain === 'mountain' ? 76 : 70;
+      ctx.fillStyle = 'rgba(8, 18, 28, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(p.x + 2, p.y + 4, 24, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
       drawSpriteOrFallback(ctx, images, spriteKey, p.x, p.y + 8, sz, '#475569');
     } else if (item.kind === 'building') {
       const b = item.b;
       const p = gridToIso(b.x, b.y);
       const col = state.players[b.owner].color;
 
-      // Team-colored isometric base aura
+      // Grounded contact shadow & team-colored isometric base aura
       if (b.kind !== 'bridge') {
+        ctx.fillStyle = 'rgba(8, 18, 28, 0.30)';
+        ctx.beginPath();
+        ctx.ellipse(p.x + 2, p.y + 4, b.kind === 'citadel' ? 32 : 23, b.kind === 'citadel' ? 16 : 11, 0, 0, Math.PI * 2);
+        ctx.fill();
         ctx.strokeStyle = col;
         ctx.lineWidth = 2.2;
         drawDiamond(ctx, p.x, p.y, TILE_W * 0.78, TILE_H * 0.78);

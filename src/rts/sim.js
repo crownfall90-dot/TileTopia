@@ -760,6 +760,7 @@ export function stepRts(state, dt = TICK_DT) {
         if (b.supplied) {
           const path = traceRoadPathToCitadel(state, b.owner, b.x, b.y);
           if (path) {
+            const cartHp = state.players[b.owner].age >= 3 ? 95 : 55;
             state.carts.push({
               id: state.nextId++,
               owner: b.owner,
@@ -770,7 +771,8 @@ export function stepRts(state, dt = TICK_DT) {
               t: 0,
               x: b.x,
               y: b.y,
-              hp: state.players[b.owner].age >= 3 ? 95 : 55,
+              hp: cartHp,
+              maxHp: cartHp,
             });
           } else {
             state.players[b.owner][spec.harvest.res] += Math.round(spec.harvest.amount * 0.4);
