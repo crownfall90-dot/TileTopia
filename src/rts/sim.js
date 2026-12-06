@@ -9,9 +9,9 @@ export const TICK_DT = 0.05; // 20 ticks/sec
 export const MATCH_DURATION = 240; // 4:00 duel
 
 export const AGES = {
-  1: { id: 1, name: 'I · Деревянная Застава', nextCost: { wood: 140, ore: 90, gold: 100 }, citadelHp: 1400 },
-  2: { id: 2, name: 'II · Каменная Цитадель', nextCost: { wood: 240, ore: 200, gold: 220 }, citadelHp: 2300 },
-  3: { id: 3, name: 'III · Паровая Инженерия', nextCost: null, citadelHp: 3400 },
+  1: { id: 1, name: 'I · Деревянная Застава', nextCost: { wood: 130, ore: 80, gold: 95 }, citadelHp: 1850 },
+  2: { id: 2, name: 'II · Каменная Цитадель', nextCost: { wood: 210, ore: 170, gold: 190 }, citadelHp: 2800 },
+  3: { id: 3, name: 'III · Паровая Инженерия', nextCost: null, citadelHp: 4000 },
 };
 
 export const BUILDINGS = {
@@ -22,7 +22,7 @@ export const BUILDINGS = {
   },
   bridge: {
     id: 'bridge', name: 'Мост', icon: '🌉', minAge: 1,
-    cost: { wood: 35, ore: 10, gold: 0 }, hp: 220,
+    cost: { wood: 35, ore: 10, gold: 0 }, hp: 260,
     desc: 'Переправа через реку для войск и обозов',
   },
   lumber: {
@@ -50,31 +50,31 @@ export const BUILDINGS = {
   },
   tower: {
     id: 'tower', name: 'Башня', icon: '🏹', minAge: 1,
-    cost: { wood: 65, ore: 45, gold: 30 }, hp: 480,
-    range: 3.6, dmg: 26, cooldown: 0.95,
+    cost: { wood: 65, ore: 45, gold: 30 }, hp: 520,
+    range: 3.8, dmg: 30, cooldown: 0.9,
     desc: 'Оборона · требует дорогу для 100% скорострельности',
   },
   mortar: {
     id: 'mortar', name: 'Паровая мортира', icon: '💣', minAge: 3,
-    cost: { wood: 90, ore: 120, gold: 95 }, hp: 620,
-    range: 5.6, dmg: 68, splash: 1.25, cooldown: 2.3,
+    cost: { wood: 90, ore: 120, gold: 95 }, hp: 660,
+    range: 5.8, dmg: 75, splash: 1.35, cooldown: 2.2,
     desc: 'Дальнобойный сплэш-урон (III эпоха)',
   },
   wall: {
     id: 'wall', name: 'Стена', icon: '🧱', minAge: 1,
-    cost: { wood: 18, ore: 15, gold: 0 }, hp: 620,
+    cost: { wood: 18, ore: 15, gold: 0 }, hp: 700,
     desc: 'Крепкое укрепление · задерживает врагов',
   },
   tesla: {
     id: 'tesla', name: 'Тесла-башня', icon: '⚡', minAge: 3,
-    cost: { wood: 70, ore: 130, gold: 110 }, hp: 580,
-    range: 2.9, dmg: 44, chain: 3, cooldown: 0.85,
+    cost: { wood: 70, ore: 130, gold: 110 }, hp: 620,
+    range: 3.2, dmg: 42, chain: 3, cooldown: 0.85,
     desc: 'Бьёт цепной молнией по 3 целям (III эпоха)',
   },
   citadel: {
     id: 'citadel', name: 'Цитадель', icon: '🏰', minAge: 1,
-    cost: { wood: 0, ore: 0, gold: 0 }, hp: 1400,
-    range: 3.8, dmg: 22, cooldown: 1.1,
+    cost: { wood: 0, ore: 0, gold: 0 }, hp: 1850,
+    range: 4.2, dmg: 30, cooldown: 0.9,
     desc: 'Главный штаб и сердце снабжения',
   },
 };
@@ -82,36 +82,36 @@ export const BUILDINGS = {
 export const UNITS = {
   militia: {
     id: 'militia', name: 'Ополченцы', icon: '⚔️', minAge: 1, count: 2,
-    cost: { wood: 20, ore: 0, gold: 35 }, hp: 135, speed: 1.55, dmg: 18, range: 0.75, cd: 0.85,
+    cost: { wood: 20, ore: 0, gold: 40 }, hp: 145, speed: 1.5, dmg: 16, range: 0.75, cd: 0.85,
     role: 'frontline', desc: 'Отряд из 2 бойцов ближнего боя',
   },
   saboteur: {
     id: 'saboteur', name: 'Диверсанты', icon: '🧨', minAge: 1, count: 2,
-    cost: { wood: 15, ore: 20, gold: 40 }, hp: 95, speed: 2.35, dmg: 16, roadBonus: 2.8, range: 0.75, cd: 0.75,
-    role: 'saboteur', desc: 'Быстрые рейдеры · x2.8 урона дорогам, мостам и обозам!',
+    cost: { wood: 15, ore: 20, gold: 45 }, hp: 105, speed: 2.35, dmg: 15, roadBonus: 3.0, range: 0.75, cd: 0.75,
+    role: 'saboteur', desc: 'Быстрые рейдеры · x3.0 урона дорогам, мостам и обозам!',
   },
   knight: {
     id: 'knight', name: 'Латники', icon: '🛡️', minAge: 2, count: 2,
-    cost: { wood: 15, ore: 55, gold: 65 }, hp: 290, speed: 1.3, dmg: 32, range: 0.8, cd: 0.9,
+    cost: { wood: 20, ore: 50, gold: 65 }, hp: 340, speed: 1.32, dmg: 34, range: 0.8, cd: 0.9,
     role: 'heavy', desc: 'Тяжёлая броня II эпохи для прорыва башен',
   },
   engineer: {
     id: 'engineer', name: 'Инженер', icon: '🔧', minAge: 2, count: 1,
-    cost: { wood: 30, ore: 25, gold: 45 }, hp: 160, speed: 1.65, healRate: 30, range: 0.9, cd: 0.8,
+    cost: { wood: 25, ore: 20, gold: 40 }, hp: 190, speed: 1.65, healRate: 36, range: 0.9, cd: 0.8,
     role: 'engineer', desc: 'Чинит повреждённые мосты, башни и Цитадель',
   },
   golem: {
     id: 'golem', name: 'Паровой голем', icon: '🤖', minAge: 3, count: 1,
-    cost: { wood: 40, ore: 110, gold: 120 }, hp: 820, speed: 0.95, dmg: 85, bldgBonus: 1.6, range: 0.95, cd: 1.25,
+    cost: { wood: 45, ore: 105, gold: 115 }, hp: 960, speed: 0.95, dmg: 92, bldgBonus: 1.7, range: 0.95, cd: 1.25,
     role: 'siege', desc: 'Осадный гигант III эпохи · сокрушает укрепления',
   },
 };
 
 export const SKILLS = {
-  flare: { id: 'flare', name: 'Маяк', icon: '🎯', energy: 25, duration: 7.0, radius: 2.5, desc: 'Все ваши войска идут к точке маяка' },
-  smoke: { id: 'smoke', name: 'Дым', icon: '💨', energy: 35, duration: 6.0, radius: 2.1, desc: 'Скрывает отряды в области от огня башен' },
-  heal: { id: 'heal', name: 'Лечение', icon: '💚', energy: 35, duration: 6.0, radius: 2.2, healPerSec: 26, desc: 'Восстанавливает HP ваших отрядов в зоне' },
-  barrage: { id: 'barrage', name: 'Арт-залп', icon: '💥', energy: 50, dmg: 210, radius: 1.65, desc: 'Удар артиллерии по мосту, башне или скоплению' },
+  flare: { id: 'flare', name: 'Маяк', icon: '🎯', energy: 20, duration: 7.0, radius: 2.5, desc: 'Все ваши войска идут к точке маяка' },
+  smoke: { id: 'smoke', name: 'Дым', icon: '💨', energy: 30, duration: 6.0, radius: 2.1, desc: 'Скрывает отряды в области от огня башен' },
+  heal: { id: 'heal', name: 'Лечение', icon: '💚', energy: 30, duration: 6.0, radius: 2.2, healPerSec: 32, desc: 'Восстанавливает HP ваших отрядов в зоне' },
+  barrage: { id: 'barrage', name: 'Арт-залп', icon: '💥', energy: 45, dmg: 230, radius: 1.75, desc: 'Удар артиллерии по мосту, башне или скоплению' },
 };
 
 export const AI_ARCHETYPES = {
@@ -1103,7 +1103,7 @@ function stepAiCommander(state, owner, dt) {
   const ai = state.players[owner];
   ai.aiTimer -= dt;
   if (ai.aiTimer > 0) return;
-  ai.aiTimer = state.difficulty === 'hard' ? 1.15 : 1.75;
+  ai.aiTimer = state.time < 12 ? 1.85 : (state.difficulty === 'hard' ? 1.7 : 2.5);
 
   const myBldgs = state.buildings.filter(b => b.hp > 0 && b.owner === owner);
   const countOf = k => myBldgs.filter(b => b.kind === k).length;
@@ -1141,12 +1141,14 @@ function stepAiCommander(state, owner, dt) {
   if (ai.age >= 3 && countOf('mortar') < 1 && tryBuildNear('mortar')) return;
   if (ai.age >= 3 && arch === 'engineer' && countOf('tesla') < 1 && tryBuildNear('tesla')) return;
 
-  // 5. Train raid & assault squads per archetype
-  if (arch === 'engineer' && ai.age >= 2 && myBldgs.some(b => b.hp < b.maxHp) && trainSquad(state, owner, 'engineer').ok) return;
-  if (ai.age >= 3 && trainSquad(state, owner, 'golem').ok) return;
-  if (ai.age >= 2 && Math.random() < (arch === 'imperial' ? 0.68 : 0.45) && trainSquad(state, owner, 'knight').ok) return;
-  if (Math.random() < (arch === 'raider' ? 0.65 : 0.35) && trainSquad(state, owner, 'saboteur').ok) return;
-  trainSquad(state, owner, 'militia');
+  // 5. Train raid & assault squads per archetype (after initial 18s economy setup; save for Age II around 45s)
+  if (state.time >= 18 && !(ai.age === 1 && state.time >= 45 && ai.gold < 95)) {
+    if (arch === 'engineer' && ai.age >= 2 && myBldgs.some(b => b.hp < b.maxHp) && trainSquad(state, owner, 'engineer').ok) return;
+    if (ai.age >= 3 && trainSquad(state, owner, 'golem').ok) return;
+    if (ai.age >= 2 && Math.random() < (arch === 'imperial' ? 0.68 : 0.45) && trainSquad(state, owner, 'knight').ok) return;
+    if (Math.random() < (arch === 'raider' ? 0.65 : 0.35) && trainSquad(state, owner, 'saboteur').ok) return;
+    trainSquad(state, owner, 'militia');
+  }
 
   // 6. Use Commander Barrage on player's bridge or tower when energy >= 65
   if (ai.energy >= 65) {
