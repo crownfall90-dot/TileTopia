@@ -1,5 +1,15 @@
 /* ==================== Landscape-First Full-App UI (Clash / Boom Beach Style) ==================== */
 @media (orientation: landscape), (min-width: 640px) {
+  html.app body, html.web body {
+    display: block;
+    padding: 0;
+  }
+  html.app .stage, html.web .stage {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
   /* 1. Left Vertical Floating Navigation Rail instead of bottom bar */
   html body .hasnav .bnav {
     left: max(8px, var(--il, 0px));

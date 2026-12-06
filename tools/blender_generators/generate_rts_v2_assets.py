@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Generates 4 v2 3D assets (wall, tesla_3, unit_engineer, ruins) for Living Arteries
-using Forma (watertight .glb) + Blender 5.2 Cycles GPU -> crisp isometric .webp sprites.
+"""Generates high-detail v2 3D assets (wall, tesla_3, unit_engineer, ruins) for Living Arteries
+using Forma (watertight .glb) + Blender 5.2 Cycles GPU -> crisp 320x320 isometric .webp sprites.
 """
 import pathlib
 import subprocess
@@ -18,38 +18,45 @@ WEB_ASSETS = ROOT / "web" / "rts"
 MODELS = {
     "wall": """
 units("m")
-plinth = box(0.74, 0.34, 0.06, z0=0) | bevel(top_rim, 0.01) | mat("stone_base", color=(0.50,0.52,0.56), roughness=0.86)
-body = box(0.68, 0.26, 0.30, z0=0.06) | bevel(vertical, 0.015) | mat("ashlar", color=(0.74,0.72,0.68), roughness=0.78)
-_merlon = box(0.14, 0.24, 0.11, z0=0.36) | bevel(top_rim, 0.01) | mat("ashlar", color=(0.78,0.76,0.72), roughness=0.76)
+plinth = box(0.76, 0.36, 0.06, z0=0) | bevel(top_rim, 0.012) | mat("stone_base", color=(0.50,0.52,0.58), roughness=0.86)
+body = box(0.68, 0.26, 0.30, z0=0.06) | bevel(vertical, 0.015) | mat("ashlar", color=(0.76,0.74,0.70), roughness=0.76)
+_merlon = box(0.14, 0.24, 0.11, z0=0.36) | bevel(top_rim, 0.01) | mat("ashlar", color=(0.80,0.78,0.74), roughness=0.74)
 inst(_merlon, at=[(-0.24,0,0), (0,0,0), (0.24,0,0)], name="merlons")
 gate = box(0.20, 0.28, 0.20, at=(0,0,0.16)) | mat("oak_gate", color=(0.48,0.30,0.16), roughness=0.82)
-band = box(0.22, 0.29, 0.03, at=(0,0,0.20)) | mat("iron", color=(0.28,0.30,0.35), metallic=0.75)
+band = box(0.22, 0.29, 0.03, at=(0,0,0.20)) | mat("iron", color=(0.28,0.30,0.35), metallic=0.78)
+shield = cyl(0.06, 0.02, axis=y, at=(-0.22,-0.14,0.22)) | mat("gold_shield", color=(0.92,0.68,0.22), metallic=0.5)
+torch = sphere(0.032, at=(0.22,-0.16,0.26)) | mat("torch", color=(1.0,0.74,0.24), emissive=(0.95,0.52,0.08))
 """,
     "tesla_3": """
 units("m")
-base = cyl(0.32, 0.10, segs=8, z0=0) | bevel(top_rim, 0.015) | mat("iron_base", color=(0.28,0.31,0.36), metallic=0.78, roughness=0.4)
-mast = cyl(0.08, 0.48, segs=16, z0=0.10) | mat("copper_mast", color=(0.82,0.48,0.26), metallic=0.82, roughness=0.28)
-coil1 = torus(0.17, 0.038, at=(0,0,0.26)) | mat("brass", color=(0.94,0.74,0.26), metallic=0.88, roughness=0.24)
-coil2 = torus(0.15, 0.035, at=(0,0,0.38)) | mat("brass", color=(0.94,0.74,0.26), metallic=0.88, roughness=0.24)
-coil3 = torus(0.13, 0.032, at=(0,0,0.49)) | mat("brass", color=(0.94,0.74,0.26), metallic=0.88, roughness=0.24)
-orb = sphere(0.12, at=(0,0,0.63)) | mat("plasma", color=(0.35,0.92,1.0), emissive=(0.45,0.88,1.0), roughness=0.15)
+base = cyl(0.34, 0.10, segs=8, z0=0) | bevel(top_rim, 0.015) | mat("iron_base", color=(0.26,0.30,0.36), metallic=0.78, roughness=0.38)
+_cap = cyl(0.04, 0.22, segs=10, z0=0.08) | mat("copper_cap", color=(0.84,0.48,0.24), metallic=0.82, roughness=0.28)
+inst(_cap, at=[(-0.20,-0.20,0),(0.20,-0.20,0),(-0.20,0.20,0),(0.20,0.20,0)], name="caps")
+mast = cyl(0.082, 0.48, segs=16, z0=0.10) | mat("copper_mast", color=(0.82,0.48,0.26), metallic=0.82, roughness=0.28)
+coil1 = torus(0.175, 0.038, at=(0,0,0.25)) | mat("brass", color=(0.96,0.76,0.26), metallic=0.88, roughness=0.22)
+coil2 = torus(0.155, 0.035, at=(0,0,0.37)) | mat("brass", color=(0.96,0.76,0.26), metallic=0.88, roughness=0.22)
+coil3 = torus(0.135, 0.032, at=(0,0,0.48)) | mat("brass", color=(0.96,0.76,0.26), metallic=0.88, roughness=0.22)
+orb = sphere(0.125, at=(0,0,0.63)) | mat("plasma", color=(0.35,0.92,1.0), emissive=(0.5,0.9,1.0), roughness=0.14)
 """,
     "unit_engineer": """
 units("m")
-torso = cyl(0.10, 0.22, z0=0.07) | mat("coat", color=(0.24,0.58,0.48), roughness=0.72)
+boots = box(0.14, 0.09, 0.07, z0=0) | mat("leather", color=(0.36,0.22,0.12), roughness=0.86)
+torso = cyl(0.10, 0.22, z0=0.07) | mat("coat", color=(0.22,0.60,0.50), roughness=0.7)
 pack = box(0.14, 0.09, 0.18, at=(0, 0.11, 0.20)) | bevel(all, 0.012) | mat("leather", color=(0.56,0.36,0.18), roughness=0.8)
-head = sphere(0.075, at=(0,0,0.35)) | mat("skin", color=(0.94,0.78,0.64), roughness=0.7)
-helm = cyl(0.088, 0.07, z0=0.36) | bevel(top_rim, 0.015) | mat("brass_helm", color=(0.92,0.72,0.24), metallic=0.82, roughness=0.3)
-wrench = box(0.04, 0.04, 0.28, at=(0.13,-0.06,0.25), rot=(22,0,0)) | mat("steel", color=(0.82,0.86,0.92), metallic=0.9, roughness=0.22)
-jaw = box(0.10, 0.04, 0.06, at=(0.13,-0.11,0.38), rot=(22,0,0)) | mat("steel", color=(0.82,0.86,0.92), metallic=0.9, roughness=0.22)
+head = sphere(0.075, at=(0,0,0.35)) | mat("skin", color=(0.94,0.78,0.64), roughness=0.68)
+helm = cyl(0.09, 0.07, z0=0.36) | bevel(top_rim, 0.015) | mat("brass_helm", color=(0.94,0.74,0.24), metallic=0.84, roughness=0.28)
+goggles = box(0.11, 0.03, 0.035, at=(0,-0.07,0.36)) | mat("cyan_glass", color=(0.35,0.92,1.0), emissive=(0.25,0.65,0.8))
+wrench = box(0.04, 0.04, 0.28, at=(0.13,-0.06,0.25), rot=(22,0,0)) | mat("steel", color=(0.84,0.88,0.94), metallic=0.92, roughness=0.2)
+jaw = box(0.10, 0.04, 0.06, at=(0.13,-0.11,0.38), rot=(22,0,0)) | mat("steel", color=(0.84,0.88,0.94), metallic=0.92, roughness=0.2)
 """,
     "ruins": """
 units("m")
-slab = cyl(0.38, 0.05, segs=8, z0=0) | mat("ash", color=(0.28,0.27,0.26), roughness=0.95)
-stone1 = box(0.24, 0.18, 0.12, at=(-0.12,-0.06,0.10), rot=(12,18,25)) | mat("rubble", color=(0.52,0.50,0.48), roughness=0.9)
-stone2 = box(0.20, 0.16, 0.10, at=(0.15,0.08,0.09), rot=(-15,-12,40)) | mat("rubble", color=(0.46,0.44,0.42), roughness=0.9)
-beam = box(0.36, 0.05, 0.05, at=(0.02,-0.04,0.12), rot=(8,-14,32)) | mat("charred_wood", color=(0.24,0.16,0.10), roughness=0.92)
-ember = sphere(0.055, at=(0,0,0.06)) | mat("ember", color=(1.0,0.42,0.10), emissive=(0.75,0.25,0.02))
+slab = cyl(0.40, 0.05, segs=8, z0=0) | mat("ash", color=(0.28,0.27,0.26), roughness=0.95)
+pillar = cyl(0.08, 0.22, segs=8, at=(-0.18,0.14,0.12)) | mat("rubble", color=(0.56,0.54,0.50), roughness=0.88)
+stone1 = box(0.24, 0.18, 0.12, at=(-0.12,-0.06,0.10), rot=(12,18,25)) | mat("rubble", color=(0.54,0.52,0.49), roughness=0.9)
+stone2 = box(0.20, 0.16, 0.10, at=(0.15,0.08,0.09), rot=(-15,-12,40)) | mat("rubble", color=(0.48,0.46,0.44), roughness=0.9)
+beam = box(0.38, 0.05, 0.05, at=(0.02,-0.04,0.12), rot=(8,-14,32)) | mat("charred_wood", color=(0.24,0.16,0.10), roughness=0.92)
+ember = sphere(0.06, at=(0,0,0.06)) | mat("ember", color=(1.0,0.42,0.10), emissive=(0.8,0.28,0.02))
 """,
 }
 
@@ -69,56 +76,59 @@ try:
     for d in pref.devices:
         d.use = True
     scene.cycles.device = 'GPU'
-    scene.cycles.samples = 24
+    scene.cycles.samples = 48
     scene.cycles.use_denoising = True
 except Exception:
-    scene.cycles.samples = 16
+    scene.cycles.samples = 24
 
 scene.render.film_transparent = True
 scene.render.image_settings.file_format = 'PNG'
 scene.render.image_settings.color_mode = 'RGBA'
-scene.render.resolution_x = 256
-scene.render.resolution_y = 256
+scene.render.resolution_x = 320
+scene.render.resolution_y = 320
 
 def reset_scene():
-    for o in list(bpy.data.objects):
-        bpy.data.objects.remove(o, do_unlink=True)
-    for m in list(bpy.data.meshes):
-        bpy.data.meshes.remove(m, do_unlink=True)
-    for mat in list(bpy.data.materials):
-        bpy.data.materials.remove(mat, do_unlink=True)
+    for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
+    for m in list(bpy.data.meshes): bpy.data.meshes.remove(m, do_unlink=True)
+    for mat in list(bpy.data.materials): bpy.data.materials.remove(mat, do_unlink=True)
 
     cam_data = bpy.data.cameras.new("IsoCam")
     cam_data.type = 'ORTHO'
     cam_data.ortho_scale = 1.12
     cam = bpy.data.objects.new("IsoCam", cam_data)
-    cam.location = (2.4, -2.4, 2.30)
+    cam.location = (2.4, -2.4, 2.25)
     cam.rotation_euler = (math.radians(56.0), 0.0, math.radians(45.0))
     bpy.context.collection.objects.link(cam)
     scene.camera = cam
 
     sun_d = bpy.data.lights.new("KeySun", type='SUN')
-    sun_d.energy = 4.4
+    sun_d.energy = 4.6
     sun_d.color = (1.0, 0.96, 0.88)
-    sun_d.angle = math.radians(12.0)
+    sun_d.angle = math.radians(10.0)
     sun = bpy.data.objects.new("KeySun", sun_d)
     sun.rotation_euler = (math.radians(42), math.radians(15), math.radians(28))
     bpy.context.collection.objects.link(sun)
 
     fill_d = bpy.data.lights.new("SkyFill", type='SUN')
-    fill_d.energy = 1.65
+    fill_d.energy = 1.75
     fill_d.color = (0.72, 0.86, 1.0)
     fill = bpy.data.objects.new("SkyFill", fill_d)
     fill.rotation_euler = (math.radians(65), math.radians(-30), math.radians(-135))
     bpy.context.collection.objects.link(fill)
+
+    rim_d = bpy.data.lights.new("RimSun", type='SUN')
+    rim_d.energy = 1.45
+    rim_d.color = (1.0, 0.88, 0.68)
+    rim = bpy.data.objects.new("RimSun", rim_d)
+    rim.rotation_euler = (math.radians(-38), math.radians(22), math.radians(-145))
+    bpy.context.collection.objects.link(rim)
 
     bpy.ops.mesh.primitive_plane_add(size=4.0, location=(0, 0, 0))
     bpy.context.active_object.is_shadow_catcher = True
     return cam_data
 
 for fname in sorted(os.listdir(glb_dir)):
-    if not fname.endswith(".glb"):
-        continue
+    if not fname.endswith(".glb"): continue
     name = fname[:-4]
     cam_data = reset_scene()
     if name.startswith("unit_"):
@@ -133,6 +143,7 @@ for fname in sorted(os.listdir(glb_dir)):
 def main():
     for d in (SRC_DIR, GLB_DIR, PNG_DIR, OUT_ASSETS, WEB_ASSETS):
         d.mkdir(parents=True, exist_ok=True)
+    print(f"[1/3] Evaluating {len(MODELS)} high-detail v2 3D models via Forma...")
     for name, code in MODELS.items():
         src_path = SRC_DIR / f"{name}.forma"
         glb_path = GLB_DIR / f"{name}.glb"
@@ -141,21 +152,23 @@ def main():
             ["node", str(FORMA_CLI), "eval", "--strict", "--scene", "--out", str(glb_path), str(src_path)],
             check=True,
         )
-    blender_py = BUILD_DIR / "_render_v2.py"
+    blender_py = BUILD_DIR / "_render_v2_batch.py"
     blender_py.write_text(BLENDER_SCRIPT, encoding="utf-8")
+    print("[2/3] Rendering 320x320 v2 sprites in Blender 5.2 Cycles...")
     subprocess.run(
         [str(BLENDER_EXE), "--background", "--python", str(blender_py), "--", str(GLB_DIR), str(PNG_DIR)],
         check=True,
     )
+    print("[3/3] Converting to WebP...")
     from PIL import Image
     total = 0
     for png_path in sorted(PNG_DIR.glob("*.png")):
         im = Image.open(png_path).convert("RGBA")
         for dest in (OUT_ASSETS, WEB_ASSETS):
-            out = dest / f"{png_path.stem}.webp"
-            im.save(out, "WEBP", quality=90, method=6)
+            out_p = dest / f"{png_path.stem}.webp"
+            im.save(out_p, "WEBP", quality=90, method=6)
         total += (OUT_ASSETS / f"{png_path.stem}.webp").stat().st_size
-    print(f"Done! {len(MODELS)} v2 3D assets written ({total / 1024:.1f} KiB)")
+    print(f"Done! {len(MODELS)} high-detail v2 sprites written ({total / 1024:.1f} KiB)")
 
 
 if __name__ == "__main__":

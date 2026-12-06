@@ -215,12 +215,51 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
   ctx.scale(cam.zoom, cam.zoom);
   ctx.translate(cam.x, cam.y);
 
-  // 2. Boom-Beach 3-Layer Lagoon, Animated Seafoam Surf, Sandy Beach Apron & Sculpted 3D Cliffs
+  // 2. Scenic Surrounding World (Mountains, Outer Forests & Archipelago Islets on all 4 sides — zero void!)
   const topCorner = gridToIso(-0.5, -0.5);
   const rightCorner = gridToIso(GRID_W - 0.5, -0.5);
   const botCorner = gridToIso(GRID_W - 0.5, GRID_H - 0.5);
   const leftCorner = gridToIso(-0.5, GRID_H - 0.5);
   const surf = Math.sin(state.time * 1.9) * 3.5;
+
+  // 2a. Archipelago sea islets in outer ocean (lower-left, lower-right, far-left, far-right)
+  const islets = [
+    { gx: -3.6, gy: 7.5, r: 34, prop: palette.forestProp },
+    { gx: -3.2, gy: 13.8, r: 42, prop: 'prop_mountain' },
+    { gx: 4.5, gy: 17.6, r: 32, prop: palette.forestProp },
+    { gx: GRID_W + 2.8, gy: 5.5, r: 38, prop: 'prop_mountain' },
+    { gx: GRID_W + 2.5, gy: 12.6, r: 35, prop: palette.forestProp },
+  ];
+  for (const isl of islets) {
+    const ip = gridToIso(isl.gx, isl.gy);
+    ctx.fillStyle = 'rgba(34, 211, 238, 0.16)';
+    ctx.beginPath(); ctx.ellipse(ip.x, ip.y + 4, isl.r + 14 + surf * 0.5, (isl.r + 14) * 0.52, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(240, 249, 255, 0.42)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.ellipse(ip.x, ip.y + 4, isl.r + 5 + surf * 0.35, (isl.r + 5) * 0.52, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = palette.sandA;
+    ctx.beginPath(); ctx.ellipse(ip.x, ip.y + 2, isl.r, isl.r * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = palette.grassB;
+    ctx.beginPath(); ctx.ellipse(ip.x, ip.y, isl.r * 0.72, isl.r * 0.34, 0, 0, Math.PI * 2); ctx.fill();
+    drawSpriteOrFallback(ctx, images, isl.prop, ip.x, ip.y + 2, isl.r * 1.45, palette.forestBase);
+  }
+
+  // 2b. Outer northern & side scenic forest/mountain rim behind the main island
+  const rimDecor = [];
+  for (let x = -1; x <= GRID_W; x += 2) {
+    rimDecor.push({ gx: x, gy: -1.7, prop: (x % 4 === 0) ? 'prop_mountain' : palette.forestProp, sz: (x % 4 === 0) ? 74 : 64 });
+  }
+  for (let y = 0; y < GRID_H; y += 2) {
+    rimDecor.push({ gx: -1.7, gy: y, prop: (y % 4 === 0) ? 'prop_mountain' : palette.forestProp, sz: (y % 4 === 0) ? 70 : 62 });
+    rimDecor.push({ gx: GRID_W + 0.7, gy: y, prop: (y % 4 === 2) ? 'prop_mountain' : palette.forestProp, sz: (y % 4 === 2) ? 70 : 62 });
+  }
+  rimDecor.sort((a, b) => (a.gx + a.gy) - (b.gx + b.gy));
+  for (const rd of rimDecor) {
+    const rp = gridToIso(rd.gx, rd.gy);
+    ctx.fillStyle = palette.grassB;
+    ctx.beginPath(); ctx.ellipse(rp.x, rp.y + 4, 34, 18, 0, 0, Math.PI * 2); ctx.fill();
+    drawSpriteOrFallback(ctx, images, rd.prop, rp.x, rp.y + 6, rd.sz, palette.forestBase);
+  }
 
   // Outer deep-turquoise reef glow
   ctx.fillStyle = 'rgba(34, 211, 238, 0.14)';
@@ -395,13 +434,56 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
         ctx.arc(p.x + sx, p.y + sy, 1.5, 0, Math.PI * 2);
         ctx.fill();
       } else if (t === 'water') {
-        const localWave = Math.sin(state.time * 2.4 + x * 0.9 + y * 1.3) * 3.0;
-        ctx.strokeStyle = 'rgba(186, 230, 253, 0.42)';
+        // Recessed riverbanks on NW (y-1) and NE (x-1) edges bordering land
+        const nwLand = y > 0 && state.terrain[y - 1][x] !== 'water';
+        const neLand = x > 0 && state.terrain[y][x - 1] !== 'water';
+        if (nwLand) {
+          ctx.strokeStyle = palette.sandB;
+          ctx.lineWidth = 3.6;
+          ctx.beginPath();
+          ctx.moveTo(p.x - TILE_W * 0.5, p.y);
+          ctx.lineTo(p.x, p.y - TILE_H * 0.5);
+          ctx.stroke();
+        }
+        if (neLand) {
+          ctx.strokeStyle = palette.cliffL;
+          ctx.lineWidth = 3.0;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y - TILE_H * 0.5);
+          ctx.lineTo(p.x + TILE_W * 0.5, p.y);
+          ctx.stroke();
+        }
+
+        // Deeper azure inner channel
+        drawDiamond(ctx, p.x, p.y + 1, TILE_W * 0.64, TILE_H * 0.64);
+        ctx.fillStyle = 'rgba(12, 74, 110, 0.34)';
+        ctx.fill();
+
+        // Animated flowing current ribbons gliding southward
+        const flow = ((state.time * 18 + (h % 20)) % 18) - 9;
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.52)';
         ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.moveTo(p.x - 10 + localWave, p.y - 2);
-        ctx.lineTo(p.x + 8 + localWave, p.y + 3);
+        ctx.moveTo(p.x - 8 - flow * 0.35, p.y - 4 + flow * 0.25);
+        ctx.lineTo(p.x + 6 - flow * 0.35, p.y + 3 + flow * 0.25);
         ctx.stroke();
+
+        // River pebbles near bank or occasional lilypad with lotus
+        if ((h & 7) === 2) {
+          ctx.fillStyle = '#4ade80';
+          ctx.beginPath();
+          ctx.ellipse(p.x + 10, p.y + 3, 4.2, 2.4, 0.2, 0.3, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fbcfe8';
+          ctx.beginPath();
+          ctx.arc(p.x + 10, p.y + 2, 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        } else if ((h & 7) === 5 && (nwLand || neLand)) {
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.65)';
+          ctx.beginPath();
+          ctx.arc(p.x - 10, p.y - 3, 2.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
 
       // Build placement green highlight overlay!
