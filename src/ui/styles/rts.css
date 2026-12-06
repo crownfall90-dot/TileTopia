@@ -149,26 +149,30 @@
 
 .rts-fab-col {
   position: absolute;
-  right: max(12px, var(--ir, 0px));
-  bottom: max(12px, var(--ib, 0px));
+  right: max(10px, var(--ir, 0px));
+  top: 50%;
+  transform: translateY(-50%);
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  z-index: 6;
+  gap: 8px;
+  z-index: 7;
 }
 .rts-fab-btn {
-  width: 38px;
-  height: 38px;
-  border-radius: 11px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(12, 22, 42, 0.86);
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  background: rgba(12, 22, 42, 0.88);
   backdrop-filter: blur(8px);
   color: #f8fafc;
   font: 800 18px var(--f-display);
   cursor: pointer;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
-  display: grid;
-  place-items: center;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.48);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
 }
 .rts-fab-home {
   font-size: 18px;
@@ -192,7 +196,7 @@
   left: 50%;
   bottom: max(8px, var(--ib, 0px));
   transform: translateX(-50%);
-  width: min(760px, calc(100% - 130px));
+  width: min(760px, calc(100% - 110px));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -257,7 +261,9 @@
   flex: 1;
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(68px, 1fr);
+  grid-auto-columns: minmax(74px, 84px);
+  gap: 6px;
+  padding-right: 10px;
   gap: 6px;
   overflow-x: auto;
   padding-bottom: 1px;
@@ -405,7 +411,7 @@
 .rts-minimap-wrap {
   position: absolute;
   left: max(10px, var(--il, env(safe-area-inset-left, 0px)));
-  bottom: max(10px, var(--ib, env(safe-area-inset-bottom, 0px)));
+  bottom: max(108px, calc(100px + var(--ib, env(safe-area-inset-bottom, 0px))));
   z-index: 6;
   padding: 4px;
   border-radius: 10px;
@@ -416,8 +422,8 @@
 }
 #rtsMinimap {
   display: block;
-  width: 136px;
-  height: 86px;
+  width: 112px;
+  height: 70px;
   border-radius: 6px;
   cursor: pointer;
   touch-action: none;
@@ -707,7 +713,9 @@ html.app .rts-fs-btn { display: none; }
   .rts-card .rc-nm { font-size: 9.5px; }
   .rts-quick-col { bottom: 104px; gap: 4px; }
   .rts-quick-btn { width: 34px; height: 34px; font-size: 14px; }
-  .rts-fab-btn { width: 32px; height: 32px; font-size: 15px; }
+  .rts-fab-btn { width: 38px; height: 38px; font-size: 15px; }
+  .rts-minimap-wrap { bottom: max(86px, calc(80px + var(--ib, 0px))); }
+  #rtsMinimap { width: 96px; height: 60px; }
   .rts-inspect { bottom: 82px; padding: 4px 8px; }
   .rts-tut { top: max(40px, calc(var(--it, 0px) + 36px)); }
   .rts-alert { top: max(70px, calc(var(--it, 0px) + 64px)); }
@@ -867,8 +875,8 @@ html.app .rts-fs-btn { display: none; }
 .rts-stance-btn small { font-size: 8.5px; }
 .rts-emote-pop {
   position: absolute;
-  right: 46px;
-  bottom: 0;
+  right: 52px;
+  top: 46px;
   display: flex;
   gap: 4px;
   padding: 4px 6px;

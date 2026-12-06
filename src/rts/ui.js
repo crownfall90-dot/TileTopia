@@ -454,7 +454,8 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
         const c = ageSpec.nextCost;
         const ok = me.wood >= c.wood && me.ore >= c.ore && me.gold >= c.gold;
         els.ageBtn.disabled = !ok;
-        els.ageBtn.textContent = `⬆️ В Эпоху ${me.age + 1} (${fmtCost(c)})`;
+        els.ageBtn.textContent = `⬆️ Эпоха ${me.age + 1}`;
+        els.ageBtn.title = `Перейти в Эпоху ${me.age + 1} (${fmtCost(c)})`;
       }
     }
 
@@ -564,12 +565,9 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
   function clampCamera() {
     const gw = state?.gridW || GRID_W;
     const gh = state?.gridH || GRID_H;
-    const minCamX = -gridToIso(gw, 0).x - 120;
-    const maxCamX = -gridToIso(0, gh).x + 120;
-    const minCamY = -gridToIso(gw, gh).y - 100;
-    const maxCamY = -gridToIso(0, 0).y + 140;
-    uiState.cam.x = Math.max(minCamX, Math.min(maxCamX, uiState.cam.x));
-    uiState.cam.y = Math.max(minCamY, Math.min(maxCamY, uiState.cam.y));
+    const center = gridToIso(gw * 0.5, gh * 0.5);
+    uiState.cam.x = Math.max(-center.x - 240, Math.min(-center.x + 240, uiState.cam.x));
+    uiState.cam.y = Math.max(-center.y - 135, Math.min(-center.y + 135, uiState.cam.y));
   }
 
   canvas.addEventListener('pointerdown', e => {

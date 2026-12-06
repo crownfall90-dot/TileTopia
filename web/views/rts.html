@@ -16,7 +16,6 @@
                 <div class="rts-hp-track"><i id="rtsFoeHp" style="width:100%"></i></div>
               </div>
             </div>
-            <button type="button" class="rts-biome-btn rts-meta-btn" id="rtsMetaBtn" title="Лига, Сундук и Прокачка армии">🥉 0 🏆</button>
             <button type="button" class="rts-supply-pill" id="rtsSupplyBadge" title="Нажмите, чтобы автоматически соединить здания дорогами">🔗 0/0</button>
             <span class="rts-weather-pill" id="rtsWeatherPill" hidden>❄️ Ледостав</span>
           </div>
@@ -46,24 +45,18 @@
             <canvas id="rtsMinimap" width="136" height="86" aria-label="Тактическая миникарта"></canvas>
           </div>
 
-          <!-- Floating Right: Quick-Army 1-Tap & Zoom Controls -->
-          <div class="rts-quick-col" aria-label="Быстрый найм">
-            <button type="button" class="rts-quick-btn" id="rtsQuickMilitia" title="Быстро отправить Ополченцев">⚔️<small>40</small></button>
-            <button type="button" class="rts-quick-btn" id="rtsQuickSaboteur" title="Быстро отправить Диверсантов">🧨<small>45</small></button>
-            <button type="button" class="rts-quick-btn rts-stance-btn" id="rtsStanceBtn" title="Стойка армии: Штурм / Оборона / Рейд">⚔️<small>Штурм</small></button>
-            <button type="button" class="rts-quick-btn" id="rtsEmoteBtn" title="Боевая эмоция">💬<small>Эмо</small></button>
+          <!-- Floating Right: Clean 4-Button Tactical Column -->
+          <div class="rts-fab-col">
+            <button type="button" class="rts-fab-btn rts-stance-btn" id="rtsStanceBtn" title="Стойка армии: Штурм / Оборона / Рейд">⚔️<small>Штурм</small></button>
+            <button type="button" class="rts-fab-btn" id="rtsEmoteBtn" title="Боевая эмоция" aria-label="Эмоция">💬</button>
             <div class="rts-emote-pop" id="rtsEmotePop" hidden>
               <button type="button" data-rts-emote="👍">👍</button>
               <button type="button" data-rts-emote="⚔️">⚔️</button>
               <button type="button" data-rts-emote="🔥">🔥</button>
               <button type="button" data-rts-emote="😅">😅</button>
             </div>
-          </div>
-          <div class="rts-fab-col">
-            <button type="button" class="rts-fab-btn rts-fs-btn" id="rtsFsBtn" title="На весь экран" aria-label="На весь экран">⛶</button>
-            <button type="button" class="rts-fab-btn" id="rtsZoomIn" title="Приблизить" aria-label="Приблизить">+</button>
-            <button type="button" class="rts-fab-btn" id="rtsZoomOut" title="Отдалить" aria-label="Отдалить">−</button>
             <button type="button" class="rts-fab-btn rts-fab-home" id="rtsHomeBtn" title="К своей Цитадели" aria-label="К своей Цитадели">🏰</button>
+            <button type="button" class="rts-fab-btn rts-fs-btn" id="rtsFsBtn" title="На весь экран" aria-label="На весь экран">⛶</button>
           </div>
 
           <!-- Floating Building Action Bar -->

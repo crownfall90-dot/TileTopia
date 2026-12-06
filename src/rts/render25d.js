@@ -24,6 +24,8 @@ export const BIOME_PALETTES = {
     sandA: '#e5c67b', sandB: '#dbbd72',
     water: '#1e81b0', forestBase: '#3b7a38', mountainBase: '#57606f',
     forestProp: 'prop_forest',
+    roadEdge: '#6b4f35', roadFill: '#c9a978', roadStone: '#8c6d4e',
+    bridgeDeck: '#b47b44', bridgeTrim: '#6b4222', bridgePost: '#4a2c15',
   },
   siberia: {
     sky: ['#0f2038', '#1e3a5f', '#0b1628'],
@@ -32,14 +34,18 @@ export const BIOME_PALETTES = {
     sandA: '#b8cde0', sandB: '#a8bfd4',
     water: '#2b6cb0', forestBase: '#4c756d', mountainBase: '#64748b',
     forestProp: 'prop_forest_snow',
+    roadEdge: '#475569', roadFill: '#cbd5e1', roadStone: '#64748b',
+    bridgeDeck: '#94a3b8', bridgeTrim: '#475569', bridgePost: '#e2e8f0',
   },
   desert: {
-    sky: ['#3b1d0e', '#7c3f1c', '#291207'],
+    sky: ['#0c4a6e', '#0369a1', '#083344'],
     cliffL: '#78350f', cliffR: '#451a03',
     grassA: '#e2bd6b', grassB: '#d6b05c',
     sandA: '#ecc978', sandB: '#dfb966',
     water: '#0284c7', forestBase: '#c2994c', mountainBase: '#92400e',
     forestProp: 'prop_oasis',
+    roadEdge: '#92400e', roadFill: '#eab665', roadStone: '#b45309',
+    bridgeDeck: '#d99b52', bridgeTrim: '#78350f', bridgePost: '#fef3c7',
   },
   jungle: {
     sky: ['#062419', '#0d4a34', '#041810'],
@@ -48,6 +54,8 @@ export const BIOME_PALETTES = {
     sandA: '#a3b16c', sandB: '#919f5c',
     water: '#0f766e', forestBase: '#1e5e32', mountainBase: '#475569',
     forestProp: 'prop_forest',
+    roadEdge: '#2f4534', roadFill: '#8b9d68', roadStone: '#4d6b47',
+    bridgeDeck: '#8c6239', bridgeTrim: '#4a3219', bridgePost: '#65a30d',
   },
 };
 
@@ -276,6 +284,7 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
       shakeY += (Math.random() - 0.5) * 2 * amp;
     }
   }
+  ctx.save();
   ctx.translate(cw * 0.5 + shakeX, ch * 0.5 + shakeY);
   ctx.scale(cam.zoom, cam.zoom);
   ctx.translate(cam.x, cam.y);
@@ -305,23 +314,6 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
     ctx.fillStyle = palette.grassB;
     ctx.beginPath(); ctx.ellipse(ip.x, ip.y, isl.r * 0.72, isl.r * 0.34, 0, 0, Math.PI * 2); ctx.fill();
     drawSpriteOrFallback(ctx, images, isl.prop, ip.x, ip.y + 2, isl.r * 1.45, palette.forestBase);
-  }
-
-  // 2b. Outer northern & side scenic forest/mountain rim behind the main island
-  const rimDecor = [];
-  for (let x = -1; x <= GW; x += 2) {
-    rimDecor.push({ gx: x, gy: -1.7, prop: (x % 4 === 0) ? 'prop_mountain' : palette.forestProp, sz: (x % 4 === 0) ? 74 : 64 });
-  }
-  for (let y = 0; y < GH; y += 2) {
-    rimDecor.push({ gx: -1.7, gy: y, prop: (y % 4 === 0) ? 'prop_mountain' : palette.forestProp, sz: (y % 4 === 0) ? 70 : 62 });
-    rimDecor.push({ gx: GW + 0.7, gy: y, prop: (y % 4 === 2) ? 'prop_mountain' : palette.forestProp, sz: (y % 4 === 2) ? 70 : 62 });
-  }
-  rimDecor.sort((a, b) => (a.gx + a.gy) - (b.gx + b.gy));
-  for (const rd of rimDecor) {
-    const rp = gridToIso(rd.gx, rd.gy);
-    ctx.fillStyle = palette.grassB;
-    ctx.beginPath(); ctx.ellipse(rp.x, rp.y + 4, 34, 18, 0, 0, Math.PI * 2); ctx.fill();
-    drawSpriteOrFallback(ctx, images, rd.prop, rp.x, rp.y + 6, rd.sz, palette.forestBase);
   }
 
   // 2c. Per-tile organic turquoise reef glow & shallow lagoon around non-void island tiles
@@ -489,18 +481,16 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
       const h = tileHash(x, y);
 
       drawDiamond(ctx, p.x, p.y, TILE_W + 0.8, TILE_H + 0.8);
-      if (t === 'grass') {
-        ctx.fillStyle = checker ? palette.grassA : palette.grassB;
-      } else if (t === 'sand') {
-        ctx.fillStyle = checker ? palette.sandA : palette.sandB;
-      } else if (t === 'water') {
+      if (t === 'water') {
         ctx.fillStyle = (state.weather?.kind === 'freeze' && state.weather.active) ? '#bae6fd' : palette.water;
-      } else if (t === 'forest') {
-        ctx.fillStyle = palette.forestBase;
-      } else if (t === 'mountain') {
-        ctx.fillStyle = palette.mountainBase;
+        ctx.fill();
+      } else if (!cachedTerrain?.canvas) {
+        ctx.fillStyle = t === 'grass' ? (checker ? palette.grassA : palette.grassB)
+          : t === 'sand' ? (checker ? palette.sandA : palette.sandB)
+          : t === 'forest' ? palette.forestBase
+          : palette.mountainBase;
+        ctx.fill();
       }
-      ctx.fill();
 
       // Subtle grid bevel
       ctx.strokeStyle = 'rgba(255,255,255,0.06)';
@@ -647,60 +637,63 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
     ctx.restore();
   }
 
-  // 4. Connected Road Network & Glowing Supply Arteries (drawn flat on ground before 3D sprites!)
+  // 4. Connected Road Network & Glowing Supply Arteries (biome-matched cobbles/pavers)
   const pulseOffset = (state.time * 28) % 16;
   for (const b of state.buildings) {
     if (b.hp <= 0 || b.kind !== 'road') continue;
     const p = gridToIso(b.x, b.y);
-    const roadCol = b.age >= 3 ? '#64748b' : b.age === 2 ? '#a8a29e' : '#caa468';
-    ctx.strokeStyle = 'rgba(30, 20, 10, 0.42)';
-    ctx.lineWidth = 13;
+    const roadCol = b.age >= 3 ? '#94a3b8' : b.age === 2 ? '#cbd5e1' : palette.roadFill;
+    const curbCol = b.age >= 3 ? '#334155' : b.age === 2 ? '#64748b' : palette.roadEdge;
     ctx.lineCap = 'round';
 
     let anyNeighbor = false;
     for (const [dx, dy] of DIRS4) {
       const nb = getBuildingAt(state, b.x + dx, b.y + dy);
-      if (nb && nb.owner === b.owner) {
+      if (nb && (nb.owner === b.owner || nb.permanent)) {
         anyNeighbor = true;
         const np = gridToIso(b.x + dx, b.y + dy);
         const mx = (p.x + np.x) * 0.5;
         const my = (p.y + np.y) * 0.5;
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y);
-        ctx.lineTo(mx, my);
-        ctx.stroke();
 
+        // Drop shadow + bevelled stone curb
+        ctx.strokeStyle = 'rgba(10, 15, 25, 0.42)';
+        ctx.lineWidth = 16;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y + 1.5); ctx.lineTo(mx, my + 1.5); ctx.stroke();
+
+        ctx.strokeStyle = curbCol;
+        ctx.lineWidth = 13;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(mx, my); ctx.stroke();
+
+        // Inner biome roadbed + textured stone pavers
         ctx.strokeStyle = roadCol;
-        ctx.lineWidth = 9.5;
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y);
-        ctx.lineTo(mx, my);
-        ctx.stroke();
+        ctx.lineWidth = 9;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(mx, my); ctx.stroke();
+
+        ctx.save();
+        ctx.strokeStyle = palette.roadStone;
+        ctx.lineWidth = 6.5;
+        ctx.setLineDash([3, 5]);
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(mx, my); ctx.stroke();
+        ctx.restore();
 
         // Living Artery golden pulse when supplied!
         if (b.supplied) {
           ctx.save();
-          const skinRoad = uiState?.skin?.road || 'rgba(253, 224, 71, 0.72)';
-          ctx.strokeStyle = b.owner === 0 ? skinRoad : 'rgba(252, 165, 165, 0.65)';
+          const skinRoad = uiState?.skin?.road || 'rgba(253, 224, 71, 0.78)';
+          ctx.strokeStyle = b.owner === 0 ? skinRoad : 'rgba(252, 165, 165, 0.68)';
           ctx.lineWidth = 2.4;
           ctx.setLineDash([5, 11]);
           ctx.lineDashOffset = -pulseOffset;
-          ctx.beginPath();
-          ctx.moveTo(p.x, p.y);
-          ctx.lineTo(mx, my);
-          ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(mx, my); ctx.stroke();
           ctx.restore();
         }
-        ctx.strokeStyle = 'rgba(30, 20, 10, 0.42)';
-        ctx.lineWidth = 13;
       }
     }
-    if (!anyNeighbor) {
-      ctx.fillStyle = roadCol;
-      ctx.beginPath();
-      ctx.ellipse(p.x, p.y, 9, 5.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    // Central stone junction cap on every road tile
+    ctx.fillStyle = curbCol;
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, anyNeighbor ? 8 : 10, anyNeighbor ? 4.8 : 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = roadCol;
+    ctx.beginPath(); ctx.ellipse(p.x, p.y - 0.5, anyNeighbor ? 6 : 7.5, anyNeighbor ? 3.5 : 4.5, 0, 0, Math.PI * 2); ctx.fill();
   }
 
   // 4b. Contested Bridge Shrines
@@ -827,9 +820,59 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
 
       const buildEf = state.effects.find(ef => ef.kind === 'build' && ef.x === b.x && ef.y === b.y && ef.ttl > 0 && ef.maxTtl > 0);
       const popScale = buildEf ? (0.55 + 0.45 * (1 - buildEf.ttl / buildEf.maxTtl)) : 1.0;
-      const baseSize = b.kind === 'citadel' ? 88 : (b.kind === 'bridge' || b.kind === 'pontoon') ? 66 : 68;
-      const spriteKey = b.kind === 'pontoon' ? 'bridge' : spriteKeyForBuilding(b);
-      drawSpriteOrFallback(ctx, images, spriteKey, p.x, p.y + 8, baseSize * popScale, col);
+
+      if (b.kind === 'bridge' || b.kind === 'pontoon') {
+        // Detailed 2.5D biome-matched isometric Bridge / Pontoon
+        ctx.save();
+        // Water shadow & pontoon barrel floats
+        ctx.fillStyle = 'rgba(6, 16, 30, 0.36)';
+        ctx.beginPath(); ctx.ellipse(p.x, p.y + 6, 28, 14, 0, 0, Math.PI * 2); ctx.fill();
+        if (b.kind === 'pontoon') {
+          ctx.fillStyle = '#78350f';
+          ctx.beginPath(); ctx.ellipse(p.x - 13, p.y + 4, 7, 4, 0.4, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(p.x + 13, p.y + 4, 7, 4, -0.4, 0, Math.PI * 2); ctx.fill();
+        }
+        // 3D deck side thickness
+        ctx.fillStyle = palette.bridgeTrim;
+        ctx.beginPath();
+        ctx.moveTo(p.x - TILE_W * 0.42, p.y);
+        ctx.lineTo(p.x, p.y + TILE_H * 0.42);
+        ctx.lineTo(p.x + TILE_W * 0.42, p.y);
+        ctx.lineTo(p.x + TILE_W * 0.42, p.y + 6);
+        ctx.lineTo(p.x, p.y + TILE_H * 0.42 + 6);
+        ctx.lineTo(p.x - TILE_W * 0.42, p.y + 6);
+        ctx.closePath();
+        ctx.fill();
+        // Top biome deck
+        drawDiamond(ctx, p.x, p.y - 2, TILE_W * 0.84, TILE_H * 0.84);
+        ctx.fillStyle = b.permanent ? '#d4a359' : palette.bridgeDeck;
+        ctx.fill();
+        ctx.strokeStyle = b.permanent ? '#fde047' : palette.bridgeTrim;
+        ctx.lineWidth = b.permanent ? 1.8 : 1.2;
+        ctx.stroke();
+        // Cross-plank / stone-slab ribs
+        ctx.strokeStyle = 'rgba(20, 14, 8, 0.35)';
+        ctx.lineWidth = 1.2;
+        for (const t of [-0.22, 0, 0.22]) {
+          ctx.beginPath();
+          ctx.moveTo(p.x + t * TILE_W - 10, p.y - 2 + t * TILE_H - 5);
+          ctx.lineTo(p.x + t * TILE_W + 10, p.y - 2 + t * TILE_H + 5);
+          ctx.stroke();
+        }
+        // Corner posts & side railings
+        const posts = [
+          [p.x - 18, p.y - 2], [p.x + 18, p.y - 2],
+          [p.x, p.y - 14], [p.x, p.y + 10],
+        ];
+        ctx.fillStyle = b.permanent ? '#fef08a' : palette.bridgePost;
+        for (const [px, py] of posts) {
+          ctx.fillRect(px - 2, py - 8, 4, 8);
+        }
+        ctx.restore();
+      } else {
+        const baseSize = b.kind === 'citadel' ? 88 : 68;
+        drawSpriteOrFallback(ctx, images, spriteKeyForBuilding(b), p.x, p.y + 8, baseSize * popScale, col);
+      }
 
       if (b.level > 1) {
         ctx.font = 'bold 10px sans-serif';
@@ -1081,7 +1124,7 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
 
   // 8b. Subtle Fog-of-War veil over unrevealed tiles
   if (state.fogOfWar) {
-    ctx.fillStyle = 'rgba(8, 15, 28, 0.34)';
+    ctx.fillStyle = 'rgba(8, 15, 28, 0.22)';
     for (let y = 0; y < GH; y++) {
       for (let x = 0; x < GW; x++) {
         if (state.terrain[y][x] === 'void' || isVisible(x, y)) continue;
@@ -1116,6 +1159,7 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
       ctx.stroke();
     }
   }
+  ctx.restore();
 }
 
 export function renderRtsMinimap(ctx, canvas, state, cam, mainW, mainH) {
