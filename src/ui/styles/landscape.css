@@ -140,3 +140,28 @@
     overflow-y: auto;
   }
 }
+
+@media (orientation: landscape) and (max-height: 480px) {
+  html body .hasnav .bnav {
+    width: 58px;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 16px;
+  }
+  html body .hasnav .bnav button {
+    padding: 6px 2px;
+    font-size: 9px;
+  }
+  html body .hasnav .screen:not(#scr-rts):not(#scr-game) {
+    padding-left: calc(72px + var(--il, 0px));
+  }
+  html body #scr-menu .logo {
+    font-size: 21px;
+  }
+  html body #scr-menu .hero {
+    min-height: 120px;
+  }
+  html body #scr-menu .menu-rts-banner {
+    padding: 7px 10px;
+  }
+}

@@ -159,6 +159,7 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     metaClose: root.querySelector('#rtsMetaClose'),
     backBtn: root.querySelector('#rtsBackBtn'),
     homeBtn: root.querySelector('#rtsHomeBtn'),
+    fsBtn: root.querySelector('#rtsFsBtn'),
   };
   const minimapCtx = els.minimap ? els.minimap.getContext('2d') : null;
 
@@ -288,13 +289,15 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
   function centerOnPlayerCitadel() {
     const cw = canvas.clientWidth || window.innerWidth || 800;
     const ch = canvas.clientHeight || window.innerHeight || 420;
-    const isLandscape = cw > ch;
-    const gx = isLandscape ? GRID_W * 0.44 : GRID_W * 0.34;
-    const gy = isLandscape ? GRID_H * 0.48 : GRID_H * 0.62;
+    const isLandscape = cw >= ch;
+    const gx = isLandscape ? GRID_W * 0.48 : GRID_W * 0.36;
+    const gy = isLandscape ? GRID_H * 0.50 : GRID_H * 0.60;
     const iso = gridToIso(gx, gy);
     uiState.cam.x = -iso.x;
-    uiState.cam.y = -iso.y - (isLandscape ? 16 : 0);
-    uiState.cam.zoom = isLandscape ? Math.max(0.68, Math.min(1.05, cw / 1180)) : 0.78;
+    uiState.cam.y = -iso.y - (isLandscape ? 8 : 0);
+    const fitZoom = Math.min((cw * 0.92) / 1120, (ch * 0.84) / 600);
+    uiState.cam.zoom = clampZoom(isLandscape ? Math.max(0.58, Math.min(1.45, fitZoom)) : Math.max(0.58, fitZoom * 1.15));
+    clampCamera();
   }
 
   function setHint(msg) {
@@ -694,6 +697,36 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
   }
 
   if (els.homeBtn) els.homeBtn.onclick = centerOnPlayerCitadel;
+  if (els.fsBtn) {
+    const canFs = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+    if (!canFs) {
+      els.fsBtn.hidden = true;
+    } else {
+      const syncFsIcon = () => {
+        const active = !!(document.fullscreenElement || document.webkitFullscreenElement);
+        els.fsBtn.textContent = active ? '🗗' : '⛶';
+      };
+      els.fsBtn.onclick = () => {
+        const active = !!(document.fullscreenElement || document.webkitFullscreenElement);
+        if (active) {
+          (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
+        } else {
+          const el = document.documentElement;
+          (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el)?.catch?.(() => {});
+        }
+      };
+      document.addEventListener('fullscreenchange', syncFsIcon);
+      document.addEventListener('webkitfullscreenchange', syncFsIcon);
+    }
+  }
+  let resizeTimer = 0;
+  const onViewportChange = () => {
+    if (root.hidden || !state) return;
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => { if (!root.hidden && state) centerOnPlayerCitadel(); }, 80);
+  };
+  window.addEventListener('resize', onViewportChange);
+  window.addEventListener('orientationchange', onViewportChange);
   if (els.supplyBadge) {
     els.supplyBadge.onclick = () => {
       if (!state || replayState) return;

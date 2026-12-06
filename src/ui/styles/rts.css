@@ -687,3 +687,42 @@
 .menu-rts-banner .mrb-tx b { font: 800 13.5px var(--f-display); color: #fef08a; }
 .menu-rts-banner .mrb-tx small { font-size: 11px; color: #e2e8f0; }
 .menu-rts-banner .mrb-go { padding: 5px 10px; border-radius: 9px; background: #fbbf24; color: #1c1305; font: 800 11px var(--f-display); }
+
+html.app .rts-fs-btn { display: none; }
+
+/* Compact Landscape Phone Profile (e.g. 640x360 - 844x390) */
+@media (max-height: 480px) {
+  .rts-hud-tl, .rts-hud-tr { top: max(4px, var(--it, 0px)); gap: 4px; }
+  .rts-back { width: 30px; height: 30px; font-size: 14px; }
+  .rts-hq-box, .rts-res-strip { padding: 3px 7px; font-size: 11px; gap: 6px; }
+  .rts-biome-btn, .rts-age-btn, .rts-supply-pill { padding: 4px 7px; font-size: 10.5px; }
+  .rts-tray { bottom: max(4px, var(--ib, 0px)); gap: 3px; }
+  .rts-hint { font-size: 10px; padding: 2px 8px; }
+  .rts-dock-row { padding: 4px 6px; gap: 6px; border-radius: 12px; }
+  .rts-tabs { flex: 0 0 80px; }
+  .rts-tabs button { font-size: 10px; padding: 2px 5px; }
+  .rts-card { padding: 3px 3px; }
+  .rts-card .rc-thumb { width: 22px; height: 22px; }
+  .rts-card .rc-ic { font-size: 16px; }
+  .rts-card .rc-nm { font-size: 9.5px; }
+  .rts-quick-col { bottom: 104px; gap: 4px; }
+  .rts-quick-btn { width: 34px; height: 34px; font-size: 14px; }
+  .rts-fab-btn { width: 32px; height: 32px; font-size: 15px; }
+  .rts-inspect { bottom: 82px; padding: 4px 8px; }
+  .rts-tut { top: max(40px, calc(var(--it, 0px) + 36px)); }
+  .rts-alert { top: max(70px, calc(var(--it, 0px) + 64px)); }
+}
+
+/* Widescreen Desktop & Large Tablet Profile */
+@media (min-width: 1200px) and (min-height: 640px) {
+  .rts-tray { max-width: 820px; }
+  .rts-card .rc-thumb { width: 34px; height: 34px; }
+  #rtsMinimap { width: 168px; height: 106px; }
+}
+
+/* Portrait Phone Fallback */
+@media (orientation: portrait) and (max-width: 600px) {
+  .rts-hud-tl { max-width: 94%; }
+  .rts-hud-tr { top: max(48px, calc(var(--it, 0px) + 44px)); max-width: 94%; }
+  .rts-tray { left: 6px; right: 6px; transform: none; width: auto; max-width: none; }
+}
