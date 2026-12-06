@@ -228,3 +228,36 @@ test('RTS winding river is 100% point-symmetric and central permanent bridge is 
   rts.castCommanderSkill(state, 0, 'barrage', 10, 6);
   assert.ok(permBridges.every(b => b.hp === b.maxHp));
 });
+
+test('RTS locations have distinct scales, non-rectangular void silhouettes, 100% point symmetry, and equidistant bridge', async () => {
+  const rts = await import('../src/rts/sim.js');
+  const ids = Object.keys(rts.RTS_LOCATIONS);
+  assert.deepEqual(ids, ['valley', 'siberia', 'desert', 'jungle']);
+
+  const scales = new Set();
+  for (const id of ids) {
+    const state = rts.createRtsMatch({ seed: 77, location: id, vsBot: false });
+    scales.add(`${state.gridW}x${state.gridH}`);
+
+    let voidCount = 0;
+    for (let y = 0; y < state.gridH; y++) {
+      for (let x = 0; x < state.gridW; x++) {
+        const t = state.terrain[y][x];
+        const mt = state.terrain[state.gridH - 1 - y][state.gridW - 1 - x];
+        if (t === 'void') voidCount++;
+        assert.equal(t === 'void', mt === 'void', `${id} void symmetry at (${x},${y})`);
+        assert.equal(t === 'water', mt === 'water', `${id} water symmetry at (${x},${y})`);
+      }
+    }
+    assert.ok(voidCount > 0, `${id} should be non-rectangular with void cells`);
+
+    const permBridges = state.buildings.filter(b => b.permanent && b.kind === 'bridge');
+    assert.equal(permBridges.length, 4, `${id} permanent bridge tiles`);
+    const c0 = state.buildings.find(b => b.owner === 0 && b.kind === 'citadel');
+    const c1 = state.buildings.find(b => b.owner === 1 && b.kind === 'citadel');
+    const minDist = c => Math.min(...permBridges.map(b => Math.abs(b.x - c.x) + Math.abs(b.y - c.y)));
+    assert.equal(minDist(c0), minDist(c1), `${id} bridge equidistant from both Citadels`);
+  }
+
+  assert.equal(scales.size, 4, 'All 4 locations have distinct grid dimensions');
+});

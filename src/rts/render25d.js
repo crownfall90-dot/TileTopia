@@ -216,19 +216,17 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
   ctx.translate(cam.x, cam.y);
 
   // 2. Scenic Surrounding World (Mountains, Outer Forests & Archipelago Islets on all 4 sides — zero void!)
-  const topCorner = gridToIso(-0.5, -0.5);
-  const rightCorner = gridToIso(GRID_W - 0.5, -0.5);
-  const botCorner = gridToIso(GRID_W - 0.5, GRID_H - 0.5);
-  const leftCorner = gridToIso(-0.5, GRID_H - 0.5);
+  const GW = state.gridW || GRID_W;
+  const GH = state.gridH || GRID_H;
   const surf = Math.sin(state.time * 1.9) * 3.5;
 
   // 2a. Archipelago sea islets in outer ocean (lower-left, lower-right, far-left, far-right)
   const islets = [
-    { gx: -3.6, gy: 7.5, r: 34, prop: palette.forestProp },
-    { gx: -3.2, gy: 13.8, r: 42, prop: 'prop_mountain' },
-    { gx: 4.5, gy: 17.6, r: 32, prop: palette.forestProp },
-    { gx: GRID_W + 2.8, gy: 5.5, r: 38, prop: 'prop_mountain' },
-    { gx: GRID_W + 2.5, gy: 12.6, r: 35, prop: palette.forestProp },
+    { gx: -3.6, gy: GH * 0.54, r: 34, prop: palette.forestProp },
+    { gx: -3.2, gy: GH - 0.2, r: 42, prop: 'prop_mountain' },
+    { gx: 4.5, gy: GH + 3.6, r: 32, prop: palette.forestProp },
+    { gx: GW + 2.8, gy: 5.5, r: 38, prop: 'prop_mountain' },
+    { gx: GW + 2.5, gy: GH - 1.4, r: 35, prop: palette.forestProp },
   ];
   for (const isl of islets) {
     const ip = gridToIso(isl.gx, isl.gy);
@@ -246,12 +244,12 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
 
   // 2b. Outer northern & side scenic forest/mountain rim behind the main island
   const rimDecor = [];
-  for (let x = -1; x <= GRID_W; x += 2) {
+  for (let x = -1; x <= GW; x += 2) {
     rimDecor.push({ gx: x, gy: -1.7, prop: (x % 4 === 0) ? 'prop_mountain' : palette.forestProp, sz: (x % 4 === 0) ? 74 : 64 });
   }
-  for (let y = 0; y < GRID_H; y += 2) {
+  for (let y = 0; y < GH; y += 2) {
     rimDecor.push({ gx: -1.7, gy: y, prop: (y % 4 === 0) ? 'prop_mountain' : palette.forestProp, sz: (y % 4 === 0) ? 70 : 62 });
-    rimDecor.push({ gx: GRID_W + 0.7, gy: y, prop: (y % 4 === 2) ? 'prop_mountain' : palette.forestProp, sz: (y % 4 === 2) ? 70 : 62 });
+    rimDecor.push({ gx: GW + 0.7, gy: y, prop: (y % 4 === 2) ? 'prop_mountain' : palette.forestProp, sz: (y % 4 === 2) ? 70 : 62 });
   }
   rimDecor.sort((a, b) => (a.gx + a.gy) - (b.gx + b.gy));
   for (const rd of rimDecor) {
@@ -261,78 +259,94 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
     drawSpriteOrFallback(ctx, images, rd.prop, rp.x, rp.y + 6, rd.sz, palette.forestBase);
   }
 
-  // Outer deep-turquoise reef glow
-  ctx.fillStyle = 'rgba(34, 211, 238, 0.14)';
-  ctx.beginPath();
-  ctx.moveTo(topCorner.x, topCorner.y - 28 - surf * 0.4);
-  ctx.lineTo(rightCorner.x + 48 + surf, rightCorner.y);
-  ctx.lineTo(botCorner.x, botCorner.y + 58 + surf * 0.7);
-  ctx.lineTo(leftCorner.x - 48 - surf, leftCorner.y);
-  ctx.closePath();
-  ctx.fill();
-
-  // Mid bright-cyan shallow lagoon
-  ctx.fillStyle = 'rgba(56, 189, 248, 0.24)';
-  ctx.beginPath();
-  ctx.moveTo(topCorner.x, topCorner.y - 16);
-  ctx.lineTo(rightCorner.x + 28 + surf * 0.5, rightCorner.y);
-  ctx.lineTo(botCorner.x, botCorner.y + 40 + surf * 0.5);
-  ctx.lineTo(leftCorner.x - 28 - surf * 0.5, leftCorner.y);
-  ctx.closePath();
-  ctx.fill();
-
-  // Animated white seafoam surf ring
-  ctx.strokeStyle = 'rgba(240, 249, 255, 0.48)';
-  ctx.lineWidth = 2.4;
-  ctx.beginPath();
-  ctx.moveTo(leftCorner.x - 16 - surf * 0.4, leftCorner.y + 18);
-  ctx.lineTo(botCorner.x, botCorner.y + 30 + surf * 0.4);
-  ctx.lineTo(rightCorner.x + 16 + surf * 0.4, rightCorner.y + 18);
-  ctx.stroke();
-
-  // Left & Right 3D sculpted earthen cliff faces (2 rock strata + vertical facets)
-  ctx.fillStyle = palette.cliffL;
-  ctx.beginPath();
-  ctx.moveTo(leftCorner.x, leftCorner.y);
-  ctx.lineTo(botCorner.x, botCorner.y);
-  ctx.lineTo(botCorner.x, botCorner.y + 22);
-  ctx.lineTo(leftCorner.x, leftCorner.y + 22);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.fillStyle = palette.cliffR;
-  ctx.beginPath();
-  ctx.moveTo(botCorner.x, botCorner.y);
-  ctx.lineTo(rightCorner.x, rightCorner.y);
-  ctx.lineTo(rightCorner.x, rightCorner.y + 22);
-  ctx.lineTo(botCorner.x, botCorner.y + 22);
-  ctx.closePath();
-  ctx.fill();
-
-  // Darker lower rock stratum & vertical cliff facets
-  ctx.fillStyle = 'rgba(10, 14, 24, 0.28)';
-  ctx.beginPath();
-  ctx.moveTo(leftCorner.x, leftCorner.y + 11);
-  ctx.lineTo(botCorner.x, botCorner.y + 11);
-  ctx.lineTo(rightCorner.x, rightCorner.y + 11);
-  ctx.lineTo(rightCorner.x, rightCorner.y + 22);
-  ctx.lineTo(botCorner.x, botCorner.y + 22);
-  ctx.lineTo(leftCorner.x, leftCorner.y + 22);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.strokeStyle = 'rgba(15, 23, 42, 0.28)';
-  ctx.lineWidth = 1.4;
-  for (let i = 2; i < GRID_W; i += 2) {
-    const fp = gridToIso(i - 0.5, GRID_H - 0.5);
-    ctx.beginPath();
-    ctx.moveTo(fp.x, fp.y + 2);
-    ctx.lineTo(fp.x - 2, fp.y + 20);
-    ctx.stroke();
+  // 2c. Per-tile organic turquoise reef glow & shallow lagoon around non-void island tiles
+  const isSolid = (gx, gy) => gx >= 0 && gx < GW && gy >= 0 && gy < GH && state.terrain[gy][gx] !== 'void';
+  for (let y = 0; y < GH; y++) {
+    for (let x = 0; x < GW; x++) {
+      if (!isSolid(x, y)) continue;
+      if (isSolid(x - 1, y) && isSolid(x + 1, y) && isSolid(x, y - 1) && isSolid(x, y + 1)) continue;
+      const p = gridToIso(x, y);
+      ctx.fillStyle = 'rgba(34, 211, 238, 0.16)';
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + 12, TILE_W * 0.85 + surf * 0.4, TILE_H * 0.95 + surf * 0.25, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + 9, TILE_W * 0.68 + surf * 0.2, TILE_H * 0.72 + surf * 0.15, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
-  // Animated Waterfall where river (x = 8..9) exits southern cliff!
-  const wfTop = gridToIso(8.5, GRID_H - 0.45);
+  // 2d. Per-tile sculpted 3D earthen cliff faces along every coastal edge bordering 'void'
+  const cliffH = 22;
+  let wfX = Math.floor(GW / 2) - 1;
+  let wfY = GH - 1;
+  for (let y = 0; y < GH; y++) {
+    for (let x = 0; x < GW; x++) {
+      const t = state.terrain[y][x];
+      if (t === 'void') continue;
+      if (t === 'water' && !isSolid(x, y + 1)) {
+        wfX = x;
+        wfY = y;
+      }
+      const p = gridToIso(x, y);
+      const botL = !isSolid(x, y + 1);
+      const botR = !isSolid(x + 1, y);
+      if (botL) {
+        // Left-facing cliff (south-west edge of tile: left vertex -> bottom vertex)
+        ctx.fillStyle = palette.cliffL;
+        ctx.beginPath();
+        ctx.moveTo(p.x - TILE_W * 0.5, p.y);
+        ctx.lineTo(p.x, p.y + TILE_H * 0.5);
+        ctx.lineTo(p.x, p.y + TILE_H * 0.5 + cliffH);
+        ctx.lineTo(p.x - TILE_W * 0.5, p.y + cliffH);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = 'rgba(10, 14, 24, 0.26)';
+        ctx.beginPath();
+        ctx.moveTo(p.x - TILE_W * 0.5, p.y + 11);
+        ctx.lineTo(p.x, p.y + TILE_H * 0.5 + 11);
+        ctx.lineTo(p.x, p.y + TILE_H * 0.5 + cliffH);
+        ctx.lineTo(p.x - TILE_W * 0.5, p.y + cliffH);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(240, 249, 255, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(p.x - TILE_W * 0.5 - 2, p.y + cliffH + 3 + surf * 0.25);
+        ctx.lineTo(p.x, p.y + TILE_H * 0.5 + cliffH + 3 + surf * 0.25);
+        ctx.stroke();
+      }
+      if (botR) {
+        // Right-facing cliff (south-east edge of tile: bottom vertex -> right vertex)
+        ctx.fillStyle = palette.cliffR;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y + TILE_H * 0.5);
+        ctx.lineTo(p.x + TILE_W * 0.5, p.y);
+        ctx.lineTo(p.x + TILE_W * 0.5, p.y + cliffH);
+        ctx.lineTo(p.x, p.y + TILE_H * 0.5 + cliffH);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = 'rgba(10, 14, 24, 0.26)';
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y + TILE_H * 0.5 + 11);
+        ctx.lineTo(p.x + TILE_W * 0.5, p.y + 11);
+        ctx.lineTo(p.x + TILE_W * 0.5, p.y + cliffH);
+        ctx.lineTo(p.x, p.y + TILE_H * 0.5 + cliffH);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(240, 249, 255, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y + TILE_H * 0.5 + cliffH + 3 + surf * 0.25);
+        ctx.lineTo(p.x + TILE_W * 0.5 + 2, p.y + cliffH + 3 + surf * 0.25);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // Animated Waterfall where river exits southern cliff!
+  const wfTop = gridToIso(wfX - 0.3, wfY + 0.45);
   ctx.fillStyle = 'rgba(56, 189, 248, 0.78)';
   ctx.fillRect(wfTop.x - 14, wfTop.y - 2, 28, 25);
   ctx.strokeStyle = 'rgba(240, 249, 255, 0.85)';
@@ -351,7 +365,7 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
   ctx.fill();
 
   // Boom-Beach Wooden Pier & Bobbing Boat on player's south-western shore
-  const pierBase = gridToIso(3, GRID_H - 0.4);
+  const pierBase = gridToIso(3, GH - 1.4);
   ctx.strokeStyle = '#78350f';
   ctx.lineWidth = 8;
   ctx.beginPath();
@@ -378,9 +392,10 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
   ctx.fill();
 
   // 3. Isometric Terrain Cells (Clash two-tone lawn, flowers/tufts, wet sand, river shimmer)
-  for (let y = 0; y < GRID_H; y++) {
-    for (let x = 0; x < GRID_W; x++) {
+  for (let y = 0; y < GH; y++) {
+    for (let x = 0; x < GW; x++) {
       const t = state.terrain[y][x];
+      if (t === 'void') continue;
       const p = gridToIso(x, y);
       const checker = (x + y) % 2 === 0;
       const h = tileHash(x, y);
@@ -435,10 +450,10 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
         ctx.fill();
       } else if (t === 'water') {
         // Recessed riverbanks on all 4 edges bordering land
-        const nwLand = y > 0 && state.terrain[y - 1][x] !== 'water';
-        const neLand = x > 0 && state.terrain[y][x - 1] !== 'water';
-        const seLand = y < GRID_H - 1 && state.terrain[y + 1][x] !== 'water';
-        const swLand = x < GRID_W - 1 && state.terrain[y][x + 1] !== 'water';
+        const nwLand = y > 0 && state.terrain[y - 1][x] !== 'water' && state.terrain[y - 1][x] !== 'void';
+        const neLand = x > 0 && state.terrain[y][x - 1] !== 'water' && state.terrain[y][x - 1] !== 'void';
+        const seLand = y < GH - 1 && state.terrain[y + 1][x] !== 'water' && state.terrain[y + 1][x] !== 'void';
+        const swLand = x < GW - 1 && state.terrain[y][x + 1] !== 'water' && state.terrain[y][x + 1] !== 'void';
         if (nwLand) {
           ctx.strokeStyle = palette.sandB;
           ctx.lineWidth = 3.6;
@@ -639,8 +654,8 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
   // 5. Collect all Y/Depth-sorted 2.5D entities (Forests, Mountains, Buildings, Carts, Units)
   const drawList = [];
 
-  for (let y = 0; y < GRID_H; y++) {
-    for (let x = 0; x < GRID_W; x++) {
+  for (let y = 0; y < GH; y++) {
+    for (let x = 0; x < GW; x++) {
       const t = state.terrain[y][x];
       if (t === 'forest' || t === 'mountain') {
         drawList.push({ depth: x + y, kind: 'terrain_prop', terrain: t, x, y });
@@ -936,16 +951,19 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
 
 export function renderRtsMinimap(ctx, canvas, state, cam, mainW, mainH) {
   if (!ctx || !canvas || !state) return;
+  const GW = state.gridW || GRID_W;
+  const GH = state.gridH || GRID_H;
   const w = canvas.width;
   const h = canvas.height;
-  const cw = w / GRID_W;
-  const ch = h / GRID_H;
+  const cw = w / GW;
+  const ch = h / GH;
   const pal = BIOME_PALETTES[state.biome] || BIOME_PALETTES.valley;
 
   ctx.clearRect(0, 0, w, h);
-  for (let gy = 0; gy < GRID_H; gy++) {
-    for (let gx = 0; gx < GRID_W; gx++) {
+  for (let gy = 0; gy < GH; gy++) {
+    for (let gx = 0; gx < GW; gx++) {
       const t = state.terrain[gy][gx];
+      if (t === 'void') continue;
       ctx.fillStyle = t === 'water' ? pal.water
         : t === 'forest' ? pal.forestBase
         : t === 'mountain' ? pal.mountainBase
@@ -977,10 +995,10 @@ export function renderRtsMinimap(ctx, canvas, state, cam, mainW, mainH) {
   if (cam && mainW > 0 && mainH > 0) {
     const tl = screenToGrid(0, 0, cam, mainW, mainH);
     const br = screenToGrid(mainW, mainH, cam, mainW, mainH);
-    const minX = Math.max(0, Math.min(GRID_W, tl.gx));
-    const minY = Math.max(0, Math.min(GRID_H, tl.gy));
-    const maxX = Math.max(0, Math.min(GRID_W, br.gx));
-    const maxY = Math.max(0, Math.min(GRID_H, br.gy));
+    const minX = Math.max(0, Math.min(GW, tl.gx));
+    const minY = Math.max(0, Math.min(GH, tl.gy));
+    const maxX = Math.max(0, Math.min(GW, br.gx));
+    const maxY = Math.max(0, Math.min(GH, br.gy));
     const rx = Math.min(minX, maxX) * cw;
     const ry = Math.min(minY, maxY) * ch;
     const rw = Math.max(6, Math.abs(maxX - minX) * cw);

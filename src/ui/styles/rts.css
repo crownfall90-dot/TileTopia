@@ -720,9 +720,96 @@ html.app .rts-fs-btn { display: none; }
   #rtsMinimap { width: 168px; height: 106px; }
 }
 
+/* Pre-Match Location & AI Picker */
+.rts-pre-card {
+  width: min(680px, 94vw);
+  max-height: 90dvh;
+  overflow-y: auto;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: rgba(11, 17, 30, 0.92);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.rts-loc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0;
+}
+.rts-loc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(30, 41, 59, 0.55);
+  color: #e2e8f0;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.12s ease;
+}
+.rts-loc-card.on {
+  border-color: #fbbf24;
+  background: rgba(251, 191, 36, 0.14);
+  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.35);
+}
+.rts-loc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.rts-loc-ico { font-size: 20px; line-height: 1; }
+.rts-loc-scale {
+  font: 700 10.5px var(--f-display);
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+}
+.rts-loc-name { font: 800 13px var(--f-display); color: #f8fafc; }
+.rts-loc-desc { font-size: 11px; color: #94a3b8; line-height: 1.25; }
+.rts-pre-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.rts-ai-picks { display: flex; gap: 6px; flex-wrap: wrap; }
+.rts-ai-pill {
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(30, 41, 59, 0.5);
+  color: #cbd5e1;
+  font: 700 11.5px var(--f-display);
+  cursor: pointer;
+}
+.rts-ai-pill.on {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.18);
+  color: #f0f9ff;
+}
+.rts-start-btn {
+  padding: 9px 20px;
+  font-size: 13.5px;
+  border-radius: 12px;
+}
+@media (max-height: 460px) {
+  .rts-pre-card { padding: 10px 12px; }
+  .rts-loc-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 6px 0; }
+  .rts-loc-card { padding: 7px 8px; }
+  .rts-loc-desc { display: none; }
+}
+
 /* Portrait Phone Fallback */
 @media (orientation: portrait) and (max-width: 600px) {
   .rts-hud-tl { max-width: 94%; }
   .rts-hud-tr { top: max(48px, calc(var(--it, 0px) + 44px)); max-width: 94%; }
   .rts-tray { left: 6px; right: 6px; transform: none; width: auto; max-width: none; }
+  .rts-loc-grid { grid-template-columns: 1fr; }
 }

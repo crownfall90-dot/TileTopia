@@ -16,8 +16,6 @@
                 <div class="rts-hp-track"><i id="rtsFoeHp" style="width:100%"></i></div>
               </div>
             </div>
-            <button type="button" class="rts-biome-btn" id="rtsBiomeBtn" title="Сменить биом карты">🌲 Долина</button>
-            <button type="button" class="rts-biome-btn" id="rtsAiBtn" title="Стиль ИИ соперника">🤖 Имперец</button>
             <button type="button" class="rts-biome-btn rts-meta-btn" id="rtsMetaBtn" title="Лига, Сундук и Прокачка армии">🥉 0 🏆</button>
             <button type="button" class="rts-supply-pill" id="rtsSupplyBadge" title="Нажмите, чтобы автоматически соединить здания дорогами">🔗 0/0</button>
           </div>
@@ -116,6 +114,48 @@
               <div class="rts-quest-list" id="rtsQuestList"></div>
               <h4 class="rts-meta-sec">🎨 Скины Цитадели и Артерий</h4>
               <div class="rts-skin-grid" id="rtsSkinGrid"></div>
+            </div>
+          </div>
+
+          <div class="rts-over rts-prematch" id="rtsPreMatch" hidden>
+            <div class="rts-meta-card rts-pre-card">
+              <div class="rts-meta-head">
+                <div>
+                  <h3>Выбор локации</h3>
+                  <small>Масштаб, форма острова и стратегия фиксируются до начала боя</small>
+                </div>
+                <button type="button" class="iconbtn" id="rtsPreBackBtn" aria-label="В меню">✕</button>
+              </div>
+              <div class="rts-loc-grid" id="rtsLocGrid">
+                <button type="button" class="rts-loc-card on" data-rts-loc="valley">
+                  <div class="rts-loc-top"><span class="rts-loc-ico">🌲</span><span class="rts-loc-scale">22×14</span></div>
+                  <div class="rts-loc-name">Изумрудная Долина</div>
+                  <div class="rts-loc-desc">Овальный остров · классический баланс</div>
+                </button>
+                <button type="button" class="rts-loc-card" data-rts-loc="siberia">
+                  <div class="rts-loc-top"><span class="rts-loc-ico">❄️</span><span class="rts-loc-scale">24×14</span></div>
+                  <div class="rts-loc-name">Морозный Фьорд</div>
+                  <div class="rts-loc-desc">Широкий фьорд с бухтами</div>
+                </button>
+                <button type="button" class="rts-loc-card" data-rts-loc="desert">
+                  <div class="rts-loc-top"><span class="rts-loc-ico">🏜️</span><span class="rts-loc-scale">20×16</span></div>
+                  <div class="rts-loc-name">Плато Дюн</div>
+                  <div class="rts-loc-desc">Компактное восьмиугольное плато</div>
+                </button>
+                <button type="button" class="rts-loc-card" data-rts-loc="jungle">
+                  <div class="rts-loc-top"><span class="rts-loc-ico">🌴</span><span class="rts-loc-scale">22×16</span></div>
+                  <div class="rts-loc-name">Два Материка</div>
+                  <div class="rts-loc-desc">Два острова через центральный мост</div>
+                </button>
+              </div>
+              <div class="rts-pre-foot">
+                <div class="rts-ai-picks" id="rtsAiPicks">
+                  <button type="button" class="rts-ai-pill on" data-rts-ai="imperial">🤖 Имперец</button>
+                  <button type="button" class="rts-ai-pill" data-rts-ai="raider">⚡ Рейдер</button>
+                  <button type="button" class="rts-ai-pill" data-rts-ai="engineer">🛡️ Инженер</button>
+                </div>
+                <button type="button" class="cta rts-start-btn" id="rtsStartMatchBtn">⚔️ В бой!</button>
+              </div>
             </div>
           </div>
         </div>

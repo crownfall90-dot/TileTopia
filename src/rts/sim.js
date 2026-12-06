@@ -8,6 +8,49 @@ export const GRID_H = 14;
 export const TICK_DT = 0.05; // 20 ticks/sec
 export const MATCH_DURATION = 240; // 4:00 duel
 
+export const RTS_LOCATIONS = {
+  valley: {
+    id: 'valley',
+    name: 'Изумрудная Долина',
+    icon: '🌲',
+    gridW: 22,
+    gridH: 14,
+    shape: 'oval',
+    scaleLabel: '22×14 · Баланс',
+    desc: 'Овальный остров с густыми лесами и равным подходом к мосту',
+  },
+  siberia: {
+    id: 'siberia',
+    name: 'Морозный Фьорд',
+    icon: '❄️',
+    gridW: 24,
+    gridH: 14,
+    shape: 'fjord',
+    scaleLabel: '24×14 · Широкий',
+    desc: 'Вытянутый ледяной фьорд с северной и южной бухтами',
+  },
+  desert: {
+    id: 'desert',
+    name: 'Плато Дюн',
+    icon: '🏜️',
+    gridW: 20,
+    gridH: 16,
+    shape: 'plateau',
+    scaleLabel: '20×16 · Компакт',
+    desc: 'Восьмиугольное песчаное плато для быстрых столкновений',
+  },
+  jungle: {
+    id: 'jungle',
+    name: 'Два Материка',
+    icon: '🌴',
+    gridW: 22,
+    gridH: 16,
+    shape: 'twin',
+    scaleLabel: '22×16 · Острова',
+    desc: 'Два зеркальных острова, соединённых переправой через пролив',
+  },
+};
+
 export const AGES = {
   1: { id: 1, name: 'I · Деревянная Застава', nextCost: { wood: 130, ore: 80, gold: 95 }, citadelHp: 1850 },
   2: { id: 2, name: 'II · Каменная Цитадель', nextCost: { wood: 210, ore: 170, gold: 190 }, citadelHp: 2800 },
@@ -127,66 +170,130 @@ export function cellKey(x, y) {
   return `${x},${y}`;
 }
 
-export function inBounds(x, y) {
-  return x >= 0 && x < GRID_W && y >= 0 && y < GRID_H;
+export function inBounds(x, y, state = null) {
+  const w = state?.gridW || GRID_W;
+  const h = state?.gridH || GRID_H;
+  return x >= 0 && x < w && y >= 0 && y < h;
 }
 
 /**
- * Generates a balanced 1v1 island/valley map with river crossings, forests, and ore mountains.
+ * Generates a balanced 1v1 non-rectangular organic island/continent map
+ * with a symmetric winding river, one permanent central bridge, forests, and ore mountains.
  */
-export function createRtsMatch({ seed = 'arteries-1v1', biome = 'valley', vsBot = true, difficulty = 'normal', aiArchetype = 'imperial', recordCommands = true, cardLevels = {} } = {}) {
+export function createRtsMatch({ seed = 'arteries-1v1', biome = 'valley', location = null, vsBot = true, difficulty = 'normal', aiArchetype = 'imperial', recordCommands = true, cardLevels = {} } = {}) {
+  const locId = RTS_LOCATIONS[location || biome] ? (location || biome) : 'valley';
+  const loc = RTS_LOCATIONS[locId];
+  const W = loc.gridW;
+  const H = loc.gridH;
   const sNum = typeof seed === 'number' ? seed : hash(String(seed));
   const rnd = rng(sNum);
-  const terrain = Array.from({ length: GRID_H }, () => Array(GRID_W).fill('grass'));
+  const terrain = Array.from({ length: H }, () => Array(W).fill(locId === 'desert' ? 'sand' : 'grass'));
 
-  // 100% point-symmetric winding S-curve river around the center
-  const RIVER_COLS = [
-    [12, 13], [12, 13], [11, 12], [11, 12], [10, 11], [9, 10],
-    [10, 11], [10, 11],
-    [11, 12], [10, 11], [9, 10], [9, 10], [8, 9], [8, 9],
-  ];
-  for (let y = 0; y < GRID_H; y++) {
-    for (const rx of RIVER_COLS[y]) terrain[y][rx] = 'water';
+  const midX = Math.floor(W / 2) - 1;
+  const midY = Math.floor(H / 2) - 1;
+
+  // Carve non-rectangular 100% point-symmetric island silhouette with 'void' ocean
+  const cx = (W - 1) / 2;
+  const cy = (H - 1) / 2;
+  const isProtected = (x, y) => {
+    if (Math.abs(x - 3) <= 2 && Math.abs(y - (H - 4)) <= 2) return true;
+    if (Math.abs(x - (W - 4)) <= 2 && Math.abs(y - 3) <= 2) return true;
+    if (Math.abs(x - midX - 0.5) <= 2.5 && Math.abs(y - midY - 0.5) <= 1.5) return true;
+    if (Math.abs(x - (midX - 2)) <= 1 && Math.abs(y - 3) <= 1) return true;
+    if (Math.abs(x - (W - 1 - (midX - 2))) <= 1 && Math.abs(y - (H - 4)) <= 1) return true;
+    return false;
+  };
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (isProtected(x, y)) continue;
+      const nx = (x - cx) / cx;
+      const ny = (y - cy) / cy;
+      let isVoid = false;
+      if (loc.shape === 'oval') {
+        isVoid = nx * nx + ny * ny > 1.24;
+      } else if (loc.shape === 'fjord') {
+        isVoid = nx * nx + ny * ny > 1.18 || (Math.abs(nx) < 0.25 && Math.abs(ny) > 0.72);
+      } else if (loc.shape === 'plateau') {
+        isVoid = Math.abs(nx) + Math.abs(ny) > 1.54;
+      } else if (loc.shape === 'twin') {
+        isVoid = nx * nx + ny * ny > 1.20 || (Math.abs(nx) < 0.28 && Math.abs(ny) > 0.52);
+      }
+      if (isVoid) {
+        terrain[y][x] = 'void';
+        terrain[H - 1 - y][W - 1 - x] = 'void';
+      }
+    }
+  }
+
+  // 100% point-symmetric winding S-curve river around the center (non-void tiles only)
+  const offsets = locId === 'desert'
+    ? [2, 2, 1, 1, 0, -1, 0, 0]
+    : locId === 'siberia'
+      ? [2, 2, 2, 1, 0, -1, 0, 0]
+      : [2, 2, 1, 1, 0, -1, 0, 0];
+  for (let y = 0; y < Math.ceil(H / 2); y++) {
+    const off = offsets[Math.min(y, offsets.length - 1)];
+    const rx0 = midX + off;
+    const rx1 = midX + 1 + off;
+    const my = H - 1 - y;
+    for (const rx of [rx0, rx1]) {
+      if (rx >= 0 && rx < W && terrain[y][rx] !== 'void') terrain[y][rx] = 'water';
+      const mx = W - 1 - rx;
+      if (mx >= 0 && mx < W && terrain[my][mx] !== 'void') terrain[my][mx] = 'water';
+    }
   }
 
   // Symmetric resource clusters so 1v1 is 100% fair!
   const stampMirror = (x, y, kind) => {
-    if (inBounds(x, y)) terrain[y][x] = kind;
-    const mx = GRID_W - 1 - x;
-    const my = GRID_H - 1 - y;
-    if (inBounds(mx, my)) terrain[my][mx] = kind;
+    if (x >= 0 && x < W && y >= 0 && y < H && terrain[y][x] !== 'void') terrain[y][x] = kind;
+    const mx = W - 1 - x;
+    const my = H - 1 - y;
+    if (mx >= 0 && mx < W && my >= 0 && my < H && terrain[my][mx] !== 'void') terrain[my][mx] = kind;
   };
 
   // Home forests & mountains near each player's shore + rich central contested ridges
   stampMirror(1, 2, 'forest');
   stampMirror(2, 1, 'forest');
   stampMirror(1, 3, 'forest');
+  stampMirror(2, 2, 'forest');
   stampMirror(5, 1, 'mountain');
   stampMirror(6, 1, 'mountain');
-  stampMirror(2, 11, 'mountain');
-  stampMirror(3, 12, 'mountain');
-  stampMirror(6, 10, 'forest');
-  stampMirror(7, 11, 'forest');
+  stampMirror(2, H - 3, 'mountain');
+  stampMirror(3, H - 2, 'mountain');
+  stampMirror(6, H - 4, 'forest');
+  stampMirror(7, H - 3, 'forest');
   // Rich central contested mountains near river crossings
-  stampMirror(9, 2, 'mountain');
-  stampMirror(9, 11, 'mountain');
+  stampMirror(midX - 1, 2, 'mountain');
+  stampMirror(midX - 1, H - 3, 'mountain');
+  if (locId === 'jungle') {
+    stampMirror(4, 5, 'forest');
+    stampMirror(5, 6, 'forest');
+  } else if (locId === 'siberia') {
+    stampMirror(4, 2, 'mountain');
+    stampMirror(7, 2, 'forest');
+  }
 
   // Slight decorative scatter that preserves symmetry
   for (let i = 0; i < 4; i++) {
-    const sx = 4 + Math.floor(rnd() * 4);
-    const sy = 3 + Math.floor(rnd() * 8);
-    if (terrain[sy][sx] === 'grass') stampMirror(sx, sy, rnd() < 0.55 ? 'forest' : 'sand');
+    const sx = 4 + Math.floor(rnd() * Math.max(2, midX - 5));
+    const sy = 3 + Math.floor(rnd() * Math.max(2, H - 6));
+    if (terrain[sy][sx] === 'grass' || terrain[sy][sx] === 'sand') {
+      stampMirror(sx, sy, rnd() < 0.55 ? 'forest' : 'sand');
+    }
   }
 
-  // Sandy approaches to the permanent central bridge (y = 6..7)
-  for (const fy of [6, 7]) {
-    if (terrain[fy][9] === 'grass') terrain[fy][9] = 'sand';
-    if (terrain[fy][12] === 'grass') terrain[fy][12] = 'sand';
+  // Sandy approaches to the permanent central bridge (y = midY..midY+1)
+  for (const fy of [midY, midY + 1]) {
+    if (terrain[fy][midX - 1] === 'grass') terrain[fy][midX - 1] = 'sand';
+    if (terrain[fy][midX + 2] === 'grass') terrain[fy][midX + 2] = 'sand';
   }
 
   const state = {
     seed: sNum,
-    biome,
+    biome: locId,
+    location: locId,
+    gridW: W,
+    gridH: H,
     vsBot,
     difficulty,
     aiArchetype: AI_ARCHETYPES[aiArchetype] ? aiArchetype : 'imperial',
@@ -199,8 +306,8 @@ export function createRtsMatch({ seed = 'arteries-1v1', biome = 'valley', vsBot 
     nextId: 1,
     terrain,
     shrines: [
-      { id: 1, x: 8, y: 3, owner: null, capture: 0, radius: 2.2 },
-      { id: 2, x: 13, y: 10, owner: null, capture: 0, radius: 2.2 },
+      { id: 1, x: midX - 2, y: 3, owner: null, capture: 0, radius: 2.2 },
+      { id: 2, x: W - 1 - (midX - 2), y: H - 4, owner: null, capture: 0, radius: 2.2 },
     ],
     players: [
       {
@@ -230,19 +337,20 @@ export function createRtsMatch({ seed = 'arteries-1v1', biome = 'valley', vsBot 
   };
 
   // Place starting Citadels + starter roads & initial bridges at crossings
-  const c0 = placeBuildingInternal(state, 0, 'citadel', 3, 10);
-  const c1 = placeBuildingInternal(state, 1, 'citadel', GRID_W - 4, 3);
+  const c0 = placeBuildingInternal(state, 0, 'citadel', 3, H - 4);
+  const c1 = placeBuildingInternal(state, 1, 'citadel', W - 4, 3);
   c0.supplied = true;
   c1.supplied = true;
 
   // Starter roads out of each Citadel
-  placeBuildingInternal(state, 0, 'road', 4, 10);
-  placeBuildingInternal(state, 0, 'road', 3, 9);
-  placeBuildingInternal(state, 1, 'road', GRID_W - 5, 3);
-  placeBuildingInternal(state, 1, 'road', GRID_W - 4, 4);
+  placeBuildingInternal(state, 0, 'road', 4, H - 4);
+  placeBuildingInternal(state, 0, 'road', 3, H - 5);
+  placeBuildingInternal(state, 1, 'road', W - 5, 3);
+  placeBuildingInternal(state, 1, 'road', W - 4, 4);
 
-  // ONE permanent, indestructible central stone bridge equidistant (dist=10) from both Citadels
-  for (const [bx, by] of [[10, 6], [11, 6], [10, 7], [11, 7]]) {
+  // ONE permanent, indestructible central stone bridge equidistant from both Citadels
+  for (const [bx, by] of [[midX, midY], [midX + 1, midY], [midX, midY + 1], [midX + 1, midY + 1]]) {
+    terrain[by][bx] = 'water';
     const br = placeBuildingInternal(state, -1, 'bridge', bx, by);
     br.permanent = true;
     br.hp = 99999;
@@ -261,20 +369,21 @@ export function getBuildingAt(state, x, y) {
 export function hasAdjacentTerrain(state, x, y, kind) {
   for (const [dx, dy] of DIRS8) {
     const nx = x + dx, ny = y + dy;
-    if (inBounds(nx, ny) && state.terrain[ny][nx] === kind) return true;
+    if (inBounds(nx, ny, state) && state.terrain[ny][nx] === kind) return true;
   }
   return false;
 }
 
 export function canPlaceBuilding(state, owner, kindId, x, y) {
   const spec = BUILDINGS[kindId];
-  if (!spec || !inBounds(x, y)) return { ok: false, reason: 'out_of_bounds' };
+  const W = state?.gridW || GRID_W;
+  if (!spec || !inBounds(x, y, state)) return { ok: false, reason: 'out_of_bounds' };
   const pl = state.players[owner];
   if (!pl || pl.age < spec.minAge) return { ok: false, reason: 'locked_age' };
   if (getBuildingAt(state, x, y)) return { ok: false, reason: 'occupied' };
 
   // Territory rule: build on your half or within 2 tiles of any friendly building/road!
-  const ownHalf = owner === 0 ? x <= 12 : x >= GRID_W - 13;
+  const ownHalf = owner === 0 ? x <= Math.floor(W / 2) + 1 : x >= W - Math.floor(W / 2) - 2;
   const nearFriendly = state.buildings.some(
     b => b.hp > 0 && b.owner === owner && Math.abs(b.x - x) + Math.abs(b.y - y) <= 2
   );
@@ -383,7 +492,7 @@ export function autoConnectRoads(state, owner, targetBuilding = null) {
     for (const [dx, dy] of DIRS4) {
       const nx = cur.x + dx;
       const ny = cur.y + dy;
-      if (!inBounds(nx, ny)) continue;
+      if (!inBounds(nx, ny, state)) continue;
       const k = cellKey(nx, ny);
       if (parent.has(k)) continue;
       const existing = getBuildingAt(state, nx, ny);
@@ -442,7 +551,7 @@ export function demolishBuilding(state, owner, x, y) {
 }
 
 export function setRallyPoint(state, owner, x, y) {
-  if (!inBounds(Math.round(x), Math.round(y))) return { ok: false, reason: 'out_of_bounds' };
+  if (!inBounds(Math.round(x), Math.round(y), state)) return { ok: false, reason: 'out_of_bounds' };
   state.players[owner].rally = { x: Math.round(x), y: Math.round(y) };
   logCmd(state, owner, 'rally', { x: Math.round(x), y: Math.round(y) });
   return { ok: true, rally: state.players[owner].rally };
@@ -540,7 +649,7 @@ export function trainSquad(state, owner, unitId) {
 
 export function castCommanderSkill(state, owner, skillId, x, y) {
   const spec = SKILLS[skillId];
-  if (!spec || !inBounds(Math.round(x), Math.round(y))) return { ok: false, reason: 'invalid' };
+  if (!spec || !inBounds(Math.round(x), Math.round(y), state)) return { ok: false, reason: 'invalid' };
   const pl = state.players[owner];
   if (pl.energy < spec.energy) return { ok: false, reason: 'no_energy' };
   pl.energy -= spec.energy;
@@ -654,9 +763,9 @@ function isUnitSmoked(state, u) {
 }
 
 function isPassableForUnit(state, gx, gy) {
-  if (!inBounds(gx, gy)) return false;
+  if (!inBounds(gx, gy, state)) return false;
   const t = state.terrain[gy][gx];
-  if (t === 'mountain' || t === 'forest') return false;
+  if (t === 'void' || t === 'mountain' || t === 'forest') return false;
   if (t === 'water') {
     const b = getBuildingAt(state, gx, gy);
     return Boolean(b && b.kind === 'bridge');
@@ -678,7 +787,7 @@ function stepTowards(state, u, tx, ty, speed, dt) {
   if (!isPassableForUnit(state, midX, midY)) {
     // Look for nearest passable neighbor or bridge toward target
     const bridges = state.buildings.filter(b => b.hp > 0 && b.kind === 'bridge');
-    if (inBounds(midX, midY) && state.terrain[midY][midX] === 'water' && bridges.length > 0) {
+    if (inBounds(midX, midY, state) && state.terrain[midY][midX] === 'water' && bridges.length > 0) {
       bridges.sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y));
       goalX = bridges[0].x;
       goalY = bridges[0].y;
@@ -703,8 +812,8 @@ function stepTowards(state, u, tx, ty, speed, dt) {
   const gdy = goalY - u.y;
   const gdist = Math.hypot(gdx, gdy) || 1;
   const step = Math.min(gdist, speed * dt);
-  u.x = Math.max(0.2, Math.min(GRID_W - 1.2, u.x + (gdx / gdist) * step));
-  u.y = Math.max(0.2, Math.min(GRID_H - 1.2, u.y + (gdy / gdist) * step));
+  u.x = Math.max(0.2, Math.min((state.gridW || GRID_W) - 1.2, u.x + (gdx / gdist) * step));
+  u.y = Math.max(0.2, Math.min((state.gridH || GRID_H) - 1.2, u.y + (gdy / gdist) * step));
 }
 
 function cleanupDeadBuildings(state) {
@@ -1093,7 +1202,7 @@ function buildOneRoadStepToward(state, owner, tx, ty) {
   const stepX = src.x + Math.sign(tx - src.x);
   const stepY = stepX !== src.x ? src.y : src.y + Math.sign(ty - src.y);
   for (const [cx, cy] of [[stepX, src.y], [src.x, src.y + Math.sign(ty - src.y)]]) {
-    if (!inBounds(cx, cy)) continue;
+    if (!inBounds(cx, cy, state)) continue;
     const kind = state.terrain[cy][cx] === 'water' ? 'bridge' : 'road';
     if (canPlaceBuilding(state, owner, kind, cx, cy).ok) {
       buildStructure(state, owner, kind, cx, cy);
@@ -1118,8 +1227,10 @@ function stepAiCommander(state, owner, dt) {
 
   // 2. Economy foundation: Lumber Mill -> Mine -> Farm -> Barracks -> Tower
   const tryBuildNear = kind => {
-    for (let y = 1; y < GRID_H - 1; y++) {
-      for (let x = GRID_W - 2; x >= 11; x--) {
+    const W = state.gridW || GRID_W;
+    const H = state.gridH || GRID_H;
+    for (let y = 1; y < H - 1; y++) {
+      for (let x = W - 2; x >= Math.floor(W / 2); x--) {
         if (canPlaceBuilding(state, owner, kind, x, y).ok) {
           buildStructure(state, owner, kind, x, y);
           return true;

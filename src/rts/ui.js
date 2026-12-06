@@ -116,9 +116,12 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     foeHp: root.querySelector('#rtsFoeHp'),
     ageBtn: root.querySelector('#rtsAgeBtn'),
     speedBtn: root.querySelector('#rtsSpeedBtn'),
-    biomeBtn: root.querySelector('#rtsBiomeBtn'),
-    aiBtn: root.querySelector('#rtsAiBtn'),
     metaBtn: root.querySelector('#rtsMetaBtn'),
+    preMatch: root.querySelector('#rtsPreMatch'),
+    locCards: [...root.querySelectorAll('[data-rts-loc]')],
+    aiPicks: [...root.querySelectorAll('[data-rts-ai]')],
+    startMatchBtn: root.querySelector('#rtsStartMatchBtn'),
+    preBackBtn: root.querySelector('#rtsPreBackBtn'),
     supplyBadge: root.querySelector('#rtsSupplyBadge'),
     quickMilitia: root.querySelector('#rtsQuickMilitia'),
     quickSaboteur: root.querySelector('#rtsQuickSaboteur'),
@@ -290,12 +293,14 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     const cw = canvas.clientWidth || window.innerWidth || 800;
     const ch = canvas.clientHeight || window.innerHeight || 420;
     const isLandscape = cw >= ch;
-    const gx = isLandscape ? GRID_W * 0.48 : GRID_W * 0.36;
-    const gy = isLandscape ? GRID_H * 0.50 : GRID_H * 0.60;
+    const gw = state?.gridW || GRID_W;
+    const gh = state?.gridH || GRID_H;
+    const gx = isLandscape ? gw * 0.48 : gw * 0.36;
+    const gy = isLandscape ? gh * 0.50 : gh * 0.60;
     const iso = gridToIso(gx, gy);
     uiState.cam.x = -iso.x;
     uiState.cam.y = -iso.y - (isLandscape ? 8 : 0);
-    const fitZoom = Math.min((cw * 0.92) / 1120, (ch * 0.84) / 600);
+    const fitZoom = Math.min((cw * 0.92) / (gw * 50), (ch * 0.84) / (gh * 42));
     uiState.cam.zoom = clampZoom(isLandscape ? Math.max(0.58, Math.min(1.45, fitZoom)) : Math.max(0.58, fitZoom * 1.15));
     clampCamera();
   }
@@ -451,11 +456,13 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     return Math.max(0.55, Math.min(2.1, z));
   }
 
-  const minCamX = -gridToIso(GRID_W, 0).x - 120;
-  const maxCamX = -gridToIso(0, GRID_H).x + 120;
-  const minCamY = -gridToIso(GRID_W, GRID_H).y - 100;
-  const maxCamY = -gridToIso(0, 0).y + 140;
   function clampCamera() {
+    const gw = state?.gridW || GRID_W;
+    const gh = state?.gridH || GRID_H;
+    const minCamX = -gridToIso(gw, 0).x - 120;
+    const maxCamX = -gridToIso(0, gh).x + 120;
+    const minCamY = -gridToIso(gw, gh).y - 100;
+    const maxCamY = -gridToIso(0, 0).y + 140;
     uiState.cam.x = Math.max(minCamX, Math.min(maxCamX, uiState.cam.x));
     uiState.cam.y = Math.max(minCamY, Math.min(maxCamY, uiState.cam.y));
   }
@@ -487,7 +494,9 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
       const rect = canvas.getBoundingClientRect();
       const { gx, gy } = screenToGrid(e.clientX - rect.left, e.clientY - rect.top, uiState.cam, rect.width, rect.height);
       const hx = Math.round(gx), hy = Math.round(gy);
-      uiState.hoverCell = (hx >= 0 && hx < GRID_W && hy >= 0 && hy < GRID_H) ? { x: hx, y: hy } : null;
+      const gw = state?.gridW || GRID_W;
+      const gh = state?.gridH || GRID_H;
+      uiState.hoverCell = (hx >= 0 && hx < gw && hy >= 0 && hy < gh) ? { x: hx, y: hy } : null;
       return;
     }
     if (drag.id !== e.pointerId) return;
@@ -818,20 +827,26 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
   }
   if (els.zoomInBtn) els.zoomInBtn.onclick = () => { uiState.cam.zoom = clampZoom(uiState.cam.zoom * 1.18); };
   if (els.zoomOutBtn) els.zoomOutBtn.onclick = () => { uiState.cam.zoom = clampZoom(uiState.cam.zoom * 0.84); };
-  if (els.biomeBtn) {
-    els.biomeBtn.onclick = () => {
-      biomeIdx = (biomeIdx + 1) % BIOMES.length;
-      const b = BIOMES[biomeIdx];
-      els.biomeBtn.textContent = b.label;
-      startNewMatch({ biome: b.id, aiArchetype: AI_MODES[aiIdx].id });
+  els.locCards.forEach(btn => {
+    btn.onclick = () => {
+      const id = btn.dataset.rtsLoc;
+      const idx = BIOMES.findIndex(b => b.id === id);
+      if (idx >= 0) biomeIdx = idx;
+      els.locCards.forEach(c => c.classList.toggle('on', c === btn));
     };
-  }
-  if (els.aiBtn) {
-    els.aiBtn.onclick = () => {
-      aiIdx = (aiIdx + 1) % AI_MODES.length;
-      const a = AI_MODES[aiIdx];
-      els.aiBtn.textContent = a.label;
-      startNewMatch({ biome: BIOMES[biomeIdx].id, aiArchetype: a.id });
+  });
+  els.aiPicks.forEach(btn => {
+    btn.onclick = () => {
+      const id = btn.dataset.rtsAi;
+      const idx = AI_MODES.findIndex(a => a.id === id);
+      if (idx >= 0) aiIdx = idx;
+      els.aiPicks.forEach(c => c.classList.toggle('on', c === btn));
+    };
+  });
+  if (els.startMatchBtn) {
+    els.startMatchBtn.onclick = () => {
+      if (els.preMatch) els.preMatch.hidden = true;
+      startNewMatch({ biome: BIOMES[biomeIdx].id, aiArchetype: AI_MODES[aiIdx].id });
     };
   }
   if (els.metaBtn && els.metaModal) {
@@ -917,8 +932,10 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     let mmDrag = false;
     const panToMinimap = e => {
       const rect = els.minimap.getBoundingClientRect();
-      const gx = Math.max(0, Math.min(GRID_W - 1, ((e.clientX - rect.left) / rect.width) * GRID_W));
-      const gy = Math.max(0, Math.min(GRID_H - 1, ((e.clientY - rect.top) / rect.height) * GRID_H));
+      const gw = state?.gridW || GRID_W;
+      const gh = state?.gridH || GRID_H;
+      const gx = Math.max(0, Math.min(gw - 1, ((e.clientX - rect.left) / rect.width) * gw));
+      const gy = Math.max(0, Math.min(gh - 1, ((e.clientY - rect.top) / rect.height) * gh));
       const iso = gridToIso(gx, gy);
       uiState.cam.x = -iso.x;
       uiState.cam.y = -iso.y;
@@ -936,6 +953,7 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
   };
   if (els.exitBtn) els.exitBtn.onclick = handleExit;
   if (els.backBtn) els.backBtn.onclick = handleExit;
+  if (els.preBackBtn) els.preBackBtn.onclick = handleExit;
 
   function frame(ts) {
     if (!state) return;
@@ -990,6 +1008,7 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     state = createRtsMatch({ seed: Date.now() & 0x7fffffff, biome: biomeId, aiArchetype: archId, cardLevels: meta.cards, ...opts });
     if (els.over) els.over.hidden = true;
     if (els.metaModal) els.metaModal.hidden = true;
+    if (els.preMatch) els.preMatch.hidden = true;
     uiState.tab = 'build';
     uiState.selectedBuild = 'lumber';
     uiState.selectedSkill = null;
@@ -1014,5 +1033,16 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     state = null;
   }
 
-  return { startNewMatch, stop, getState: () => state };
+  function openPreMatch() {
+    stop();
+    const curLoc = BIOMES[biomeIdx].id;
+    const curAi = AI_MODES[aiIdx].id;
+    els.locCards.forEach(c => c.classList.toggle('on', c.dataset.rtsLoc === curLoc));
+    els.aiPicks.forEach(c => c.classList.toggle('on', c.dataset.rtsAi === curAi));
+    if (els.over) els.over.hidden = true;
+    if (els.metaModal) els.metaModal.hidden = true;
+    if (els.preMatch) els.preMatch.hidden = false;
+  }
+
+  return { startNewMatch, openPreMatch, stop, getState: () => state };
 }

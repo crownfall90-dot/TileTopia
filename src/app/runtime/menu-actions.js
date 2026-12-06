@@ -62,7 +62,7 @@ function launchArteriesMatch() {
     });
   }
   show('rts');
-  rtsCtrl?.startNewMatch();
+  rtsCtrl?.openPreMatch ? rtsCtrl.openPreMatch() : rtsCtrl?.startNewMatch();
 }
 
 const rtsBannerBtn = $('#btnLaunchArteries');
