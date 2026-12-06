@@ -37,9 +37,9 @@ function roadMapHtml(ms, unlockedFn, claimed) {
   const isHoriz = typeof window !== 'undefined' && (window.innerWidth >= window.innerHeight || window.innerWidth >= 640);
   const n = ms.length;
   const W = isHoriz ? (120 + (n - 1) * 215 + 240) : 360;
-  const H = isHoriz ? 340 : (130 + (n - 1) * 186 + 280);
+  const H = isHoriz ? 270 : (130 + (n - 1) * 186 + 280);
   const P = isHoriz
-    ? ms.map((m, i) => ({ x: 120 + i * 215, y: i % 2 ? 234 : 108 }))
+    ? ms.map((m, i) => ({ x: 120 + i * 215, y: i % 2 ? 182 : 86 }))
     : ms.map((m, i) => ({ x: i % 2 ? 284 : 76, y: 130 + i * 186 }));
   const cub = (p0, c1, c2, p1, t) => { const u = 1 - t; return [u * u * u * p0[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * p1[0], u * u * u * p0[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * p1[1]]; };
   const segs = [];

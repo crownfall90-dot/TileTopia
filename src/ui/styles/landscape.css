@@ -73,23 +73,23 @@
     left: auto;
     right: max(14px, var(--ir, 0px));
     top: auto;
-    bottom: max(12px, var(--ib, 0px));
+    bottom: max(10px, var(--ib, 0px));
     transform: none;
     width: auto;
     grid-auto-flow: column;
-    grid-auto-columns: 64px;
-    gap: 8px;
-    padding: 6px;
+    grid-auto-columns: 62px;
+    gap: 7px;
+    padding: 5px;
     border-radius: 18px;
-    background: linear-gradient(180deg, rgba(22, 33, 58, 0.92), rgba(10, 16, 30, 0.96));
-    border: 1.5px solid rgba(251, 191, 36, 0.28);
+    background: linear-gradient(180deg, rgba(22, 33, 58, 0.94), rgba(10, 16, 30, 0.97));
+    border: 1.5px solid rgba(251, 191, 36, 0.3);
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.16);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
     z-index: 25;
   }
   html body .hasnav .bnav button {
-    padding: 7px 4px;
+    padding: 6px 4px;
     font-size: 9.5px;
     font-weight: 800;
     border-radius: 13px;
@@ -106,7 +106,7 @@
     transform: translateY(-2px);
   }
 
-  /* 3. Main Menu (#scr-menu): 4-Corner HUD over Fullscreen Living Base */
+  /* 3. Main Menu (#scr-menu): Compact Single-Row Top HUD + Fullscreen Living Base */
   html body #scr-menu:not([hidden]) {
     position: absolute;
     inset: 0;
@@ -140,8 +140,35 @@
   html body #scr-menu .mtop {
     position: relative;
     z-index: 6;
-    padding: max(10px, var(--it, 0px)) max(16px, var(--ir, 0px)) 6px max(16px, var(--il, 0px));
-    background: linear-gradient(180deg, rgba(6, 10, 22, 0.78) 0%, rgba(6, 10, 22, 0) 100%);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: max(8px, var(--it, 0px)) max(14px, var(--ir, 0px)) 6px max(14px, var(--il, 0px));
+    background: linear-gradient(180deg, rgba(6, 10, 22, 0.75) 0%, rgba(6, 10, 22, 0) 100%);
+  }
+  html body #scr-menu .mleft {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    width: auto;
+    flex: 0 1 auto;
+  }
+  html body #scr-menu .mprof {
+    width: auto;
+    min-width: 195px;
+    max-width: 245px;
+    padding: 5px 10px;
+  }
+  html body #scr-menu .mstat {
+    width: auto;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 10px;
+    border-radius: 14px;
   }
   html body #scr-menu .mprof,
   html body #scr-menu .mstat,
@@ -154,10 +181,11 @@
   html body #scr-menu .logo {
     position: fixed;
     top: max(10px, var(--it, 0px));
-    left: 50%;
-    transform: translateX(-50%);
+    right: max(126px, calc(116px + var(--ir, 0px)));
+    left: auto;
+    transform: none;
     margin: 0;
-    font-size: 24px;
+    font-size: 20px;
     letter-spacing: -0.02em;
     pointer-events: none;
     text-shadow: 0 3px 0 #090e1c, 0 6px 18px rgba(0, 0, 0, 0.75);
@@ -167,7 +195,7 @@
     position: absolute;
     left: max(14px, var(--il, 0px));
     bottom: max(12px, var(--ib, 0px));
-    width: min(390px, 46vw);
+    width: min(380px, 44vw);
     margin: 0;
     padding: 0;
     gap: 8px;
@@ -220,10 +248,10 @@
     box-shadow: 0 4px 0 #075985, 0 8px 18px rgba(2, 132, 199, 0.4);
   }
 
-  /* 4. All Windowed Screens (Shop, Profile, Friends, Setup, Lobby, Settings, etc.) */
+  /* 4. All Windowed Screens: Full-Width Content (override .lb 480px mobile cap) */
   html body .screen:not(#scr-menu):not(#scr-rts):not(#scr-game):not(#scr-progress):not([hidden]) {
     position: absolute;
-    inset: max(10px, 2.5dvh) max(14px, 3vw) max(12px, 2.5dvh) max(14px, 3vw);
+    inset: max(10px, 2.5dvh) max(14px, 2.5vw) max(12px, 2.5dvh) max(14px, 2.5vw);
     display: flex;
     flex-direction: column;
     padding: 0 !important;
@@ -231,39 +259,62 @@
     border: 2px solid rgba(251, 191, 36, 0.34);
     background: linear-gradient(175deg, rgba(16, 26, 46, 0.96) 0%, rgba(9, 15, 28, 0.98) 100%);
     box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.16);
-    overflow: hidden;
+    overflow-y: auto;
+    overflow-x: hidden;
   }
   html body .hasnav .screen:not(#scr-menu):not(#scr-rts):not(#scr-game):not(#scr-progress):not([hidden]) {
-    bottom: max(84px, calc(78px + var(--ib, 0px)));
+    bottom: max(82px, calc(76px + var(--ib, 0px)));
   }
+  html body .screen:not(#scr-menu):not(#scr-rts):not(#scr-game):not(#scr-progress):not([hidden]) .lb {
+    max-width: none !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 18px 18px !important;
+  }
+  html body .screen:not(#scr-menu):not(#scr-rts):not(#scr-game):not(#scr-progress):not([hidden]) .ltop,
   html body .screen:not(#scr-menu):not(#scr-rts):not(#scr-game):not(#scr-progress):not([hidden]) .topbar {
-    flex: 0 0 auto;
+    position: sticky;
+    top: 0;
+    z-index: 8;
     min-height: 48px;
-    padding: 8px 16px;
-    margin: 0;
-    background: linear-gradient(180deg, rgba(30, 44, 78, 0.95), rgba(18, 28, 52, 0.92));
+    padding: 8px 18px;
+    margin: 0 -18px 12px;
+    background: linear-gradient(180deg, rgba(30, 44, 78, 0.98), rgba(18, 28, 52, 0.96));
     border-bottom: 1.5px solid rgba(251, 191, 36, 0.25);
+    display: flex;
+    align-items: center;
     gap: 12px;
   }
+  html body .screen:not(#scr-menu):not(#scr-rts):not(#scr-game):not(#scr-progress):not([hidden]) .ltop b,
   html body .screen:not(#scr-menu):not(#scr-rts):not(#scr-game):not(#scr-progress):not([hidden]) .topbar h2 {
     font-size: 16.5px;
     color: #fef08a;
     text-shadow: 0 2px 0 rgba(0, 0, 0, 0.65);
   }
-  html body .screen:not(#scr-menu):not(#scr-rts):not(#scr-game):not(#scr-progress):not([hidden]) .scroll {
-    flex: 1 1 auto;
-    min-height: 0;
-    padding: 12px 16px 18px;
-    overflow-y: auto;
-    overflow-x: hidden;
+
+  /* 5. Friends (#scr-friends): 2-Column Horizontal Layout (Code Left + Friends List Right) */
+  html body #scr-friends:not([hidden]) .lb {
+    display: grid;
+    grid-template-columns: 320px minmax(0, 1fr);
+    align-items: start;
+    gap: 10px 16px;
   }
-  html body .screen:not(#scr-menu):not(#scr-rts):not(#scr-game):not(#scr-progress):not([hidden]) .scroll > * {
-    max-width: none;
-    width: 100%;
-    padding-inline: 0;
+  html body #scr-friends:not([hidden]) .ltop,
+  html body #scr-friends:not([hidden]) .froom,
+  html body #scr-friends:not([hidden]) .fgate {
+    grid-column: 1 / -1;
+  }
+  html body #scr-friends:not([hidden]) #fMine,
+  html body #scr-friends:not([hidden]) #fJoinRow {
+    grid-column: 1;
+  }
+  html body #scr-friends:not([hidden]) #flist,
+  html body #scr-friends:not([hidden]) #fBlocked {
+    grid-column: 2;
+    grid-row: 2 / span 3;
   }
 
-  /* 5. Progress Screen (#scr-progress): Fullscreen Left-to-Right Horizontal Road */
+  /* 6. Progress Screen (#scr-progress): Compact Top HUD + Centered Left-to-Right Road */
   html body #scr-progress.scr-road-fullscreen:not([hidden]) {
     position: absolute;
     inset: 0;
@@ -272,12 +323,20 @@
     overflow: hidden;
     padding: 0 !important;
   }
+  html body #scr-progress.scr-road-fullscreen:not([hidden]) .road-floating-hud {
+    position: absolute;
+    top: max(8px, var(--it, 0px));
+    left: max(12px, var(--il, 0px));
+    right: max(12px, var(--ir, 0px));
+    margin: 0;
+    z-index: 45;
+  }
   html body #scr-progress.scr-road-fullscreen:not([hidden]) .road-fullscreen-wrap {
     max-width: none !important;
     width: 100%;
     height: 100%;
     margin: 0;
-    padding: calc(var(--it, 0px) + 52px) 0 max(78px, calc(72px + var(--ib, 0px)));
+    padding: calc(var(--it, 0px) + 52px) 0 max(72px, calc(66px + var(--ib, 0px)));
     overflow-x: auto;
     overflow-y: hidden;
     display: flex;
@@ -291,12 +350,15 @@
     width: max-content;
     min-width: 100%;
   }
-  html body #scr-progress.scr-road-fullscreen:not([hidden]) .rd-head,
-  html body #scr-progress.scr-road-fullscreen:not([hidden]) .rd-next {
+  html body #scr-progress.scr-road-fullscreen:not([hidden]) .rd-head {
     position: sticky;
-    left: 16px;
-    width: min(560px, 88vw);
-    margin: 0 0 6px;
+    left: 14px;
+    width: min(460px, 64vw);
+    margin: 0 0 2px;
+    padding: 8px 14px;
+  }
+  html body #scr-progress.scr-road-fullscreen:not([hidden]) .rd-next {
+    display: none;
   }
   html body #scr-progress.scr-road-fullscreen:not([hidden]) .rd-map.rd-horiz {
     position: relative;
@@ -311,7 +373,7 @@
     transform: translate(-50%, -50%);
   }
 
-  /* 6. Shop (#scr-shop) & Items (#scr-items): Horizontal Swipe Carousels */
+  /* 7. Shop (#scr-shop) & Items (#scr-items): Full-Width Horizontal Swipe Carousels */
   html body #scr-shop:not([hidden]) .daily-shop-grid,
   html body #scr-shop:not([hidden]) .figgrid,
   html body #scr-shop:not([hidden]) .frgrid,
@@ -341,34 +403,35 @@
     scroll-snap-align: start;
   }
 
-  /* 7. Multi-Column Horizontal Layouts for Profile, Setup, Lobby, Friends, Settings & History */
+  /* 8. Multi-Column Horizontal Layouts for Profile, Setup, Lobby, Settings & History */
   html body #scr-profile:not([hidden]) .mgrid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 8px;
   }
   html body #scr-settings:not([hidden]) .setgroup,
   html body #scr-achievements:not([hidden]) .achgrid,
-  html body #scr-friends:not([hidden]) .flist,
   html body #scr-history:not([hidden]) .hlist {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
-  html body #scr-setup:not([hidden]) .scroll,
-  html body #scr-lobby:not([hidden]) .scroll {
+  html body #scr-setup:not([hidden]) .lb,
+  html body #scr-lobby:not([hidden]) .lb {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-content: start;
     gap: 10px;
   }
-  html body #scr-setup:not([hidden]) .scroll > .cta,
-  html body #scr-lobby:not([hidden]) .scroll > .cta,
-  html body #scr-setup:not([hidden]) .scroll > .stitle,
-  html body #scr-lobby:not([hidden]) .scroll > .stitle {
+  html body #scr-setup:not([hidden]) .lb > .ltop,
+  html body #scr-lobby:not([hidden]) .lb > .ltop,
+  html body #scr-setup:not([hidden]) .lb > .cta,
+  html body #scr-lobby:not([hidden]) .lb > .cta,
+  html body #scr-setup:not([hidden]) .lb > .stitle,
+  html body #scr-lobby:not([hidden]) .lb > .stitle {
     grid-column: 1 / -1;
   }
 
-  /* 8. Centered Spring Pop-In Game Modals (.mode-sheet, .ocard, .newprof) */
+  /* 9. Centered Spring Pop-In Game Modals (.mode-sheet, .ocard, .newprof) */
   html body .mode-sheet:not([hidden]) {
     max-width: 640px;
     margin: auto;
@@ -410,8 +473,7 @@
     font-size: 8.5px;
   }
   html body #scr-menu:not([hidden]) .logo {
-    font-size: 19px;
-    top: max(6px, var(--it, 0px));
+    display: none;
   }
   html body #scr-menu:not([hidden]) .mbody {
     left: max(8px, var(--il, 0px));
@@ -426,8 +488,7 @@
     inset: max(6px, 2dvh) max(8px, 2vw) max(64px, calc(60px + var(--ib, 0px))) max(8px, 2vw);
     border-radius: 16px;
   }
-  html body .screen:not(#scr-menu):not(#scr-rts):not(#scr-game):not(#scr-progress):not([hidden]) .topbar {
-    min-height: 38px;
-    padding: 5px 12px;
+  html body #scr-friends:not([hidden]) .lb {
+    grid-template-columns: 270px minmax(0, 1fr);
   }
 }
