@@ -69,6 +69,7 @@ $('#bnav').onclick = e => { const b = e.target.closest('[data-nav]'); if (!b) re
 // Swipe left / right across a bottom-menu screen to the next / previous one, in the menu's order. Not on rows that
 // scroll sideways themselves (the progress road, tabs, stalls), not in dialogs, and only for a clearly sideways move.
 (function navSwipe() {
+  return; // Section swipe navigation disabled everywhere
   const ORDER = ['menu', 'progress', 'friends', 'shop'];
   let x0 = 0, y0 = 0, t0 = 0, curX = 0;
   let active = false, isDragging = false, axisLocked = null;

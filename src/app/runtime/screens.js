@@ -92,8 +92,7 @@ function show(name, instant = false) {
   }
 
   const targetScr = $('#scr-' + name);
-  const isLandscape = typeof window !== 'undefined' && (window.innerWidth >= window.innerHeight || window.innerWidth >= 640);
-  if (!instant && isLandscape && curScr && targetScr && curScr !== targetScr) {
+  if (!instant && curScr && targetScr && curScr !== targetScr) {
     clearScreenTransitions();
     _outgoingScr = curScr;
     curScr.hidden = false;
@@ -107,38 +106,6 @@ function show(name, instant = false) {
       clearScreenTransitions();
       if (targetScr) targetScr.hidden = false;
     }, 220);
-  } else if (animDir && curScr && targetScr && curScr !== targetScr) {
-    clearScreenTransitions();
-    _outgoingScr = curScr;
-    curScr.hidden = false;
-    targetScr.hidden = false;
-
-    if (isTab) {
-      if (animDir === 'left') {
-        curScr.classList.add('tab-exit-to-left');
-        targetScr.classList.add('tab-enter-from-right');
-      } else {
-        curScr.classList.add('tab-exit-to-right');
-        targetScr.classList.add('tab-enter-from-left');
-      }
-    } else {
-      if (animDir === 'left') {
-        curScr.classList.add('screen-exit-to-left');
-        targetScr.classList.add('screen-enter-from-right');
-      } else {
-        curScr.classList.add('screen-exit-to-right');
-        targetScr.classList.add('screen-enter-from-left');
-      }
-    }
-
-    document.querySelectorAll('.screen').forEach(s => {
-      if (s !== curScr && s !== targetScr) s.hidden = true;
-    });
-
-    _screenAnimTimer = setTimeout(() => {
-      clearScreenTransitions();
-      if (targetScr) targetScr.hidden = false;
-    }, isTab ? 260 : 280);
   } else {
     clearScreenTransitions();
     document.querySelectorAll('.screen').forEach(s => {
