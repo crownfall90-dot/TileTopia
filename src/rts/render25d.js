@@ -216,11 +216,12 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
       ctx.stroke();
 
       if (t === 'water') {
+        const localWave = Math.sin(state.time * 2.4 + x * 0.9 + y * 1.3) * 3.0;
         ctx.strokeStyle = 'rgba(186, 230, 253, 0.38)';
         ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.moveTo(p.x - 10 + wave, p.y - 2);
-        ctx.lineTo(p.x + 8 + wave, p.y + 3);
+        ctx.moveTo(p.x - 10 + localWave, p.y - 2);
+        ctx.lineTo(p.x + 8 + localWave, p.y + 3);
         ctx.stroke();
       }
 
@@ -288,7 +289,8 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
         // Living Artery golden pulse when supplied!
         if (b.supplied) {
           ctx.save();
-          ctx.strokeStyle = b.owner === 0 ? 'rgba(253, 224, 71, 0.72)' : 'rgba(252, 165, 165, 0.65)';
+          const skinRoad = uiState?.skin?.road || 'rgba(253, 224, 71, 0.72)';
+          ctx.strokeStyle = b.owner === 0 ? skinRoad : 'rgba(252, 165, 165, 0.65)';
           ctx.lineWidth = 2.4;
           ctx.setLineDash([5, 11]);
           ctx.lineDashOffset = -pulseOffset;
@@ -382,13 +384,25 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
         ctx.fillRect(p.x - bw * 0.5 + 1, by + 1, Math.max(0, (bw - 2) * (b.hp / b.maxHp)), 3.5);
       }
 
-      // Age III Citadel rising steam puffs
-      if (b.kind === 'citadel' && b.age >= 3) {
-        const puff = (state.time * 1.4) % 1;
-        ctx.fillStyle = `rgba(226, 232, 240, ${(1 - puff) * 0.45})`;
-        ctx.beginPath();
-        ctx.arc(p.x + 12, p.y - 44 - puff * 18, 4 + puff * 5, 0, Math.PI * 2);
-        ctx.fill();
+      // Age III Citadel rising steam puffs & player Citadel skin aura
+      if (b.kind === 'citadel') {
+        if (b.owner === 0 && uiState?.skin?.aura) {
+          ctx.save();
+          ctx.strokeStyle = uiState.skin.aura;
+          ctx.globalAlpha = 0.35 + Math.sin(state.time * 3) * 0.14;
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y + 2, 34, 18, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+        if (b.age >= 3) {
+          const puff = (state.time * 1.4) % 1;
+          ctx.fillStyle = `rgba(226, 232, 240, ${(1 - puff) * 0.45})`;
+          ctx.beginPath();
+          ctx.arc(p.x + 12, p.y - 44 - puff * 18, 4 + puff * 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
 
       // Unsupplied warning badge!
@@ -403,9 +417,11 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
       const p = gridToIso(c.x, c.y);
       const col = state.players[c.owner].color;
       drawSpriteOrFallback(ctx, images, 'cart', p.x, p.y + 6, 38, col);
-      // Resource dot badge
-      ctx.fillStyle = c.res === 'gold' ? '#fbbf24' : c.res === 'ore' ? '#93c5fd' : '#4ade80';
-      ctx.beginPath(); ctx.arc(p.x, p.y - 16, 3.6, 0, Math.PI * 2); ctx.fill();
+      // Floating cargo icon
+      const cargoIcon = c.res === 'gold' ? '🪙' : c.res === 'ore' ? '⛏️' : '🌲';
+      ctx.font = '11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(cargoIcon, p.x, p.y - 16 + Math.sin(state.time * 6 + c.id) * 1.8);
     } else if (item.kind === 'unit') {
       const u = item.u;
       const p = gridToIso(u.x, u.y);
@@ -535,6 +551,18 @@ export function renderRtsFrame(ctx, canvas, state, uiState, images) {
       ctx.restore();
     }
   }
+
+  // Ambient drifting cloud shadows across the island
+  ctx.save();
+  ctx.fillStyle = 'rgba(6, 14, 28, 0.11)';
+  for (let i = 0; i < 3; i++) {
+    const cx = (((state.time * 18 + i * 380) % 1300) - 520);
+    const cy = 120 + i * 135;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 115, 42, -0.18, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 
   ctx.restore();
 }

@@ -513,6 +513,77 @@
   cursor: default;
 }
 
+.rts-alert {
+  position: absolute;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 13;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(153, 27, 27, 0.92);
+  border: 1.5px solid #fca5a5;
+  color: #fef2f2;
+  font: 800 12px var(--f-body);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.rts-alert[hidden] { display: none !important; }
+
+.rts-meta-sec {
+  margin: 12px 0 6px;
+  font: 800 12px var(--f-display);
+  color: #e2e8f0;
+}
+.rts-quest-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 640px) {
+  .rts-quest-list { grid-template-columns: 1fr; }
+}
+.rts-quest-row {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.rts-quest-row b { font-size: 11px; color: #f8fafc; }
+.rts-quest-row small { font-size: 10px; color: #fde68a; }
+
+.rts-skin-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 640px) {
+  .rts-skin-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.rts-skin-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 6px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  color: #f8fafc;
+  cursor: pointer;
+  font: 700 11px var(--f-body);
+}
+.rts-skin-card.equipped {
+  border-color: #4ade80;
+  background: rgba(22, 101, 52, 0.45);
+}
+.rts-skin-card small { font-size: 10px; color: #fde68a; }
+
 /* Home screen Living Arteries featured launch banner */
 .menu-rts-banner {
   width: 100%;

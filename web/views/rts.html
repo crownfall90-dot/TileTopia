@@ -22,12 +22,13 @@
             <span class="rts-supply-pill" id="rtsSupplyBadge" title="Подключённые здания к Цитадели">🔗 0/0</span>
           </div>
 
-          <!-- Floating Top-Center: 60-Second Interactive Tutorial Pill -->
+          <!-- Floating Top-Center: 60-Second Interactive Tutorial Pill & Tactical Alerts -->
           <div class="rts-tut" id="rtsTutBanner" hidden>
             <span class="rts-tut-step" id="rtsTutStep">1/4</span>
             <span class="rts-tut-txt" id="rtsTutText"></span>
             <button type="button" class="rts-tut-skip" id="rtsTutSkip" aria-label="Скрыть обучение">✕</button>
           </div>
+          <div class="rts-alert" id="rtsAlert" hidden></div>
 
           <!-- Floating Top-Right: Clash-style Resources & Age Upgrade -->
           <div class="rts-hud-tr">
@@ -94,6 +95,10 @@
                 <button type="button" class="cta" id="rtsChestBtn" disabled>Открыть (+120 🪙)</button>
               </div>
               <div class="rts-upgrade-grid" id="rtsCardUpgrades"></div>
+              <h4 class="rts-meta-sec">📋 Ежедневные боевые задания</h4>
+              <div class="rts-quest-list" id="rtsQuestList"></div>
+              <h4 class="rts-meta-sec">🎨 Скины Цитадели и Артерий</h4>
+              <div class="rts-skin-grid" id="rtsSkinGrid"></div>
             </div>
           </div>
         </div>

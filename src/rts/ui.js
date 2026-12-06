@@ -7,6 +7,7 @@ import { createSpriteBank, gridToIso, screenToGrid, renderRtsFrame, renderRtsMin
 import {
   loadRtsMeta, saveRtsMeta, getLeagueForTrophies, recordRtsMatchResult, claimVictoryChest,
   upgradeCard, getCardUpgradeCost, computeMatchStars, UPGRADABLE_CARDS, statMultiplierForLevel,
+  RTS_SKINS, RTS_DAILY_QUESTS, syncDailyQuests, applyMatchStatsToQuests, claimRtsQuest, buyOrEquipSkin, getSkinById,
 } from './meta.js';
 
 const BUILD_ORDER = ['road', 'bridge', 'lumber', 'mine', 'farm', 'barracks', 'wall', 'tower', 'mortar', 'tesla'];
@@ -62,7 +63,12 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
   let hudTick = 0;
   let simSpeed = 1;
   let replayState = null;
-  let meta = loadRtsMeta();
+  let meta = syncDailyQuests(loadRtsMeta());
+  let prevSuppliedCount = null;
+  let prevCitadelHp = null;
+  let lastAlertAt = 0;
+  let alertTimer = 0;
+  const heldKeys = new Set();
 
   const TUT_STEPS = [
     'Постройте Лесопилку 🪓 рядом с лесом',
@@ -135,16 +141,32 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     chestText: root.querySelector('#rtsChestText'),
     chestBtn: root.querySelector('#rtsChestBtn'),
     cardUpgrades: root.querySelector('#rtsCardUpgrades'),
+    questList: root.querySelector('#rtsQuestList'),
+    skinGrid: root.querySelector('#rtsSkinGrid'),
+    alertBanner: root.querySelector('#rtsAlert'),
     metaClose: root.querySelector('#rtsMetaClose'),
     backBtn: root.querySelector('#rtsBackBtn'),
     homeBtn: root.querySelector('#rtsHomeBtn'),
   };
   const minimapCtx = els.minimap ? els.minimap.getContext('2d') : null;
 
+  function showAlert(msg) {
+    const now = Date.now();
+    if (!els.alertBanner || now - lastAlertAt < 6000) return;
+    lastAlertAt = now;
+    els.alertBanner.textContent = msg;
+    els.alertBanner.hidden = false;
+    clearTimeout(alertTimer);
+    alertTimer = setTimeout(() => { if (els.alertBanner) els.alertBanner.hidden = true; }, 2600);
+  }
+
   function syncMetaHud() {
+    meta = syncDailyQuests(meta);
+    uiState.skin = getSkinById(meta.skin);
     const lg = getLeagueForTrophies(meta.trophies);
+    const hasClaimableQuest = RTS_DAILY_QUESTS.some(q => (meta.quests[q.id] || 0) >= q.goal && !meta.claimedQuests.includes(q.id));
     if (els.metaBtn) {
-      els.metaBtn.textContent = `${lg.icon} ${meta.trophies} 🏆${meta.chestWins >= 3 ? ' 🎁' : ''}`;
+      els.metaBtn.textContent = `${lg.icon} ${meta.trophies} 🏆${meta.chestWins >= 3 ? ' 🎁' : ''}${hasClaimableQuest ? ' 📋' : ''}`;
     }
     if (els.metaLeague) {
       els.metaLeague.textContent = `${lg.icon} ${lg.name} · ${meta.trophies} 🏆${lg.nextMin ? ` / ${lg.nextMin}` : ''}`;
@@ -174,6 +196,29 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
             ${cost === null ? 'МАКС' : `⬆️ ${cost} 🪙`}
           </button>
         </div>`;
+      }).join('');
+    }
+    if (els.questList) {
+      els.questList.innerHTML = RTS_DAILY_QUESTS.map(q => {
+        const prog = Math.min(q.goal, meta.quests[q.id] || 0);
+        const claimed = meta.claimedQuests.includes(q.id);
+        const ready = prog >= q.goal && !claimed;
+        return `<div class="rts-quest-row">
+          <div><b>${q.title}</b><small>${prog}/${q.goal} · +${q.reward} 🪙</small></div>
+          <button type="button" class="rts-upg-btn" data-claim-quest="${q.id}" ${ready ? '' : 'disabled'}>
+            ${claimed ? '✓ Получено' : ready ? `Забрать +${q.reward} 🪙` : `${prog}/${q.goal}`}
+          </button>
+        </div>`;
+      }).join('');
+    }
+    if (els.skinGrid) {
+      els.skinGrid.innerHTML = RTS_SKINS.map(s => {
+        const owned = meta.ownedSkins.includes(s.id);
+        const eq = meta.skin === s.id;
+        return `<button type="button" class="rts-skin-card${eq ? ' equipped' : ''}" data-skin-id="${s.id}">
+          <span>${s.icon} ${s.name}</span>
+          <small>${eq ? '✓ Выбран' : owned ? 'Надеть' : `🪙 ${s.cost}`}</small>
+        </button>`;
       }).join('');
     }
   }
@@ -308,7 +353,15 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
       const sup = myB.filter(b => b.supplied).length;
       els.supplyBadge.textContent = `🔗 ${sup}/${myB.length}`;
       els.supplyBadge.classList.toggle('warn', sup < myB.length);
+      if (prevSuppliedCount !== null && sup < prevSuppliedCount && sup < myB.length && state.winner === null) {
+        showAlert('⚠️ Артерия снабжения перерезана!');
+      }
+      prevSuppliedCount = sup;
     }
+    if (c0 && prevCitadelHp !== null && c0.hp < prevCitadelHp - 15 && state.winner === null) {
+      showAlert('🚨 Ваша Цитадель под атакой!');
+    }
+    if (c0) prevCitadelHp = c0.hp;
 
     if (state.winner !== null && els.over && els.over.hidden) {
       els.over.hidden = false;
@@ -324,7 +377,8 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
         if (els.overStats) els.overStats.innerHTML = '';
       } else {
         const res = recordRtsMatchResult(meta, { winner: state.winner, stars });
-        meta = saveRtsMeta(res.meta);
+        meta = applyMatchStatsToQuests(res.meta, { winner: state.winner, buildingsBuilt: st0.buildingsBuilt, cartsDelivered: st0.cartsDelivered });
+        meta = saveRtsMeta(meta);
         syncMetaHud();
         const deltaStr = res.trophyDelta >= 0 ? `+${res.trophyDelta}` : `${res.trophyDelta}`;
         els.overSub.textContent = won
@@ -613,6 +667,54 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
       playSfx('score');
     });
   }
+  if (els.questList) {
+    els.questList.addEventListener('click', e => {
+      const btn = e.target.closest('[data-claim-quest]');
+      if (!btn) return;
+      const res = claimRtsQuest(meta, btn.dataset.claimQuest);
+      if (!res.ok) return;
+      meta = saveRtsMeta(res.meta);
+      syncMetaHud();
+      playSfx('big');
+      setHint(`📋 Награда за задание: +${res.reward} 🪙!`);
+    });
+  }
+  if (els.skinGrid) {
+    els.skinGrid.addEventListener('click', e => {
+      const btn = e.target.closest('[data-skin-id]');
+      if (!btn) return;
+      const res = buyOrEquipSkin(meta, btn.dataset.skinId);
+      if (!res.ok) {
+        setHint(`Недостаточно боевого золота (нужно ${res.cost} 🪙)`);
+        return;
+      }
+      meta = saveRtsMeta(res.meta);
+      syncMetaHud();
+      playSfx('score');
+    });
+  }
+
+  const onKeyDown = e => {
+    if (root.hidden || !state || (els.metaModal && !els.metaModal.hidden)) return;
+    const tag = e.target?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    const k = e.key.toLowerCase();
+    if (e.key.startsWith('Arrow')) { heldKeys.add(e.key); return; }
+    if (k === 'q') { root.querySelector('[data-rts-tab="build"]')?.click(); }
+    else if (k === 'w') { root.querySelector('[data-rts-tab="units"]')?.click(); }
+    else if (k === 'e') { root.querySelector('[data-rts-tab="skills"]')?.click(); }
+    else if (k === 'x') { els.speedBtn?.click(); }
+    else if (e.key === ' ') { e.preventDefault(); centerOnPlayerCitadel(); }
+    else if (e.key === '+' || e.key === '=') { uiState.cam.zoom = clampZoom(uiState.cam.zoom * 1.15); }
+    else if (e.key === '-') { uiState.cam.zoom = clampZoom(uiState.cam.zoom * 0.87); }
+    else if (/^[1-9]$/.test(e.key)) {
+      const card = els.cards?.querySelectorAll('.rts-card')?.[Number(e.key) - 1];
+      if (card && !card.disabled) card.click();
+    }
+  };
+  const onKeyUp = e => { heldKeys.delete(e.key); };
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
   if (els.minimap) {
     let mmDrag = false;
     const panToMinimap = e => {
@@ -639,7 +741,15 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
   function frame(ts) {
     if (!state) return;
     if (!lastTs) lastTs = ts;
-    const elapsed = Math.min(0.15, (ts - lastTs) / 1000) * simSpeed;
+    const rawDt = Math.min(0.15, (ts - lastTs) / 1000);
+    if (heldKeys.size > 0) {
+      const pan = (420 * rawDt) / uiState.cam.zoom;
+      if (heldKeys.has('ArrowLeft')) uiState.cam.x += pan;
+      if (heldKeys.has('ArrowRight')) uiState.cam.x -= pan;
+      if (heldKeys.has('ArrowUp')) uiState.cam.y += pan;
+      if (heldKeys.has('ArrowDown')) uiState.cam.y -= pan;
+    }
+    const elapsed = rawDt * simSpeed;
     lastTs = ts;
     accum += elapsed;
     while (accum >= 0.05) {
@@ -672,7 +782,10 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     syncSpeedBtn();
     const biomeId = opts.biome || BIOMES[biomeIdx].id;
     const archId = opts.aiArchetype || AI_MODES[aiIdx].id;
-    meta = loadRtsMeta();
+    meta = syncDailyQuests(loadRtsMeta());
+    prevSuppliedCount = null;
+    prevCitadelHp = null;
+    if (els.alertBanner) els.alertBanner.hidden = true;
     syncMetaHud();
     state = createRtsMatch({ seed: Date.now() & 0x7fffffff, biome: biomeId, aiArchetype: archId, cardLevels: meta.cards, ...opts });
     if (els.over) els.over.hidden = true;
@@ -693,6 +806,8 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
   function stop() {
     cancelAnimationFrame(rafId);
     rafId = 0;
+    heldKeys.clear();
+    clearTimeout(alertTimer);
     state = null;
   }
 

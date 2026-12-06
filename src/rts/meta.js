@@ -19,6 +19,30 @@ export const UPGRADABLE_CARDS = [
 
 export const MAX_CARD_LEVEL = 5;
 
+export const RTS_SKINS = [
+  { id: 'classic', name: 'Классика', icon: '🛡️', cost: 0, aura: '#38bdf8', road: '#fbbf24' },
+  { id: 'imperial_gold', name: 'Золотая Империя', icon: '👑', cost: 180, aura: '#fbbf24', road: '#fde047' },
+  { id: 'neon_steam', name: 'Неоновый Пар', icon: '⚡', cost: 260, aura: '#22d3ee', road: '#67e8f9' },
+  { id: 'frost_bastion', name: 'Ледяной Бастион', icon: '❄️', cost: 320, aura: '#93c5fd', road: '#bae6fd' },
+];
+
+export const RTS_DAILY_QUESTS = [
+  { id: 'build5', title: 'Построить 5 зданий', goal: 5, reward: 60, stat: 'buildingsBuilt' },
+  { id: 'carts6', title: 'Доставить 6 обозов', goal: 6, reward: 70, stat: 'cartsDelivered' },
+  { id: 'win1', title: 'Одержать 1 победу', goal: 1, reward: 90, stat: 'wins' },
+];
+
+export function getTodayKey(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function getSkinById(skinId) {
+  return RTS_SKINS.find(s => s.id === skinId) || RTS_SKINS[0];
+}
+
 export function createDefaultRtsMeta() {
   const cards = {};
   for (const id of UPGRADABLE_CARDS) cards[id] = 1;
@@ -29,6 +53,11 @@ export function createDefaultRtsMeta() {
     gold: 80,
     chestWins: 0,
     cards,
+    skin: 'classic',
+    ownedSkins: ['classic'],
+    questDay: '',
+    quests: { build5: 0, carts6: 0, win1: 0 },
+    claimedQuests: [],
   };
 }
 
@@ -73,6 +102,19 @@ export function normalizeRtsMeta(raw) {
       }
     }
   }
+  const ownedSkins = Array.isArray(raw.ownedSkins)
+    ? [...new Set(['classic', ...raw.ownedSkins.filter(id => RTS_SKINS.some(s => s.id === id))])]
+    : ['classic'];
+  const skin = ownedSkins.includes(raw.skin) ? raw.skin : 'classic';
+  const quests = { build5: 0, carts6: 0, win1: 0 };
+  if (raw.quests && typeof raw.quests === 'object') {
+    for (const q of RTS_DAILY_QUESTS) {
+      quests[q.id] = Math.max(0, Math.round(Number(raw.quests[q.id]) || 0));
+    }
+  }
+  const claimedQuests = Array.isArray(raw.claimedQuests)
+    ? [...new Set(raw.claimedQuests.filter(id => RTS_DAILY_QUESTS.some(q => q.id === id)))]
+    : [];
   return {
     trophies: Math.max(0, Math.round(Number(raw.trophies) || 0)),
     wins: Math.max(0, Math.round(Number(raw.wins) || 0)),
@@ -80,6 +122,11 @@ export function normalizeRtsMeta(raw) {
     gold: Math.max(0, Math.round(Number(raw.gold) || 0)),
     chestWins: Math.max(0, Math.min(3, Math.round(Number(raw.chestWins) || 0))),
     cards,
+    skin,
+    ownedSkins,
+    questDay: typeof raw.questDay === 'string' ? raw.questDay : '',
+    quests,
+    claimedQuests,
   };
 }
 
@@ -177,4 +224,52 @@ export function upgradeCard(meta, cardId) {
   next.gold -= cost;
   next.cards[cardId] = curLv + 1;
   return { ok: true, level: next.cards[cardId], cost, meta: next };
+}
+
+export function syncDailyQuests(meta, dayKey = getTodayKey()) {
+  const next = normalizeRtsMeta(meta);
+  if (next.questDay !== dayKey) {
+    next.questDay = dayKey;
+    next.quests = { build5: 0, carts6: 0, win1: 0 };
+    next.claimedQuests = [];
+  }
+  return next;
+}
+
+export function applyMatchStatsToQuests(meta, { winner, buildingsBuilt = 0, cartsDelivered = 0 } = {}, dayKey = getTodayKey()) {
+  const next = syncDailyQuests(meta, dayKey);
+  next.quests.build5 = Math.min(5, next.quests.build5 + Math.max(0, Math.round(buildingsBuilt)));
+  next.quests.carts6 = Math.min(6, next.quests.carts6 + Math.max(0, Math.round(cartsDelivered)));
+  if (winner === 0) {
+    next.quests.win1 = Math.min(1, next.quests.win1 + 1);
+  }
+  return next;
+}
+
+export function claimRtsQuest(meta, questId, dayKey = getTodayKey()) {
+  const next = syncDailyQuests(meta, dayKey);
+  const spec = RTS_DAILY_QUESTS.find(q => q.id === questId);
+  if (!spec) return { ok: false, reason: 'unknown_quest', meta: next };
+  if (next.claimedQuests.includes(questId)) return { ok: false, reason: 'already_claimed', meta: next };
+  if ((next.quests[questId] || 0) < spec.goal) return { ok: false, reason: 'incomplete', meta: next };
+  next.claimedQuests.push(questId);
+  next.gold += spec.reward;
+  return { ok: true, reward: spec.reward, meta: next };
+}
+
+export function buyOrEquipSkin(meta, skinId) {
+  const next = normalizeRtsMeta(meta);
+  const spec = RTS_SKINS.find(s => s.id === skinId);
+  if (!spec) return { ok: false, reason: 'unknown_skin', meta: next };
+  if (next.ownedSkins.includes(skinId)) {
+    next.skin = skinId;
+    return { ok: true, action: 'equipped', skin: spec, meta: next };
+  }
+  if (next.gold < spec.cost) {
+    return { ok: false, reason: 'no_gold', cost: spec.cost, meta: next };
+  }
+  next.gold -= spec.cost;
+  next.ownedSkins.push(skinId);
+  next.skin = skinId;
+  return { ok: true, action: 'bought', skin: spec, meta: next };
 }
