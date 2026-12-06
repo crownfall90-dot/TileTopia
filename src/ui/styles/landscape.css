@@ -58,6 +58,7 @@
   html body .tile-btn,
   html body .menu-rts-banner,
   html body .cta {
+    touch-action: manipulation;
     transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.14s ease, box-shadow 0.14s ease;
   }
   html body .screen button:active,
@@ -136,6 +137,7 @@
   }
   html body #scr-menu .hero .mini {
     animation: clashIslandFloat 5.5s ease-in-out infinite;
+    margin: auto;
   }
   html body #scr-menu .mtop {
     position: relative;

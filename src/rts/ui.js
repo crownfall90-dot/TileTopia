@@ -300,7 +300,7 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
 
   function syncSpeedBtn() {
     if (!els.speedBtn) return;
-    els.speedBtn.textContent = `×${simSpeed}`;
+    els.speedBtn.textContent = simSpeed === 0 ? '⏸️' : `×${simSpeed}`;
     els.speedBtn.classList.toggle('fast', simSpeed > 1);
   }
 
@@ -768,7 +768,11 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
 
   if (els.speedBtn) {
     els.speedBtn.onclick = () => {
-      simSpeed = simSpeed === 1 ? 2 : 1;
+      if (pvpChannel) {
+        simSpeed = 1;
+      } else {
+        simSpeed = simSpeed === 1 ? 1.5 : simSpeed === 1.5 ? 2 : simSpeed === 2 ? 0 : 1;
+      }
       syncSpeedBtn();
     };
   }
@@ -996,12 +1000,32 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
   }
   if (els.zoomInBtn) els.zoomInBtn.onclick = () => { uiState.cam.zoom = clampZoom(uiState.cam.zoom * 1.18); };
   if (els.zoomOutBtn) els.zoomOutBtn.onclick = () => { uiState.cam.zoom = clampZoom(uiState.cam.zoom * 0.84); };
+  const savePrefs = () => {
+    try {
+      localStorage.setItem('rtsPrefsV1', JSON.stringify({
+        biome: BIOMES[biomeIdx].id,
+        ai: AI_MODES[aiIdx].id,
+        commander: commanderId,
+      }));
+    } catch {}
+  };
+  try {
+    const saved = JSON.parse(localStorage.getItem('rtsPrefsV1') || 'null');
+    if (saved) {
+      const bi = BIOMES.findIndex(b => b.id === saved.biome);
+      if (bi >= 0) biomeIdx = bi;
+      const ai = AI_MODES.findIndex(a => a.id === saved.ai);
+      if (ai >= 0) aiIdx = ai;
+      if (saved.commander) commanderId = saved.commander;
+    }
+  } catch {}
   els.locCards.forEach(btn => {
     btn.onclick = () => {
       const id = btn.dataset.rtsLoc;
       const idx = BIOMES.findIndex(b => b.id === id);
       if (idx >= 0) biomeIdx = idx;
       els.locCards.forEach(c => c.classList.toggle('on', c === btn));
+      savePrefs();
     };
   });
   els.aiPicks.forEach(btn => {
@@ -1010,12 +1034,14 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
       const idx = AI_MODES.findIndex(a => a.id === id);
       if (idx >= 0) aiIdx = idx;
       els.aiPicks.forEach(c => c.classList.toggle('on', c === btn));
+      savePrefs();
     };
   });
   els.cmdPicks.forEach(btn => {
     btn.onclick = () => {
       commanderId = btn.dataset.rtsCmd || 'logist';
       els.cmdPicks.forEach(c => c.classList.toggle('on', c === btn));
+      savePrefs();
     };
   });
   const renderCampaignRow = () => {
@@ -1188,6 +1214,9 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
   }
   if (els.metaClose && els.metaModal) {
     els.metaClose.onclick = () => { els.metaModal.hidden = true; };
+    els.metaModal.addEventListener('click', e => {
+      if (e.target === els.metaModal) els.metaModal.hidden = true;
+    });
   }
   if (els.chestBtn) {
     els.chestBtn.onclick = () => {
@@ -1239,7 +1268,13 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
   }
 
   const onKeyDown = e => {
-    if (root.hidden || !state || (els.metaModal && !els.metaModal.hidden)) return;
+    if (root.hidden) return;
+    if (e.key === 'Escape') {
+      if (els.metaModal && !els.metaModal.hidden) { els.metaModal.hidden = true; return; }
+      if (els.emotePop && !els.emotePop.hidden) { els.emotePop.hidden = true; return; }
+      if (uiState.selectedBuildingId) { uiState.selectedBuildingId = null; syncInspectBar(); return; }
+    }
+    if (!state || (els.metaModal && !els.metaModal.hidden)) return;
     const tag = e.target?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
     const k = e.key.toLowerCase();
@@ -1248,6 +1283,7 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     else if (k === 'w') { root.querySelector('[data-rts-tab="units"]')?.click(); }
     else if (k === 'e') { root.querySelector('[data-rts-tab="skills"]')?.click(); }
     else if (k === 'x') { els.speedBtn?.click(); }
+    else if (k === 'p' && !pvpChannel) { simSpeed = simSpeed === 0 ? 1 : 0; syncSpeedBtn(); }
     else if (e.key === ' ') { e.preventDefault(); centerOnPlayerCitadel(); }
     else if (e.key === '+' || e.key === '=') { uiState.cam.zoom = clampZoom(uiState.cam.zoom * 1.15); }
     else if (e.key === '-') { uiState.cam.zoom = clampZoom(uiState.cam.zoom * 0.87); }
@@ -1414,6 +1450,7 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     const curAi = AI_MODES[aiIdx].id;
     els.locCards.forEach(c => c.classList.toggle('on', c.dataset.rtsLoc === curLoc));
     els.aiPicks.forEach(c => c.classList.toggle('on', c.dataset.rtsAi === curAi));
+    els.cmdPicks.forEach(c => c.classList.toggle('on', c.dataset.rtsCmd === commanderId));
     if (els.over) els.over.hidden = true;
     if (els.metaModal) els.metaModal.hidden = true;
     if (els.preMatch) els.preMatch.hidden = false;
