@@ -711,6 +711,28 @@ export function mountRtsController({ root, onExit, onMatchEnd, onSound } = {}) {
     uiState.cam.zoom = Math.max(0.55, Math.min(2.1, uiState.cam.zoom * factor));
   }, { passive: false });
 
+  canvas.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    if (!state || replayState) return;
+    if (uiState.selectedBuild || uiState.selectedSkill || uiState.settingRally) {
+      uiState.selectedBuild = null;
+      uiState.selectedSkill = null;
+      uiState.settingRally = false;
+      renderDeckCards();
+      setHint('Выбор отменён');
+      return;
+    }
+    const rect = canvas.getBoundingClientRect();
+    const { gx, gy } = screenToGrid(e.clientX - rect.left, e.clientY - rect.top, uiState.cam, rect.width, rect.height);
+    const rx = Math.round(gx), ry = Math.round(gy);
+    if (castCommanderSkill(state, 0, 'flare', rx, ry).ok) {
+      playSfx('place');
+      setHint('🎯 Маяк установлен (ПКМ)');
+      updateTopHud();
+    }
+  });
+  if (els.alertBanner) els.alertBanner.onclick = centerOnPlayerCitadel;
+
   els.tabs.forEach(btn => {
     btn.onclick = () => {
       uiState.tab = btn.dataset.rtsTab;
