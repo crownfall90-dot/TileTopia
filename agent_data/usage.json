@@ -1,41 +1,41 @@
 {
-  "from": "2026-11-06",
-  "through": "2026-12-05",
+  "from": "2026-11-07",
+  "through": "2026-12-06",
   "minimum_players": 3,
   "features": [
     {
       "feature": "screen:menu",
-      "count": 1220,
+      "count": 1294,
       "players": 7
     },
     {
       "feature": "screen:profile",
-      "count": 95,
+      "count": 97,
       "players": 7
     },
     {
       "feature": "screen:progress",
-      "count": 437,
+      "count": 455,
       "players": 6
     },
     {
       "feature": "screen:shop",
-      "count": 211,
+      "count": 221,
       "players": 6
     },
     {
       "feature": "btn:btnMenuHub",
-      "count": 203,
+      "count": 211,
       "players": 6
     },
     {
       "feature": "nav:shop",
-      "count": 127,
+      "count": 137,
       "players": 6
     },
     {
       "feature": "btn:mprof",
-      "count": 86,
+      "count": 88,
       "players": 6
     },
     {
@@ -50,32 +50,32 @@
     },
     {
       "feature": "nav:progress",
-      "count": 293,
+      "count": 303,
       "players": 5
     },
     {
       "feature": "screen:friends",
-      "count": 284,
+      "count": 296,
       "players": 5
     },
     {
       "feature": "screen:game",
-      "count": 254,
+      "count": 255,
       "players": 5
     },
     {
       "feature": "nav:menu",
-      "count": 162,
+      "count": 167,
       "players": 5
     },
     {
       "feature": "screen:setup",
-      "count": 153,
+      "count": 163,
       "players": 5
     },
     {
       "feature": "btn:btnOpenModes",
-      "count": 116,
+      "count": 123,
       "players": 5
     },
     {
@@ -89,8 +89,18 @@
       "players": 5
     },
     {
+      "feature": "btn:btnMainPlay",
+      "count": 89,
+      "players": 5
+    },
+    {
       "feature": "screen:results",
       "count": 88,
+      "players": 5
+    },
+    {
+      "feature": "screen:lobby",
+      "count": 86,
       "players": 5
     },
     {
@@ -104,18 +114,13 @@
       "players": 5
     },
     {
-      "feature": "screen:lobby",
-      "count": 85,
-      "players": 5
-    },
-    {
-      "feature": "btn:btnMainPlay",
-      "count": 82,
-      "players": 5
-    },
-    {
       "feature": "screen:match",
       "count": 63,
+      "players": 5
+    },
+    {
+      "feature": "mode:online",
+      "count": 51,
       "players": 5
     },
     {
@@ -124,23 +129,18 @@
       "players": 5
     },
     {
-      "feature": "mode:online",
-      "count": 49,
+      "feature": "screen:settings",
+      "count": 44,
       "players": 5
     },
     {
       "feature": "btn:gameMenu",
-      "count": 42,
-      "players": 5
-    },
-    {
-      "feature": "screen:settings",
-      "count": 41,
+      "count": 43,
       "players": 5
     },
     {
       "feature": "hub:settings",
-      "count": 37,
+      "count": 40,
       "players": 5
     },
     {
@@ -155,12 +155,12 @@
     },
     {
       "feature": "nav:friends",
-      "count": 164,
+      "count": 171,
       "players": 4
     },
     {
       "feature": "screen:items",
-      "count": 56,
+      "count": 59,
       "players": 4
     },
     {
@@ -169,13 +169,13 @@
       "players": 4
     },
     {
-      "feature": "rules:fast",
-      "count": 24,
+      "feature": "btn:menuQuestBanner",
+      "count": 25,
       "players": 4
     },
     {
-      "feature": "btn:menuQuestBanner",
-      "count": 23,
+      "feature": "rules:fast",
+      "count": 24,
       "players": 4
     },
     {
@@ -220,7 +220,7 @@
     },
     {
       "feature": "screen:history",
-      "count": 22,
+      "count": 24,
       "players": 3
     },
     {
@@ -241,6 +241,11 @@
     {
       "feature": "mode:bots",
       "count": 14,
+      "players": 3
+    },
+    {
+      "feature": "mode:lobby",
+      "count": 9,
       "players": 3
     },
     {
