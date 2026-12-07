@@ -198,7 +198,7 @@ const EYE_SHUT = (typeof PG !== 'undefined' && PG.account && PG.account.auth && 
   : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.8 10.8 0 0112 5c6.4 0 10 7 10 7a17 17 0 01-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a10 10 0 005.4-1.6"/><path d="M9.9 9.9a3 3 0 004.2 4.2"/></svg>';
 function accountDialog(mode, prefill, googleCredential) {
   if (!FB) return toastAny('Профили доступны в приложении');
-  const box = document.createElement('div'); box.className = 'over'; box.style.position = 'fixed';
+  const box = document.createElement('div'); box.className = 'over account-overlay'; box.style.position = 'fixed';
   const link = mode === 'link';
   // One form for both: a known e-mail signs in, a new one becomes a profile (gold and progress stay).
   box.innerHTML = (typeof PG !== 'undefined' && PG.account && PG.account.auth && PG.account.auth.renderAccountDialogHtml)

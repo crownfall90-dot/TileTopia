@@ -77,8 +77,16 @@ test('Google collision confirms the existing password account and reset stays av
       const profile = url.pathname === '/profiles/existing-profile.json' && url.searchParams.get('auth') === 'linked-token';
       return route.fulfill({json:profile ? {w:JSON.stringify({name:'Старый профиль',gold:601,prog:{}})} : null});
     });
+    await page.setViewportSize({width: 740, height: 260});
     await page.evaluate(() => window.__googleTest('synthetic-google-token', false));
     await page.getByRole('heading', {name:'Подтвердите вход для Google'}).waitFor();
+    await page.locator('#accNo').evaluate(button => button.scrollIntoView({block: 'nearest', behavior: 'instant'}));
+    await page.waitForFunction(() => document.getElementById('accNo').getBoundingClientRect().bottom <= innerHeight + 1);
+    const form = await page.locator('#accNo').evaluate(button => {
+      const card = button.closest('.ocard');
+      return {scrollTop: card.scrollTop, buttonBottom: button.getBoundingClientRect().bottom, viewport: innerHeight};
+    });
+    assert.ok(form.scrollTop > 0 && form.buttonBottom <= form.viewport + 1, JSON.stringify(form));
     assert.equal(await page.locator('#accMail').inputValue(), original.email);
     assert.equal(await page.locator('#accMail').getAttribute('readonly'), '');
     await page.locator('#accReset').click();

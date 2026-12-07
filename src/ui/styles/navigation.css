@@ -263,6 +263,17 @@ html.tutoring #mrow .skip{display:none}
 
 .mact .cta.alt{background:#3fc27a;color:#0d2a17}
 
+.over.account-overlay {
+  grid-template-rows: minmax(0, 1fr);
+  padding: max(8px, var(--it, 0px)) max(8px, var(--ir, 0px))
+    calc(12px + var(--ib, 0px)) max(8px, var(--il, 0px));
+}
+.account-overlay > .ocard.acc {
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.account-overlay > .ocard.acc > * { flex-shrink: 0; }
 .acc .field{margin-top:8px}.ocard .accErr,.accErr{min-height:16px;margin:6px 0 0!important;color:#ff8a80;font-size:12.5px;line-height:1.4}
 
 .acc .field.bad{border-color:#ff6b6b;box-shadow:0 0 0 3px rgba(255,107,107,.18)}
