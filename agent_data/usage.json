@@ -1,181 +1,181 @@
 {
-  "from": "2026-11-07",
-  "through": "2026-12-06",
+  "from": "2026-11-08",
+  "through": "2026-12-07",
   "minimum_players": 3,
   "features": [
     {
       "feature": "screen:menu",
-      "count": 1294,
+      "count": 1077,
       "players": 7
     },
     {
       "feature": "screen:profile",
-      "count": 97,
+      "count": 71,
       "players": 7
     },
     {
       "feature": "screen:progress",
-      "count": 455,
+      "count": 385,
       "players": 6
     },
     {
       "feature": "screen:shop",
-      "count": 221,
+      "count": 183,
       "players": 6
     },
     {
       "feature": "btn:btnMenuHub",
-      "count": 211,
+      "count": 171,
       "players": 6
     },
     {
       "feature": "nav:shop",
-      "count": 137,
+      "count": 107,
       "players": 6
     },
     {
       "feature": "btn:mprof",
-      "count": 88,
+      "count": 68,
       "players": 6
     },
     {
       "feature": "btn:ok",
-      "count": 2457,
-      "players": 5
-    },
-    {
-      "feature": "btn:rot",
-      "count": 426,
-      "players": 5
-    },
-    {
-      "feature": "nav:progress",
-      "count": 303,
+      "count": 2292,
       "players": 5
     },
     {
       "feature": "screen:friends",
-      "count": 296,
+      "count": 260,
+      "players": 5
+    },
+    {
+      "feature": "nav:progress",
+      "count": 237,
       "players": 5
     },
     {
       "feature": "screen:game",
-      "count": 255,
-      "players": 5
-    },
-    {
-      "feature": "nav:menu",
-      "count": 167,
+      "count": 233,
       "players": 5
     },
     {
       "feature": "screen:setup",
-      "count": 163,
+      "count": 146,
+      "players": 5
+    },
+    {
+      "feature": "nav:menu",
+      "count": 136,
       "players": 5
     },
     {
       "feature": "btn:btnOpenModes",
-      "count": 123,
+      "count": 110,
       "players": 5
     },
     {
       "feature": "screen:rating",
-      "count": 114,
+      "count": 98,
       "players": 5
     },
     {
       "feature": "btn:view",
-      "count": 96,
-      "players": 5
-    },
-    {
-      "feature": "btn:btnMainPlay",
-      "count": 89,
+      "count": 84,
       "players": 5
     },
     {
       "feature": "screen:results",
-      "count": 88,
+      "count": 84,
+      "players": 5
+    },
+    {
+      "feature": "btn:btnMainPlay",
+      "count": 80,
       "players": 5
     },
     {
       "feature": "screen:lobby",
-      "count": 86,
-      "players": 5
-    },
-    {
-      "feature": "btn:btnMenuNotif",
-      "count": 85,
-      "players": 5
-    },
-    {
-      "feature": "screen:inbox",
-      "count": 85,
+      "count": 75,
       "players": 5
     },
     {
       "feature": "screen:match",
-      "count": 63,
+      "count": 61,
       "players": 5
     },
     {
-      "feature": "mode:online",
-      "count": 51,
+      "feature": "btn:btnMenuNotif",
+      "count": 60,
+      "players": 5
+    },
+    {
+      "feature": "screen:inbox",
+      "count": 60,
       "players": 5
     },
     {
       "feature": "claim:quest",
-      "count": 49,
+      "count": 48,
+      "players": 5
+    },
+    {
+      "feature": "mode:online",
+      "count": 47,
       "players": 5
     },
     {
       "feature": "screen:settings",
-      "count": 44,
-      "players": 5
-    },
-    {
-      "feature": "btn:gameMenu",
-      "count": 43,
+      "count": 35,
       "players": 5
     },
     {
       "feature": "hub:settings",
-      "count": 40,
+      "count": 32,
       "players": 5
     },
     {
       "feature": "btn:menuGiftPill",
-      "count": 26,
+      "count": 25,
       "players": 5
     },
     {
       "feature": "claim:road",
-      "count": 18,
+      "count": 5,
       "players": 5
     },
     {
+      "feature": "btn:rot",
+      "count": 409,
+      "players": 4
+    },
+    {
       "feature": "nav:friends",
-      "count": 171,
+      "count": 135,
       "players": 4
     },
     {
       "feature": "screen:items",
-      "count": 59,
+      "count": 47,
+      "players": 4
+    },
+    {
+      "feature": "btn:gameMenu",
+      "count": 34,
       "players": 4
     },
     {
       "feature": "hub:rating",
-      "count": 29,
+      "count": 23,
       "players": 4
     },
     {
       "feature": "btn:menuQuestBanner",
-      "count": 25,
+      "count": 21,
       "players": 4
     },
     {
       "feature": "rules:fast",
-      "count": 24,
+      "count": 21,
       "players": 4
     },
     {
@@ -184,18 +184,18 @@
       "players": 4
     },
     {
-      "feature": "claim:achievement",
-      "count": 269,
+      "feature": "btn:zout",
+      "count": 108,
       "players": 3
     },
     {
-      "feature": "btn:zout",
-      "count": 114,
+      "feature": "claim:achievement",
+      "count": 74,
       "players": 3
     },
     {
       "feature": "btn:sayBtn",
-      "count": 61,
+      "count": 47,
       "players": 3
     },
     {
@@ -205,51 +205,36 @@
     },
     {
       "feature": "btn:zin",
-      "count": 36,
-      "players": 3
-    },
-    {
-      "feature": "buy:daily",
-      "count": 27,
+      "count": 34,
       "players": 3
     },
     {
       "feature": "say:emote",
-      "count": 25,
-      "players": 3
-    },
-    {
-      "feature": "screen:history",
-      "count": 24,
+      "count": 19,
       "players": 3
     },
     {
       "feature": "say:phrase",
-      "count": 21,
+      "count": 19,
       "players": 3
     },
     {
-      "feature": "screen:rules",
-      "count": 20,
+      "feature": "buy:daily",
+      "count": 17,
       "players": 3
     },
     {
       "feature": "btn:itemsBtn",
-      "count": 18,
+      "count": 11,
       "players": 3
     },
     {
       "feature": "mode:bots",
-      "count": 14,
+      "count": 11,
       "players": 3
     },
     {
       "feature": "mode:lobby",
-      "count": 9,
-      "players": 3
-    },
-    {
-      "feature": "rules:classic",
       "count": 9,
       "players": 3
     }
