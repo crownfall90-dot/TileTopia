@@ -1,106 +1,66 @@
 {
-  "from": "2026-11-11",
-  "through": "2026-12-10",
+  "from": "2026-11-12",
+  "through": "2026-12-11",
   "minimum_players": 3,
   "features": [
     {
       "feature": "btn:ok",
-      "count": 1127,
-      "players": 4
+      "count": 1012,
+      "players": 3
     },
     {
       "feature": "screen:menu",
-      "count": 438,
-      "players": 4
-    },
-    {
-      "feature": "screen:game",
-      "count": 85,
-      "players": 4
-    },
-    {
-      "feature": "btn:btnMenuHub",
-      "count": 81,
-      "players": 4
-    },
-    {
-      "feature": "screen:shop",
-      "count": 72,
-      "players": 4
-    },
-    {
-      "feature": "screen:setup",
-      "count": 70,
-      "players": 4
-    },
-    {
-      "feature": "btn:btnOpenModes",
-      "count": 57,
-      "players": 4
-    },
-    {
-      "feature": "screen:results",
-      "count": 29,
-      "players": 4
-    },
-    {
-      "feature": "screen:lobby",
-      "count": 24,
-      "players": 4
-    },
-    {
-      "feature": "screen:settings",
-      "count": 20,
-      "players": 4
-    },
-    {
-      "feature": "mode:online",
-      "count": 18,
-      "players": 4
-    },
-    {
-      "feature": "btn:menuGiftPill",
-      "count": 17,
-      "players": 4
-    },
-    {
-      "feature": "hub:settings",
-      "count": 17,
-      "players": 4
-    },
-    {
-      "feature": "screen:match",
-      "count": 14,
-      "players": 4
-    },
-    {
-      "feature": "btn:rot",
-      "count": 247,
+      "count": 419,
       "players": 3
     },
     {
       "feature": "screen:progress",
-      "count": 134,
+      "count": 129,
       "players": 3
     },
     {
       "feature": "nav:progress",
-      "count": 99,
+      "count": 95,
+      "players": 3
+    },
+    {
+      "feature": "btn:btnMenuHub",
+      "count": 78,
+      "players": 3
+    },
+    {
+      "feature": "screen:game",
+      "count": 74,
       "players": 3
     },
     {
       "feature": "screen:friends",
-      "count": 73,
+      "count": 71,
+      "players": 3
+    },
+    {
+      "feature": "screen:shop",
+      "count": 69,
+      "players": 3
+    },
+    {
+      "feature": "screen:setup",
+      "count": 67,
+      "players": 3
+    },
+    {
+      "feature": "btn:btnOpenModes",
+      "count": 54,
       "players": 3
     },
     {
       "feature": "nav:menu",
-      "count": 48,
+      "count": 45,
       "players": 3
     },
     {
       "feature": "nav:shop",
-      "count": 45,
+      "count": 44,
       "players": 3
     },
     {
@@ -110,7 +70,12 @@
     },
     {
       "feature": "screen:rating",
-      "count": 38,
+      "count": 36,
+      "players": 3
+    },
+    {
+      "feature": "screen:results",
+      "count": 25,
       "players": 3
     },
     {
@@ -119,8 +84,13 @@
       "players": 3
     },
     {
-      "feature": "claim:quest",
-      "count": 20,
+      "feature": "screen:lobby",
+      "count": 21,
+      "players": 3
+    },
+    {
+      "feature": "screen:settings",
+      "count": 18,
       "players": 3
     },
     {
@@ -129,8 +99,23 @@
       "players": 3
     },
     {
+      "feature": "claim:quest",
+      "count": 17,
+      "players": 3
+    },
+    {
       "feature": "screen:profile",
       "count": 17,
+      "players": 3
+    },
+    {
+      "feature": "mode:online",
+      "count": 16,
+      "players": 3
+    },
+    {
+      "feature": "btn:menuGiftPill",
+      "count": 15,
       "players": 3
     },
     {
@@ -144,18 +129,18 @@
       "players": 3
     },
     {
-      "feature": "btn:menuQuestBanner",
+      "feature": "screen:match",
       "count": 12,
+      "players": 3
+    },
+    {
+      "feature": "btn:menuQuestBanner",
+      "count": 11,
       "players": 3
     },
     {
       "feature": "rules:fast",
       "count": 9,
-      "players": 3
-    },
-    {
-      "feature": "mode:bots",
-      "count": 8,
       "players": 3
     },
     {
@@ -165,6 +150,11 @@
     },
     {
       "feature": "btn:zin",
+      "count": 7,
+      "players": 3
+    },
+    {
+      "feature": "mode:bots",
       "count": 7,
       "players": 3
     },
