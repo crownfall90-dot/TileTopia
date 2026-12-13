@@ -1,21 +1,21 @@
 {
-  "from": "2026-11-13",
-  "through": "2026-12-12",
+  "from": "2026-11-14",
+  "through": "2026-12-13",
   "minimum_players": 3,
   "features": [
     {
       "feature": "btn:ok",
-      "count": 580,
+      "count": 431,
       "players": 3
     },
     {
       "feature": "screen:menu",
-      "count": 330,
+      "count": 322,
       "players": 3
     },
     {
       "feature": "screen:progress",
-      "count": 85,
+      "count": 82,
       "players": 3
     },
     {
@@ -25,32 +25,32 @@
     },
     {
       "feature": "screen:shop",
-      "count": 61,
+      "count": 59,
       "players": 3
     },
     {
       "feature": "nav:progress",
-      "count": 60,
-      "players": 3
-    },
-    {
-      "feature": "screen:setup",
       "count": 57,
       "players": 3
     },
     {
-      "feature": "screen:friends",
+      "feature": "screen:setup",
       "count": 55,
       "players": 3
     },
     {
+      "feature": "screen:friends",
+      "count": 53,
+      "players": 3
+    },
+    {
       "feature": "screen:game",
-      "count": 47,
+      "count": 41,
       "players": 3
     },
     {
       "feature": "nav:shop",
-      "count": 41,
+      "count": 40,
       "players": 3
     },
     {
@@ -60,7 +60,7 @@
     },
     {
       "feature": "btn:btnMainPlay",
-      "count": 36,
+      "count": 34,
       "players": 3
     },
     {
@@ -69,28 +69,18 @@
       "players": 3
     },
     {
-      "feature": "screen:rating",
-      "count": 22,
-      "players": 3
-    },
-    {
       "feature": "btn:sayBtn",
       "count": 21,
       "players": 3
     },
     {
+      "feature": "screen:rating",
+      "count": 21,
+      "players": 3
+    },
+    {
       "feature": "btn:menuGiftPill",
-      "count": 13,
-      "players": 3
-    },
-    {
-      "feature": "claim:quest",
-      "count": 11,
-      "players": 3
-    },
-    {
-      "feature": "screen:results",
-      "count": 11,
+      "count": 12,
       "players": 3
     },
     {
@@ -106,6 +96,16 @@
     {
       "feature": "screen:inbox",
       "count": 10,
+      "players": 3
+    },
+    {
+      "feature": "screen:results",
+      "count": 9,
+      "players": 3
+    },
+    {
+      "feature": "claim:quest",
+      "count": 8,
       "players": 3
     },
     {
