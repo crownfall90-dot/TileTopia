@@ -1,6 +1,6 @@
 # Tiletopia feature usage
 
-UTC dates 2026-11-16 through 2026-12-15. Today is partial.
+UTC dates 2026-11-17 through 2026-12-16. Today is partial.
 Opt-in counters only. Each row needs at least three distinct players in the window.
 
 | Feature | Players | Count |
