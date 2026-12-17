@@ -1,11 +1,11 @@
 {
-  "from": "2026-11-17",
-  "through": "2026-12-16",
+  "from": "2026-11-18",
+  "through": "2026-12-17",
   "minimum_players": 3,
   "features": [
     {
       "feature": "screen:menu",
-      "count": 285,
+      "count": 284,
       "players": 3
     },
     {
